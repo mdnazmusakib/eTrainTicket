@@ -1,0 +1,545 @@
+# Architecture
+
+> **Status:** APPROVED by Sakib, 2026-12-11. No code exists yet; each task still gets its own plan and approval (CLAUDE.md section 4).
+> **Builds on (approved):** `docs/BUSINESS_RULES.md` (source of truth, BR-xx), `docs/REQUIREMENTS_TRACE.md` (R1 to R30), `docs/IMPLEMENTATION_ROADMAP.md` (P0 to P9), `CLAUDE.md` (stack, layers, git rules).
+> **Diagrams:** `docs/ARCHITECTURE_DIAGRAMS.md` (system, layers, hold and payment sequences, data model, booking states, CI/CD).
+> This file does **not** change any business rule. Where it needs a business answer, it says so in section 18.
+> Architecture decisions are numbered `AD-xx` (list in section 17). Every later task can point to them.
+
+---
+
+## 0. How to read this file
+
+Each part follows the same shape (architecture-mentor skill): **the problem**, **the choice**, **why**, and **the simpler alternative** we did not take. If you only have 10 minutes, read sections 1, 4, 8 and 16.
+
+## 1. The big picture
+
+eTrainTicket is **two apps and four outside services**:
+
+| Part | Technology | Hosted on (BR-47) | Job |
+|---|---|---|---|
+| Frontend | React (Vite), JavaScript, Tailwind, React Router | Vercel | Screens: search, seat map, checkout, tickets, staff portals |
+| Backend API | Node.js (CommonJS), Express, Prisma, Zod, JWT, bcrypt | Render | All business rules, all data access, jobs, real-time pushes |
+| Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
+| Cache / limits / locks | Redis | Docker (local), Upstash (demo) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
+| Payment | SSLCommerz **sandbox** | external | Card / mobile payment page |
+| Email | Nodemailer: Ethereal (dev, tests), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
+
+```mermaid
+flowchart LR
+  U[Browser: React app] -->|HTTPS /api via Vercel rewrite| API[Express API on Render]
+  U <-->|Socket.IO direct| API
+  API --> DB[(PostgreSQL Supabase)]
+  API --> R[(Redis)]
+  API --> PAY[SSLCommerz sandbox]
+  API --> MAIL[Brevo / Ethereal SMTP]
+  PAY -->|IPN webhook| API
+```
+
+One rule explains most of the design: **the database protects correctness, everything else only helps.** Redis, the frontend and the application code can all be wrong or down; the database constraints still make double booking, a 5th ticket in a day, or a 6th standing passenger impossible.
+
+## 2. Guiding principles (karpathy-guidelines applied)
+
+1. **Simple first.** One backend, one frontend, one database. No microservices, no message broker, no DI container. A pattern is added only for a real problem we can name (section 16).
+2. **The database is the guard** (CLAUDE.md section 8). Every "never more than N" rule becomes a constraint the database itself checks.
+3. **Business math is pure functions.** Fare, segments, quota, refund slabs, booking-window moments and the state machine are plain functions with no database and no clock inside. They are easy to unit test with exact numbers from BUSINESS_RULES.md.
+4. **Time is injected.** Code asks a `clock` for "now", so tests use a fixed fake clock (refund slabs, 15-minute holds, feedback email +1 h).
+5. **Verifiable success.** Every architecture promise in this file maps to a test type in section 12.
+
+## 3. Repository layout
+
+Problem: two apps plus end-to-end tests in one public repo (R29), easy to understand for a beginner.
+Choice (AD-01): three plain folders, each with its own `package.json`. No npm workspaces, no monorepo tool.
+
+```
+eTrainTicket/
+├─ backend/
+│  ├─ prisma/
+│  │  ├─ schema.prisma          # tables, relations, unique constraints, indexes
+│  │  ├─ migrations/            # generated SQL + our hand-added CHECK constraints
+│  │  └─ seed.js                # idempotent, Zod-validated seed from ../data
+│  ├─ src/
+│  │  ├─ app.js                 # builds the Express app (no listen) so Supertest can use it
+│  │  ├─ server.js              # starts HTTP + Socket.IO + cron jobs
+│  │  ├─ container.js           # "composition root": creates repos, services, adapters and wires them
+│  │  ├─ config/                # env.js (Zod-validated env), business constants (rates, coach counts, hold minutes, quota cutoff)
+│  │  ├─ routes/                # URL + middleware list only
+│  │  ├─ controllers/           # read req, call one service, send res
+│  │  ├─ services/              # business rules and transactions
+│  │  ├─ repositories/          # all Prisma / SQL
+│  │  ├─ domain/                # PURE functions: fare, segments, quota, refundPolicy, bookingStateMachine, seatLayouts, nightTrain, salesWindow
+│  │  ├─ adapters/              # payment (sslcommerz, fake), email (nodemailer), sms (simulated), refundSettlement (simulated)
+│  │  ├─ middleware/            # auth, requireRole, requireVerified, validate(zod), rateLimit, idempotency, errorHandler
+│  │  ├─ validators/            # Zod request schemas
+│  │  ├─ events/                # in-process event bus + listeners (Socket.IO push, in-app notifications)
+│  │  ├─ realtime/              # Socket.IO server, rooms, auth handshake
+│  │  ├─ jobs/                  # node-cron schedules; each job only calls a service
+│  │  └─ lib/                   # prisma client, redis client, cache helper, redis lock, clock, errors, logger
+│  └─ tests/                    # unit/, integration/, api/, concurrency/, helpers/
+├─ frontend/
+│  └─ src/  (section 6)
+├─ e2e/                         # Playwright tests + config
+├─ load/                        # k6 scripts (BR-33)
+├─ data/                        # stations.json, trains_updated.json (read-only templates)
+├─ docs/                        # ARCHITECTURE*, BUSINESS_RULES, REQUIREMENTS_TRACE, LEARNING_LOG, learn/
+└─ .github/workflows/           # ci.yml, deploy.yml
+```
+
+Why layer folders (`services/`, `repositories/`) and not feature folders (`booking/`, `auth/`)? For a beginner, seeing the five layers as five folders makes the flow obvious, and CLAUDE.md section 8 is written in layers. Files are named by feature inside each layer: `booking.service.js`, `booking.repository.js`. If the project grows a lot, switching to feature folders later is a mechanical move.
+
+## 4. Request flow: Route → Controller → Service → Repository → Database
+
+Think of a restaurant:
+- **Route** = the door sign: "orders go to counter 3". It only maps a URL to a controller and lists the checks (middleware) on the way.
+- **Controller** = the waiter: takes the order (request), passes it to the kitchen, brings back the plate (response). Never cooks.
+- **Service** = the chef: knows the recipes (business rules). Does not care whether the order came from a website, a test or a cron job.
+- **Repository** = the store room keeper: the only person who touches the shelves (database).
+- **Database** = the shelves, with locks on the doors.
+
+| Layer | Allowed | Not allowed | Example file |
+|---|---|---|---|
+| Route | URL, HTTP method, middleware order | any logic | `routes/booking.routes.js` |
+| Middleware | auth, role, Zod validation, rate limit, idempotency | business rules | `middleware/requireRole.js` |
+| Controller | read `req.params/body/user`, call **one** service method, choose status code | business logic, Prisma | `controllers/booking.controller.js` |
+| Service | business rules, transactions, calling pure domain functions, emitting events | `req`, `res`, raw SQL | `services/hold.service.js` |
+| Domain | pure calculations | DB, network, `Date.now()` | `domain/fare.js` |
+| Repository | Prisma queries, `$queryRaw` for `FOR UPDATE`, mapping DB errors to app errors | business decisions | `repositories/reservation.repository.js` |
+| Database | constraints, locks, transactions | | PostgreSQL |
+
+### Worked example: `POST /api/bookings/hold`
+
+```
+Route       router.post('/bookings/hold', auth, requireVerified, rateLimit('hold'), validate(holdSchema), bookingController.hold)
+Controller  const result = await holdService.holdSeats({ user: req.user, ...req.body }); res.status(201).json(result)
+Service     checks window + fare (pure), opens ONE transaction, calls repositories with the same tx, emits 'seats.changed' after commit
+Repository  lockCoaches(tx, ids)  -> $queryRaw SELECT ... FOR UPDATE
+            incrementDailyCount(tx, nid, day, n)   -> fails if > 4 (CHECK)
+            insertReservations(tx, rows)           -> fails if seat-segment taken (UNIQUE)
+Database    commits all or nothing
+```
+
+**How a transaction crosses layers.** A service starts `prisma.$transaction(async (tx) => { ... })` and passes `tx` into every repository call. Each repository function takes `tx` as its first argument (or the normal client when no transaction is needed). That is how five repository calls become one all-or-nothing unit while SQL still lives only in repositories.
+
+**Errors.** Services throw small error classes from `lib/errors.js` (`ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409, `TooManyRequestsError` 429). Repositories translate database errors (Prisma `P2002` unique violation, PostgreSQL `23514` CHECK violation) into `ConflictError` with a clear message. One `errorHandler` middleware turns any error into the same JSON shape: `{ "error": { "code": "SEAT_TAKEN", "message": "...", "details": {...} } }`. Unknown errors become 500 without leaking stack traces.
+
+## 5. Backend architecture
+
+- **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
+- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03).
+- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 15`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
+- **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
+- **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
+
+| Job | Schedule | Calls |
+|---|---|---|
+| expire holds | every minute | `bookingLifecycle.expireOverdue()` |
+| poll pending payments | every minute | `paymentService.pollPending()` (R10.5) |
+| send emails | every minute | `emailOutbox.sendDue()` (R11) |
+| expire upgrade offers | every minute | `upgradeService.expireOffers()` |
+| generate trips | daily 00:05 Asia/Dhaka | `tripGenerator.ensureNextDays(11)` (BR-13) |
+| settle refunds (simulated) | every 5 minutes | `refundService.advanceSimulated()` (BR-41) |
+
+  Each job skips a run if its previous run is still busy (a simple in-memory flag, enough for one server).
+- **Real-time (Socket.IO, BR-29).** `realtime/` owns the Socket.IO server. Clients join rooms such as `trip:<tripId>:class:<CLASS>` and `user:<userId>`. Services never call Socket.IO directly; they emit events (section 11).
+- **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
+
+## 6. Frontend architecture
+
+```
+frontend/src/
+├─ main.jsx, App.jsx          # router + providers
+├─ routes/                    # route table, ProtectedRoute, RoleRoute
+├─ api/                       # apiClient.js (fetch wrapper) + one file per backend area (auth.api.js, search.api.js, ...)
+├─ context/AuthContext.jsx    # current user + access token (in memory only)
+├─ hooks/                     # useSearch, useSeatMap, useHoldCountdown, useSocketRoom
+├─ features/                  # one folder per area: auth, search, trainInfo, seatMap, checkout, tickets, profile,
+│                             #   feedback, verifyTicket, admin, organizer, counter, tte, devInbox
+├─ components/                # shared UI: Button, Input, Modal, Badge, SeatLegend, ErrorMessage
+└─ utils/                     # money formatting (paisa → "371 BDT"), dates in Asia/Dhaka, masking
+```
+
+- **Routing.** React Router with three kinds of routes: public (search, train info, login), logged in (`ProtectedRoute`: checkout, tickets, profile), and role pages (`RoleRoute roles={['ADMIN']}` and so on, R1.7). The backend still checks every request; frontend guards are only for a good user experience.
+- **Server data.** Plain `fetch` through `apiClient.js` plus small custom hooks with `loading / error / data` state. No extra data library now (TanStack Query would be a later, approved addition if caching on the client becomes painful).
+- **API client.** Adds `Authorization: Bearer <accessToken>`, sends `credentials: 'include'` so the refresh cookie travels, and on a 401 calls `/api/auth/refresh` **once**, then repeats the original request. If refresh fails, the user is logged out.
+- **Seat map.** The backend sends the coach layout as a grid of cells (`SEAT`, `BERTH`, `EMPTY` for door/washroom, BR-45) plus each seat's state for the user's segment. The `SeatMap` component only draws what it receives; it never decides availability. Colours (R26, BR-44): available = white, selected by me = dark, in progress (held by others) = green, booked = orange, each with a text label or icon too for accessibility. Tailwind theme tokens `seat-available`, `seat-selected`, `seat-held`, `seat-booked` keep colours in one place.
+- **Live updates.** `useSocketRoom(tripId, class)` joins the room. On a `seats.changed` message, the hook re-fetches the seat map for the user's own segment. Re-fetching (instead of patching colours from the message) is simpler and always shows the server's truth; it also handles reconnects (R13.2).
+- **Recent searches (BR-35).** Guests: `localStorage`, last 5. Logged in: API, last 5.
+- **Validation.** Forms do light checks for fast feedback (required fields, phone format); the backend's Zod schemas are the authority.
+
+## 7. Database architecture
+
+### 7.1 Main tables (small example first)
+
+A trip is "train 701 on 20 May". It has stops 0..N. The leg between stop `i` and stop `i+1` is **segment `i`**.
+
+```
+Train 701 stops:  0 CGP ── 1 Feni ── 2 Laksam ── 3 Cumilla ── 4 DAC
+Segments:             s0        s1          s2           s3
+Booking CGP → Laksam uses s0, s1.   Booking Laksam → DAC uses s2, s3.   Same seat, no overlap: both allowed.
+Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that seat.
+```
+
+| Group | Table | Key columns | Notes |
+|---|---|---|---|
+| Reference | `Station` | `code` unique, `nameEn`, `nameBn` | 225 rows from `stations.json` |
+| | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
+| | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `departMin`, `dayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); `+1` times stored as `dayOffset = 1` |
+| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent |
+| | `Coach` | `tripId`, `class`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) |
+| Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
+| | `RefreshToken` | `userId`, `tokenHash` unique, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
+| | `OtpCode` | `userId`/`phone`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `usedAt` | |
+| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25) |
+| | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
+| Inventory | `SeatReservation` | `tripId`, `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **UNIQUE (`tripId`, `coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard |
+| | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
+| | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | **CHECK `used BETWEEN 0 AND total`** (R7) |
+| | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
+| Money | `Payment` | `bookingId`, `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayResponse` (JSON) | |
+| | `IdempotencyKey` | `scope`, `key`, `requestHash`, `responseStatus`, `responseBody` | unique (`scope`, `key`) |
+| | `Refund` | `bookingId`, `reason`, `deductionPaisa`, `refundPaisa`, `status` | BR-11, BR-41 |
+| Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
+| | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
+| | `UpgradeOffer` | `tripId`, `coachId`, `seatNumber`, `fromSegment`, `toSegment`, `expiresAt`, `status`, `acceptedBy` | BR-22 |
+| Feedback | `Feedback` | `bookingId` unique, `trainId`, `stars` (CHECK 1..5 or null), `review`, `complaint` | ratings final (BR-27) |
+| | `TrainRating` | `trainId` PK, `ratingSum`, `ratingCount` | updated in the same transaction as the feedback |
+| Helpers | `RecentSearch` | `userId`, from, to, class, date | last 5 (BR-35) |
+
+The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma schema is written piece by piece in P1/P2/P4, each piece explained first (database-mentor skill).
+
+### 7.2 Decision: no `Seat` row per trip (AD-05)
+
+**Problem.** One trip has 981 or 1,021 seats (BR-42). With about 110 trips a day and 11 days always generated (BR-13), seat rows per trip would be about **1.2 million rows**, growing every day as history piles up. Supabase's free database is small.
+**Choice.** Store the **8 seat layouts as config** (`domain/seatLayouts.js`, data from BR-45), store **coaches** per trip (about 21 rows per trip), and identify a seat by `coachId + seatNumber`. A Factory builds the seat grid from the layout when needed (R2.4, R27).
+**Why it is safe.** The service checks the seat number against the layout before booking, and reservations still have a database unique constraint.
+**Simpler alternative.** A `Seat` table per trip: easier to picture and gives a foreign key per seat, but about 100x more rows. We can switch later if you prefer it; the reservation design stays the same.
+
+### 7.3 Money, time and IDs
+
+- **Money (AD-09):** every amount is an integer in **paisa** (1 BDT = 100 paisa). `260 km × 135 paisa/km = 35,100 paisa`; fares are rounded up to whole taka exactly where BR-24 says; refund percentages (10%, 25%...) of a paisa amount stay exact. The UI formats paisa as taka. This is the same value as BR-23, only a different unit.
+- **Time (AD-10):** moments are stored as `timestamptz` (UTC inside the DB). Calendar days that matter to rules (`serviceDate`, `purchaseDate`) are stored as `date` values calculated in **Asia/Dhaka** (UTC+6, no daylight saving). Stop times are minutes after midnight + `dayOffset`, so `00:28+1` = 28 minutes + 1 day.
+- **IDs:** auto-increment integers internally (readable in lessons); the ticket code is a separate random 10-character value from `crypto.randomBytes` (BR-26), so ids are never guessable on tickets.
+
+### 7.4 Constraints that Prisma cannot write
+
+Prisma's schema supports unique constraints and indexes, but **not CHECK constraints**. We add them by creating the migration with `prisma migrate dev --create-only`, adding the `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` lines to the generated SQL, then applying it. Each such line gets a comment and a test that proves the database refuses a bad value. (Prisma's documentation calls this "unsupported database features"; we use it for 4 CHECKs only.)
+
+### 7.5 Indexes (each with the query it speeds up)
+
+| Index | Query |
+|---|---|
+| `TrainStop (stationId, trainId)` | search: "which trains stop at station A?" |
+| `Trip (serviceDate)` + unique (`trainId`, `serviceDate`) | search by date; idempotent trip generation |
+| unique `SeatReservation (tripId, coachId, seatNumber, segmentIndex)` | the guard; also the seat-map lookup "reservations of this trip" |
+| `SeatReservation (bookingSeatId)` | release a booking's rows |
+| `Booking (status, expiresAt)` | expiry job: "HELD or PENDING_PAYMENT and past expiresAt" |
+| `Booking (userId, createdAt)` | purchase history |
+| `Booking (tripId, status)` | railway cancellation, TTE views |
+| `Payment (status, createdAt)` | polling job |
+| `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
+| `Feedback (trainId)` | ADMIN feedback list per train |
+
+### 7.6 Supabase connections
+
+The app uses the **pooled** connection URL (`DATABASE_URL`, transaction mode), because a server opens many short connections and the pooler shares a few real ones. Migrations use the **direct** URL (`DIRECT_URL`), because schema changes need a normal, long-lived session that a transaction pooler does not give. Tests use a **separate test database**, never Supabase production data (database-mentor skill).
+
+### 7.7 Seeding and trip generation
+
+- `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), so running it twice changes nothing. It also creates the built-in admin from environment variables (R1.5).
+- `tripGenerator.ensureNextDays(11)` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16), its `QuotaAllocation` rows (BR-18, BR-19) and its `StandingCount` rows (6 SHOVAN coaches × segments). Unique (`trainId`, `serviceDate`) makes a second run harmless.
+
+## 8. Booking and seat inventory architecture
+
+This is the heart of the system. It has to survive two people clicking the same seat in the same millisecond.
+
+### 8.1 Segment-based inventory
+
+- A booking from stop `i` to stop `j` occupies segments `i .. j-1` (R8.1). `domain/segments.js` has `segmentsFor(from, to)` and `overlaps(a, b)`, unit-tested.
+- A seat is **available for a passenger** when it has **no reservation row in any of their segments**.
+- One `SeatReservation` row is written **per seat per segment**. Holding seat KA-12 for CGP → Laksam writes 2 rows (s0, s1). This is what makes segment reuse (R8.2) automatic: Laksam → DAC needs s2, s3, which are free.
+- **Rows exist only while the booking is active** (HELD, PENDING_PAYMENT, CONFIRMED). When a booking becomes EXPIRED or CANCELLED, its reservation rows are **deleted in the same transaction** as the status change. The history stays in `Booking` and `BookingSeat`.
+
+  Why delete instead of keeping a status column on the row? Because then a **plain** unique constraint is enough. With a status column we would need a "partial" unique index (only for active rows), which Prisma's schema cannot express and which is harder to explain. (AD-06)
+
+### 8.2 The four guards (what stops what)
+
+| Risk | Guard in the database | How it fails | R / BR |
+|---|---|---|---|
+| Same seat, overlapping segments | UNIQUE (`tripId`, `coachId`, `seatNumber`, `segmentIndex`) | insert fails → 409 `SEAT_TAKEN` | R3.3, R8.3 |
+| 5th ticket for one NID on one purchase day | `DailyTicketCount` CHECK `count <= 4`, changed with one atomic `UPDATE ... SET count = count + n` | CHECK fails → 409 `DAILY_LIMIT` | BR-08, R4 |
+| Last seat of a station quota sold twice | `QuotaAllocation` CHECK `used <= total`, atomic `UPDATE ... SET used = used + n` | 409 `QUOTA_FULL` | R7.8 |
+| 6th standing passenger in a coach segment | `StandingCount` CHECK `used <= 5`, one `UPDATE` over all the passenger's segments | 409 `STANDING_FULL` | BR-21, R12.3 |
+
+Why counters with CHECK constraints for the last three? Two parallel requests for **different seats** never collide on the seat unique constraint, so the "count" rules need their own guard. An atomic `UPDATE count = count + n` makes the second request wait for the first one's row lock, then it sees the new value, and the CHECK refuses anything above the limit. The database itself says "no", so even a bug in our code cannot sell a 5th ticket. (AD-07)
+
+**The counter must match reality.** Every flow that changes a booking's status goes through one function, `bookingLifecycle.transition(tx, booking, newStatus)`, which also adds or removes reservation rows and counter amounts. An integration test compares each counter with a real `COUNT(*)` after mixed operations.
+
+**Simpler alternative for the daily limit:** lock a row with `SELECT ... FOR UPDATE`, then `COUNT` the active tickets and compare with 4 in JavaScript. No counter to keep in sync, but the database no longer refuses a 5th ticket by itself; only our code does. We prefer the CHECK because CLAUDE.md asks for database-level protection.
+
+### 8.3 The hold transaction, step by step
+
+Input (after Zod): trip, class, `fromStopIndex`, `toStopIndex`, list of `{coachId, seatNumber}` or a standing request.
+
+Before the transaction (no locks held yet):
+1. Load the trip and its stops. Compute segments, the sales-window phase (`salesWindow.phaseAt(trip, now)`: not open / advance window / open pool, BR-17) and the fare per seat (`fare.calculate(...)`, BR-23, BR-24). All pure functions.
+2. Reject early with a clear message if the window rule says no (R7.1, R7.2, R7.5).
+3. Try the Redis lock `SET lock:seat:<trip>:<coach>:<seat> <token> NX PX 5000` for each seat (R30, BR-31). If another request holds it, answer 409 quickly. **If Redis is down, skip this step**: it is only a fast first gate, not the protection.
+
+Inside **one** `prisma.$transaction` (all or nothing):
+4. **Lock the coaches** involved: `SELECT id FROM "Coach" WHERE id IN (...) ORDER BY id FOR UPDATE` (`$queryRaw`, CLAUDE.md section 8). Two holds in the same coach now run one after the other. Locking in **ascending id order** prevents deadlocks.
+5. **Lazy expiry:** any HELD/PENDING_PAYMENT booking that blocks these seats but is past `expiresAt` is expired now (BR-37: "check at booking time is the safety net").
+6. **Overlap check:** read reservations for these seats and segments. If any exist, throw 409 with the list of taken seats (a friendly message for the user).
+7. **Daily limit:** upsert `DailyTicketCount (nid, today_in_Dhaka)` and add `n`. CHECK refuses > 4. The booking's `purchaseDate` is fixed here, at the **first hold**, and never changes, even if payment happens after midnight (BR-08, U11).
+8. **Quota** (advance window only): add `n` to the boarding station's `QuotaAllocation`. CHECK refuses; zero rows updated means "no quota for this station".
+9. **Standing** (standing request only): first confirm SHOVAN seats are sold out for this segment (BR-21), then add 1 to `StandingCount` for every segment in range.
+10. Create `Booking` (HELD, `expiresAt = now + 15 min`, BR-09) and `BookingSeat` rows with the fare snapshot.
+11. Insert the `SeatReservation` rows. The unique constraint is the **final** guard: if anything above had a bug, this insert still fails and everything rolls back.
+
+After commit:
+12. Emit `seats.changed` (Socket.IO tells other viewers, R13). Release the Redis locks (only if the stored token is ours).
+
+Why both a lock (step 4) and a unique constraint (step 11)? The **constraint is the guarantee**: it is impossible to break, even by a future bug or a forgotten code path. The **lock gives orderly behaviour**: the second user waits a few milliseconds, then gets a clear "seat KA-12 is taken" message from step 6 instead of a raw database error, and multi-step read-then-write logic (lazy expiry, checks) sees a stable picture.
+
+**Isolation level.** PostgreSQL's default, READ COMMITTED, is enough here, because every conflict goes through either a row lock or a constraint. We explain this in the P4 lesson and prove it with concurrency tests.
+
+**Lock order rule (deadlock prevention).** Every transaction takes locks in the same order: `Booking` rows → `Coach` rows (ascending id) → `DailyTicketCount` → `QuotaAllocation` → `StandingCount` (ascending segment). If PostgreSQL still detects a deadlock (error `40P01`), it cancels one transaction; we turn that into a 409 "please try again", never a half-written booking.
+
+### 8.4 Booking lifecycle (State pattern, table form)
+
+`domain/bookingStateMachine.js` is a table of allowed moves plus `assertCanMove(from, to)`:
+
+| From | To | When |
+|---|---|---|
+| HELD | PENDING_PAYMENT | payment session created |
+| HELD | EXPIRED | 15 minutes passed (job or lazy check) |
+| HELD | CANCELLED | user releases the hold (R3.5) |
+| PENDING_PAYMENT | CONFIRMED | validated payment success |
+| PENDING_PAYMENT | HELD | gateway fail or cancel while hold time remains (**BR-15**) |
+| PENDING_PAYMENT | EXPIRED | deadline passed |
+| PENDING_PAYMENT | CANCELLED | user cancels before paying |
+| CONFIRMED | CANCELLED | refund flow (R22), railway cancellation, or late-payment conflict (BR-15) |
+| EXPIRED | CONFIRMED | only the BR-15 "late success" path, and only if the seats are still free (8.6) |
+
+Note: R5.2 in REQUIREMENTS_TRACE.md was updated on 2026-12-11 to include `PENDING_PAYMENT → HELD` and the BR-15 late-success path (O-5, approved).
+
+`bookingLifecycle.transition()` is the **only** place that changes `Booking.status`. It locks the booking row (`SELECT ... FOR UPDATE`), checks the table, updates the status and timestamps, and in the same transaction adds or removes reservation rows and counter amounts, and creates or cancels email outbox rows.
+
+### 8.5 Quotas and the sales window (R7)
+
+- `domain/salesWindow.js`: sales open = origin departure − 10 days; open pool = origin departure − 48 h (BR-17).
+- `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**, stored in `QuotaAllocation` when the trip is generated.
+- Advance window: only journeys ending at the terminal are allowed, and each takes from its boarding station's quota. Open pool: quotas are ignored and any valid pair can book (BR-20). Because advance-window journeys always end at the terminal, the BR-20 rule "segment reuse only after the open pool" falls out naturally.
+- Extra coaches (R25) increase the class's quota totals using the same formula; totals never go below `used`.
+- A cancellation gives the quota back (`used = used - n`).
+
+### 8.6 Payment success racing with expiry (R5.5, BR-15)
+
+Confirmation always locks the booking first:
+- `PENDING_PAYMENT` and not expired → `CONFIRMED`.
+- Already `CONFIRMED` → do nothing, return success (idempotent; a replayed IPN cannot confirm twice).
+- `EXPIRED` (payment arrived late) → **transaction A** tries to take the seats and the daily count again (same guards as the hold). If it succeeds → `CONFIRMED`. If any guard fails → transaction A rolls back and **transaction B** marks the booking for an automatic **full refund** (`Refund` reason `LATE_PAYMENT_NO_SEAT`). The passenger is never charged without a seat.
+
+### 8.7 Standing tickets and free upgrades (R8.4–R8.6, R12, BR-21, BR-22)
+
+- A standing ticket is a `BookingSeat` with `isStanding = true`, no seat number, and +1 in `StandingCount` for each of its segments. Price = round up(50% × SHOVAN base) + 20 BDT (BR-23), computed by the same `fare.calculate()` with a `standing` flag.
+- The TTE presses "train arrived at stop k" (CLAUDE.md section 10). The service updates `Trip.currentStopIndex`, finds SHOVAN seats with no reservation from segment `k` onward, and creates one `UpgradeOffer` per vacant seat for the standing passengers whose remaining journey fits. Upgrades stay in SHOVAN because class upgrades are out of scope (BR-07).
+- The offer goes to all those passengers at once (in-app notification + simulated SMS, 5 minutes). **First accept wins:** accepting locks the offer row; if it is still OPEN, the service inserts reservations for the remaining segments (the unique constraint guards the seat), reduces `StandingCount`, and updates the `BookingSeat`. The second person to accept sees "offer already taken". Free of charge (U3); the daily count does not change (still one ticket).
+
+### 8.8 Reading availability (no locks, never cached)
+
+- **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → booked (orange), HELD/PENDING_PAYMENT of others → in progress (green), none → available. Seat maps are never cached (BR-30).
+- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. Search results may be cached for about 30 s (BR-30); a stale count is harmless because the hold itself always checks the database (R14.2).
+- **Search date** (R2.8): the date is the departure date **from the boarding station**. With `+1` stop times, a trip of day D−1 can leave a later station on day D, so search looks at trips of D−1 and D and filters by the real boarding time.
+
+## 9. Authentication and authorization
+
+**Authentication = who are you. Authorization = what may you do.**
+
+- **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
+- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`, shown in a dev-only inbox page). OTPs are stored **hashed**, expire, and count attempts. Unverified users can log in and search; `requireVerified` blocks booking.
+- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `role`) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
+- **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's tokens are revoked (stolen-token detection). Changing the password revokes all tokens (R21.2).
+- **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
+- **Authorization (R1.6–R1.8, BR-05):**
+  - `auth` middleware: verifies the JWT → 401 if missing, invalid or expired.
+  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. Every role can also do USER actions (one role per user).
+  - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
+  - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
+- **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
+
+## 10. Payment architecture (SSLCommerz sandbox)
+
+- **Adapter (AD-15).** `adapters/payment/` exposes one small interface: `createSession(booking, payment)`, `validate(valId)`, `queryByTranId(tranId)`. Two implementations: `sslcommerzAdapter` (sandbox, real HTTP with Node's built-in `fetch`, so no SDK package is needed) and `fakePaymentAdapter` (for automated tests and CI). The service does not know which one it uses.
+- **Flow:**
+  1. `POST /api/bookings/:id/payments` with an `Idempotency-Key` header. The service locks the booking, moves HELD → PENDING_PAYMENT, creates a `Payment` row with a unique `tranId`, asks the adapter for a session, and returns the gateway URL. Repeating the request with the same key returns the same answer (R10.3).
+  2. The browser goes to the SSLCommerz page.
+  3. SSLCommerz calls our **IPN** endpoint (server to server) and sends the browser back to our success / fail / cancel endpoints.
+  4. For success, the backend **never trusts the posted data alone**: it calls the gateway's validation API with `val_id` and checks status, `tran_id`, amount and currency against our `Payment` row (R10.4). Only then does it confirm (section 8.6). `valId` is unique in the DB, so a replay cannot confirm twice.
+  5. Fail / cancel: PENDING_PAYMENT → HELD while time remains (BR-15).
+  6. **Polling fallback (R10.5):** a job asks the gateway about PENDING_PAYMENT bookings with no result after a few minutes and runs the same confirm / fail logic.
+- **One deadline:** the 15-minute `expiresAt` from the first hold covers seat choice and payment (BR-09). The payment step does not extend it.
+- **Idempotency storage:** an `IdempotencyKey` table (durable, visible in lessons). Redis with a TTL is the alternative; the DB version survives restarts and is easier to test.
+- **Refunds:** refund amounts come from `domain/refundPolicy.js` (slabs as a data table, boundary = cheaper slab, BR-38). Settlement is simulated behind `refundSettlementAdapter` (BR-41), so a real refund API can be added later.
+- **Counter sales (BR-06):** the counter service reuses the same guards in one transaction and creates the booking directly as CONFIRMED with `channel = COUNTER` and a cash `Payment`. No gateway.
+
+## 11. Notification architecture
+
+Three channels, one rule: **business code never calls Socket.IO, email or SMS directly.**
+
+1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `upgrade.offered`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie.
+2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
+   - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
+   - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
+   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev and tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
+   This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
+3. **SMS (simulated, BR-01).** `smsAdapter.send()` writes to `SmsLog`; a dev-only page shows the messages (OTP, upgrade offers).
+
+**Ratings (BR-27):** saving feedback with stars and updating `TrainRating.ratingSum / ratingCount` happen in one transaction; then the cached rating for that train is deleted, so the next request shows the new average (R11.6).
+
+## 12. Testing architecture
+
+| Level | Tool | What | Where | Database |
+|---|---|---|---|---|
+| Unit | Jest | pure `domain/` functions: fare (exact BR-23 numbers, 371 and 196 BDT), segments, quota, refund slabs at every boundary, state machine, sales window, night train, seat layouts (counts 18/22/33/33/54/60/56/55, BR-45 grids) | `backend/tests/unit` | none |
+| Integration | Jest | services + repositories against a **real test PostgreSQL**: transactions, CHECK and UNIQUE constraints, counters match `COUNT(*)`, seed idempotency, outbox | `backend/tests/integration` | test DB |
+| API | Jest + Supertest | every endpoint: success, 400, 401, 403, 404/409, 429 (api-testing skill) | `backend/tests/api` | test DB |
+| Concurrency | Jest | `Promise.all` of parallel requests: 10 users, 1 seat → exactly 1 winner; 3 + 2 seats, same NID, two trains → total ≤ 4; 10 standing in one coach → exactly 5; two upgrade accepts → 1 winner; payment vs expiry | `backend/tests/concurrency` | test DB, real separate connections |
+| Frontend | React Testing Library + Jest | components and hooks: seat map colours and labels, protected routes, forms | `frontend/src/**/*.test.jsx` | API mocked |
+| End to end | Playwright | register → verify → login → search → seat → pay → ticket → cancel; staff portals | `e2e/` | full stack, fake payment adapter |
+| Load | k6 | search and hold endpoints (BR-33) | `load/` | local / staging |
+
+Rules that make tests trustworthy:
+- **Fake clock** injected everywhere time matters (no real waiting).
+- **Test database:** a local PostgreSQL in Docker (and a service container in CI). Before the run: `prisma migrate reset --force`; between tests: truncate tables. Integration and concurrency tests run one file at a time (`--runInBand`) so tests do not disturb each other.
+- **Concurrency tests need real parallel connections**, so the Prisma pool size in tests is set higher than the number of parallel requests.
+- **Payments in automated tests use the fake adapter** (the sandbox is slow and sometimes down). A separate, manual Playwright run uses the real SSLCommerz sandbox before a release.
+- **Coverage:** reported in every CI run; thresholds start low in P0 and rise as features land. `docs/learn/` is excluded from lint, tests and coverage.
+
+## 13. CI/CD architecture
+
+```mermaid
+flowchart LR
+  F[feature/* push] --> CI
+  PRd[PR feature → dev] --> CI
+  PRm[PR dev → main] --> CI
+  CI[ci.yml: lint, build, unit+integration+API+concurrency tests, coverage] --> OK{green?}
+  OK -->|merge to main, approved by Sakib| D[deploy.yml: Render deploy hook + Vercel deploy hook]
+```
+
+- **`ci.yml`** (GitHub Actions) on every push and pull request (R28.5): backend job (`npm ci`, ESLint, Prettier check, `prisma generate`, `prisma migrate deploy` against a **PostgreSQL service container**, Jest with coverage, Redis service container) and frontend job (`npm ci`, lint, tests, `vite build`). Playwright runs on pull requests to `dev` and `main`. `npm audit --audit-level=high` reports known vulnerable packages.
+- **Branch protection** on `dev` and `main`: changes only by pull request, CI must be green. This enforces CLAUDE.md section 7 and BR-48 with GitHub itself, not only with discipline.
+- **`deploy.yml`** on push to `main` (R28.6): runs only after CI passes, then calls the **Render deploy hook** and the **Vercel deploy hook** (secret URLs stored in GitHub Secrets). Automatic deploys from Git are switched off on both hosts, so a red build can never be deployed. Render's build runs `prisma migrate deploy` (with `DIRECT_URL`) before the new version starts.
+- **Secrets** live in GitHub Secrets, Render and Vercel environment settings. `.env.example` lists every variable with fake values; `.env` is in `.gitignore` (BR-49: the repo is public).
+- CI grows each phase; P0 starts with lint + one test per app.
+
+## 14. Security strategy
+
+| Threat | Defence |
+|---|---|
+| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP (BR-32) |
+| Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; revoke on password change |
+| CSRF on the cookie | cookie only sent to `/api/auth`, `SameSite=Lax`, same-origin via rewrite; all other APIs use the `Authorization` header, which browsers never add automatically |
+| Bad input | Zod on every body, query and param; Prisma parameterised queries; `$queryRaw` only as a tagged template, never `$queryRawUnsafe` |
+| Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random ticket codes |
+| Privacy | NID and phone masked in TTE / verify views and logs; fictional data only |
+| Fake payment callbacks | always re-validate with the gateway; amount and `tran_id` match; unique `valId`; idempotency keys |
+| Abuse / brute force | Redis sliding-window rate limits (login, OTP, hold, search, BR-32); OTP attempts counted |
+| Secrets in a public repo | env vars only; `.env.example`; no real credentials in README (BR-49) |
+| Browser attacks | CORS allowlist (only our frontend), secure HTTP headers, React escapes output by default (no `dangerouslySetInnerHTML`) |
+| Vulnerable packages | `npm audit` in CI; few dependencies |
+
+If Redis is down, the rate limiter **lets requests through and logs a warning** (fail open), because bookings must keep working (BR-31). The database guards still protect correctness.
+
+## 15. Performance strategy
+
+- **Cache only read-heavy data** (BR-30), cache-aside helper `getOrSet(key, ttlSeconds, loader)`: stations (long TTL), train info and timetable (long TTL), search results (about 30 s), train rating (deleted on each new rating). Seat maps are never cached. If Redis is down, read from the DB (R14.3).
+- **Indexes** for every hot query (section 7.5). Check slow queries with `EXPLAIN ANALYZE` in lessons.
+- **Short transactions:** all calculations happen **before** the transaction; inside it only locks and writes. Locks are per coach, so different coaches and trips never wait for each other.
+- **No N+1 queries:** Prisma `select` / `include` with only the needed fields; one query for a whole seat map.
+- **Pagination** for history, admin lists and feedback.
+- **Socket.IO rooms** per trip + class, so a change only reaches people looking at that coach class.
+- **Load test** (k6, BR-33) for search and hold, with targets set in P9; results recorded in docs.
+- Free hosting is slow to start after idle time; see open point O-2.
+
+## 16. SOLID principles and design patterns (only the useful ones)
+
+### SOLID, with the real place each one helps
+
+| Principle | Plain meaning | Where it really helps here | How important |
+|---|---|---|---|
+| **S**ingle responsibility | one reason to change | Controller (HTTP), service (rules), repository (SQL), domain (math). Changing a refund slab touches only `refundPolicy.js` | High |
+| **O**pen / closed | add without editing old code | A new coach class = a new entry in the layout config and the rate table; fare and seat-map code stay unchanged | Medium |
+| **L**iskov substitution | a replacement must behave the same | `fakePaymentAdapter` and `sslcommerzAdapter` both honour the same contract, so tests with the fake prove the service logic | Medium |
+| **I**nterface segregation | small interfaces | The email adapter has only `send()`; the SMS adapter only `send()`; nothing forces a class to implement methods it does not need | Low (JavaScript has no interfaces; we document contracts in JSDoc) |
+| **D**ependency inversion | depend on what you need, passed in | Services receive repositories, adapters and the clock from `container.js`, so tests pass a fake clock and a fake payment gateway | High |
+
+### Patterns we use (problem first)
+
+| Pattern | Real problem it solves | Where | Simpler alternative and why not |
+|---|---|---|---|
+| **Repository** | keep all SQL in one place; services stay readable and testable | `repositories/` | Prisma calls inside services: mixes rules with queries (CLAUDE.md forbids it) |
+| **Adapter** | outside services have different, changing APIs; we want one stable call and a fake for tests | payment, email, SMS, refund settlement | calling SSLCommerz directly from the service: cannot test without the internet |
+| **State (table form)** | the booking has 5 states and only some moves are legal; illegal moves must be impossible | `domain/bookingStateMachine.js` + `bookingLifecycle.transition()` | `if` checks scattered in many services: easy to forget one. We use a **table**, not one class per state, because the states have no different behaviour, only allowed moves |
+| **Factory** | 8 layouts with gaps for doors/washrooms must become exact seat grids and coach sets | `seatLayouts.buildCoachGrid(class)`, `tripGenerator.buildCoaches(train)` | hand-written seat lists: 1,021 seats to type and check |
+| **Observer (event bus)** | booking code should not know about Socket.IO or notifications | `events/` | calling Socket.IO inside services: mixes concerns, breaks unit tests |
+| **Outbox (simple)** | emails must be sent once, never undo a booking, survive restarts, and one must wait exactly 1 hour | `EmailOutbox` + job | sending inside the request: lost on failure or restart, duplicates on retry |
+| **Unit of Work (via Prisma)** | several repository writes must succeed or fail together | `prisma.$transaction(tx => ...)` with `tx` passed down | separate writes: half-finished bookings |
+
+### Patterns we deliberately do **not** use (yet)
+
+- **Strategy for fares:** every class uses the **same formula**; only the rate differs. A rate table is data, not behaviour, so a Strategy class per class would be 8 copies of the same code. Same for refund slabs: a small table of slabs. If one day a class needs a truly different formula, a Strategy is the right refactor then. (The architecture-mentor skill listed Strategy as a candidate; this is the honest assessment.)
+- **DI container, CQRS, event sourcing, microservices, message queues, generic base repository, Redlock:** each adds learning cost with no problem to solve at this size.
+
+## 17. Architecture decision log
+
+| ID | Decision | Section |
+|---|---|---|
+| AD-01 | Three plain folders (`backend/`, `frontend/`, `e2e/`), no workspaces | 3 |
+| AD-02 | Layer folders, files named by feature | 3 |
+| AD-03 | Manual dependency injection with factory functions in `container.js` | 5 |
+| AD-04 | Business math as pure functions in `domain/`, injected clock | 2, 5 |
+| AD-05 | Seat layouts as config + `Coach` rows; no `Seat` row per trip | 7.2 |
+| AD-06 | One reservation row per seat per segment, deleted on release; plain UNIQUE constraint | 8.1 |
+| AD-07 | Counter rows with CHECK constraints for daily limit, quotas, standing | 8.2 |
+| AD-08 | Coach rows locked with `SELECT ... FOR UPDATE` in ascending id order; global lock order | 8.3 |
+| AD-09 | Money as integer paisa | 7.3 |
+| AD-10 | `timestamptz` for moments, Asia/Dhaka `date` for rule days | 7.3 |
+| AD-11 | Same-origin API through a Vercel rewrite; Socket.IO direct with token | 9 |
+| AD-12 | Hashed, rotating refresh tokens with reuse detection | 9 |
+| AD-13 | Email outbox table + job (also schedules the +1 h feedback email) | 11 |
+| AD-14 | In-process event bus, events emitted only after commit | 11 |
+| AD-15 | Payment adapter with real (sandbox) and fake versions; fake in CI | 10, 12 |
+| AD-16 | Idempotency keys in a DB table | 10 |
+| AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
+
+## 18. Open points
+
+**Answered by Sakib (2026-12-11):**
+- **O-1. Purchase day across midnight. ANSWERED:** the **day of the first hold** counts (held 23:58, paid 00:03 → counts for the hold day). Recorded as U11 in BUSINESS_RULES.md (BR-08) and in REQUIREMENTS_TRACE.md R4.1.
+
+**Technical points to settle in their phase:**
+- **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
+- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cors`, `cookie-parser` (P0/P2), `helmet` (P2, secure headers), the Redis client library (P3), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-4. Prisma version.** Prisma's newest major version changed how the client is generated; in P1 we check that the chosen version works with CommonJS before writing the schema.
+
+**Document fix found while designing:**
+- **O-5. DONE (approved 2026-12-11).** REQUIREMENTS_TRACE.md R5.2 now includes `PENDING_PAYMENT → HELD` (BR-15 fail/cancel) and the BR-15 late-success path, matching section 8.4.
+
+## 19. Where each requirement lives
+
+| Area | Requirements | Sections |
+|---|---|---|
+| Users, roles, portals | R1, R21 | 9, 6 |
+| Trains, trips, search, info | R2, R18, R20, R24, R27 | 7, 8.8, 6 |
+| Holds, limit, lifecycle, segments, quotas, standing | R3, R4, R5, R7, R8, R12, R25 | 8 |
+| Fares | R9 | 5 (config), 8.3 |
+| Payment | R10 | 10 |
+| Emails, ratings | R11 | 11 |
+| Real-time | R13 | 6, 11 |
+| Cache, rate limits, Redis lock | R14, R15, R30 | 15, 14, 8.3 |
+| Tests | R16 | 12 |
+| Graphify | R17 | P9 developer tool (BR-34); the Mermaid diagrams here do not replace it |
+| Verification | R19 | 9 |
+| Refunds | R22 | 8.4, 10 |
+| SOLID and patterns | R23, R28.1–R28.3 | 4, 16 |
+| CI/CD, repo | R28.5, R28.6, R29 | 13 |

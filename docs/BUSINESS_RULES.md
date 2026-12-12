@@ -1,0 +1,234 @@
+# Business Rules (approved decisions)
+
+> **This file is the source of truth for business rules.** If another document disagrees, this file wins, and the other document must be fixed.
+> **Approved by:** Sakib, 2026-12-11 (requirements audit approval).
+> **History of options and trade-offs:** `docs/OPEN_QUESTIONS.md`. Each rule `BR-xx` answers question `Q-xx` there.
+> **Coding has NOT started.** Approval of these rules does not authorize implementation; each task still needs its own plan and approval (CLAUDE.md section 4).
+> Rules marked 🟦 are Sakib's own custom decisions. All others are Claude's recommendations, approved by Sakib exactly as written.
+> All times use Asia/Dhaka time. All money is stored and calculated as integers (see BR-23).
+
+---
+
+## 1. Sakib's six custom decisions 🟦
+
+### BR-08 🟦 Ticket limit per user (R4)
+- **Decision:** Q-08 option C.
+- **Rule:** A user may have at most **4 tickets per day, across all trains**.
+- **Counted statuses:** `HELD`, `PENDING_PAYMENT`, `CONFIRMED`. `EXPIRED` and `CANCELLED` do not count.
+- **Standing tickets count** toward the 4.
+- The check runs inside the same database transaction as the hold, so two parallel requests can never push the total above 4.
+- **Reason:** Sakib's choice; it spreads tickets fairly across users on busy days.
+- **"Day" = purchase date** (U1, 2026-12-11): the Asia/Dhaka calendar day on which the seats are held or bought, not the journey date. Example: on 1 May a user buys 4 tickets for 5 May. They cannot buy more on 1 May (for any train or date), but can buy again on 2 May.
+- **Midnight rule: the day of the first hold counts** (U11, answered by Sakib 2026-12-11, from ARCHITECTURE.md O-1). If a user holds seats at 23:58 on 1 May and pays at 00:03 on 2 May, the tickets count for **1 May**. The day is fixed when the booking is first held and never changes later.
+- **Shared by NID across channels** (U10, 2026-12-11): counter tickets and online tickets share the same limit, tracked by NID. One person can buy at most 4 tickets per day in total, from the counter or online.
+
+### BR-23 🟦 Fare rate per kilometre and standing price (R9, R12)
+- **Rates (BDT per km), exactly:**
+
+```js
+const RATE_PER_KM = {
+  AC_B: 5.75,
+  AC_S: 3.85,
+  SNIGDHA: 3.20,
+  F_BERTH: 3.35,
+  F_SEAT: 2.25,
+  F_CHAIR: 2.05,
+  S_CHAIR: 1.65,
+  SHOVAN: 1.35,
+};
+```
+
+- Do not change these rates and do not invent other rates.
+- To keep money as integers, the code may store the same values in paisa per km (575, 385, 320, 335, 225, 205, 165, 135). This is the same value, not a new rate.
+- **Standing ticket price = exactly 50% of the SHOVAN seat fare** for the same journey. This applies in fare calculation, online booking, counter sales and all related tests.
+- **Reason:** Sakib's chosen price list.
+- **Standing price formula** (U2, 2026-12-11: the 50% is taken before the service charge):
+  `standing fare = round up to whole taka(50% × SHOVAN seat fare before service charge) + BDT 20 service charge`.
+  "SHOVAN seat fare before service charge" = billable km × 1.35, plus the extra-coach surcharge if the standing ticket is in an extra coach (BR-24 order).
+  Example: train 701 CGP → DAC: SHOVAN seat base = 260 × 1.35 = 351 → 50% = 175.5 → 176 → + 20 = **196 BDT** (the seat costs 371 BDT).
+- **Upgrade from standing to seat is free** (U3, option A, 2026-12-11): a standing passenger who accepts a vacant seat during the journey pays nothing extra (BR-22).
+
+### BR-27 🟦 Post-journey feedback and train rating (R11)
+- **Email timing:** the feedback email is sent **exactly 1 hour after the passenger's scheduled arrival time at their own destination station** (not the train's final stop).
+- **Who sees feedback:** ADMIN can view all passenger feedback (ratings, reviews, complaints).
+- **Public rating:** the website shows a train journey experience rating based on passenger feedback. It shows **the overall rating and the number of submitted ratings** (for example "4.3 out of 5 · 128 ratings"), and it updates when new feedback is received.
+- **Aggregation logic (confirmed by Sakib, U4, 2026-12-11):**
+  1. One rating per confirmed ticket, submitted only after the journey (through the email link or purchase history).
+  2. Rating scale: whole stars 1 to 5 (**confirmed by Sakib**, U4).
+  3. Ratings are grouped by **train** (train number). Each train has its own rating (**confirmed by Sakib**, U4).
+  3b. The rating is shown **before purchase**: on search results and on the train information page (**confirmed by Sakib**, U4).
+  4. Overall rating = arithmetic mean of all submitted ratings for that train: `sum of stars ÷ number of ratings`.
+  5. Displayed rounded to 1 decimal place, together with the count. With 0 ratings the site shows "No ratings yet".
+  5b. A rating is **final** once submitted (it cannot be edited).
+  5c. Feedback with only a complaint or review and **no stars does not count** in the average or the count.
+  5d. The average is shown **from the first rating** (no minimum number).
+  6. The database keeps the individual ratings (source of truth). The average is recalculated (or a stored sum + count is updated in the same transaction) whenever a rating is saved, so the displayed value is always current. If the value is cached (BR-30), the cache entry is cleared on every new rating.
+  - Example: ratings 5, 4, 4, 3 → (5+4+4+3) ÷ 4 = 4.0 → shown as "4.0 out of 5 · 4 ratings".
+- **Reason:** Sakib's choice; the count makes the average understandable.
+
+### BR-34 🟦 Graphify for graph representation (R17)
+- **Decision:** use **Graphify**. Do not substitute Mermaid or any other tool for this requirement.
+- **What was found (2026-12-11):** nothing in the project folder mentions Graphify. A web search shows several projects called "graphify". The most visible one is `github.com/safishamsi/graphify`, a Python tool (PyPI package `graphifyy`) that turns a code folder into a knowledge graph. Other repositories with the same name also exist.
+- **Confirmed source (U5, 2026-12-11):** `github.com/safishamsi/graphify` (PyPI package `graphifyy`).
+- **Rule:** Graphify is Python, outside the JavaScript-only app stack, so it is a developer tool only (never an app dependency). Installing it happens only inside its approved task (P9), with an explanation first (CLAUDE.md section 2).
+
+### BR-42 🟦 Coach composition per train (R24)
+
+```js
+const DEFAULT_COACH_COUNTS = {
+  AC_B: 1,
+  F_BERTH: 1,
+  AC_S: 2,
+  SNIGDHA: 3,
+  F_SEAT: 2,
+  F_CHAIR: 2,
+  S_CHAIR: 4,
+  SHOVAN: 6,
+};
+```
+
+- The same default for every train.
+- AC_B and F_BERTH coaches are added **only to night trains** (BR-16). Day trains get the other 6 classes only.
+- Resulting capacity (from the seat totals in BR-45 / R27):
+
+| Class | Coaches | Seats per coach | Seats |
+|---|---|---|---|
+| AC_B (night only) | 1 | 18 | 18 |
+| F_BERTH (night only) | 1 | 22 | 22 |
+| AC_S | 2 | 33 | 66 |
+| SNIGDHA | 3 | 55 | 165 |
+| F_SEAT | 2 | 33 | 66 |
+| F_CHAIR | 2 | 54 | 108 |
+| S_CHAIR | 4 | 60 | 240 |
+| SHOVAN | 6 | 56 | 336 |
+| **Day train total** | **19 coaches** | | **981 seats** |
+| **Night train total** | **21 coaches** | | **1,021 seats** |
+
+- Standing capacity: 6 SHOVAN coaches × 5 standing tickets (BR-21) = up to 30 standing tickets per segment.
+- Extra coaches (R25, BR-40, BR-43) are added on top of this default.
+
+### BR-45 🟦 Seat-layout row counts (R27)
+- **Decision:** Q-45 option B. Follow the feature document's row counts, not the apparent rows in the images.
+- S_CHAIR: **16 rows**, **60 seats**. SNIGDHA: **16 rows**, **55 seats**. Totals must not change.
+- All other layouts follow the document (and the images agree): AC_B 9 × 2 = 18, F_BERTH 11 × 2 = 22, AC_S 11 × 3 = 33, F_SEAT 11 × 3 = 33, F_CHAIR 14 rows = 54, SHOVAN 17 rows = 56.
+- **Grid layouts (U6, answered 2026-12-11).** Sakib explained that the empty places at both ends of a coach are where the **doors** are (each coach has doors at both ends) and each end also has a **washroom**. So all empty places are at the two ends of the coach, never in the middle. Legend: `■` seat, `·` door/washroom area (no seat). Columns: left window, left aisle | right aisle, right window. Seats are numbered front to back, right to left, as in the screenshots (for example `KA-1` is front-right).
+
+```
+S_CHAIR (16 rows, 60 seats, 4 empty)
+Row 1      · ■ | ■ ■   3   <- door/washroom end
+Row 2      · ■ | ■ ■   3
+Rows 3-8   ■ ■ | ■ ■   24
+- - - section divider (no places removed) - - -
+Rows 9-14  ■ ■ | ■ ■   24
+Row 15     ■ ■ | ■ ·   3
+Row 16     ■ ■ | ■ ·   3   <- door/washroom end
+                       = 60
+
+SNIGDHA (16 rows, 55 seats, 9 empty)
+Row 1      ■ · | · ·   1   <- door/washroom end ("1 single seat top-left")
+Rows 2-8   ■ ■ | ■ ■   28
+- - - section divider (no places removed) - - -
+Rows 9-14  ■ ■ | ■ ■   24
+Row 15     · · | · ■   1   ("2 single seats bottom-right")
+Row 16     · · | · ■   1   <- door/washroom end
+                       = 55
+```
+- The layout config stores the empty places as non-seat cells (door/washroom), so the seat map draws them as blank space and they can never be booked.
+
+---
+
+## 2. Approved recommendations
+
+| Rule | Topic (R-numbers) | Approved rule | Reason |
+|---|---|---|---|
+| BR-01 | Verification channel (R1.3) | Email OTP/link is real; SMS is simulated (OTP logged or shown in a dev inbox) behind an adapter. | Real email integration to learn; SMS costs money. |
+| BR-02 | Unverified users (R1.3) | Can log in and search, cannot book. | Lets people explore, protects bookings. |
+| BR-03 | Input formats (R1.1) | Phone `^01[3-9]\d{8}$`; NID exactly 10, 13 or 17 digits; password at least 8 characters. Fictional data only. | Bangladesh formats; simple and testable. |
+| BR-04 | Sessions (R1.4, R21.2) | Short access JWT (15 min) + refresh token in an httpOnly cookie; refresh tokens revoked on password change. Built beginner-first. | Industry standard and safer. |
+| BR-05 | Roles (R1.6) | One role per user; every role can also do normal USER actions. | Simpler checks and tests. |
+| BR-06 | Counter sales (R1.9) | Payment recorded as cash, no gateway; no account required. The 4-per-day limit (BR-08) is tracked by NID and **shared between counter and online tickets** (U10). Standing tickets at the counter use the BR-23 price. | Matches a real counter; one person cannot exceed 4 by mixing channels. |
+| BR-07 | TTE upgrades (R1.12) | Only standing → seat upgrades. Class upgrades are out of scope for now. | Keeps scope small. |
+| BR-09 | Hold time (R3.2, R10.2) | One total limit of 15 minutes from the first hold, stored in config. | One clear deadline for seat choice + payment. |
+| BR-10 | Trains vs organizer trips (R2.3) | Seeded templates create daily trips automatically; organizers can also create one-off special trains. | Uses the provided data and still meets R2. |
+| BR-11 | Refund state (R5) | Booking becomes `CANCELLED`; refund progress is tracked in a separate `Refund` table. | Small booking state machine. |
+| BR-12 | Search time (R2.8) | Search by date only; results sorted by departure time. | Simple and enough. |
+| BR-13 | Trip generation (R2.2, R7.1) | Always keep the next 11 days of trips generated; a daily job adds the new day. | Covers the 10-day sales window. |
+| BR-14 | Passenger details (R22.9) | No per-seat passenger details; the ticket carries the account holder's name and NID. | Linked to BR-25. |
+| BR-15 | Payment edge cases (R5.5, R10.7) | A late success confirms the booking if the seats are still free; if not, the booking is marked for an automatic full refund. A gateway fail or cancel returns the booking to HELD while the hold time remains. | Never charge without a seat. |
+| BR-16 | Night train (R6.2, R24.2) | Night train = has a time on the next day (`+1`) OR departs its origin between 20:00 and 05:00. Stored as a computed flag that the organizer can override. | Covers both real cases; flexible. |
+| BR-17 | Window moments (R7.1, R7.6) | Both counted from the train's departure time at its origin: sales open = departure − 10 days; open pool = departure − 48 hours. | One clock for all stations. |
+| BR-18 | Quota formula (R7.3) | Per class. Each eligible boarding station's share is proportional to its distance to the terminal. Floor rounding; the remainder goes to the origin station. Quotas are seat counts, not fixed seats. | Fair, simple, matches the document. |
+| BR-19 | Quota cutoff (R7.4) | 65% of route distance, stored in config. | Middle of the document's 60–70%. |
+| BR-20 | Quota vs seat reuse (R7.5, R8.2) | Segment reuse only happens after the 48-hour open pool. | Consistent with R7. |
+| BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. | Consistent with R12. |
+| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). | Simple; no payment needed on a moving train. |
+| BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
+| BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. | Matches the screenshots' flow. |
+| BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code + QR containing it; only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
+| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development and tests; **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
+| BR-29 | Real-time seat map (R13) | Socket.IO. | R8 upgrade offers and TTE views also need push. |
+| BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
+| BR-31 | Redis (R14, R30) | Docker locally + Upstash for the demo; our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | Learning value; DB stays the guard. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
+| BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
+| BR-35 | Recent searches (R18.3) | Last 5 searches; `localStorage` for guests + database for logged-in users. | Works on every device when logged in. |
+| BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
+| BR-37 | Scheduler (R3.4, R10.5, R11.2) | node-cron, with the check at booking time as the safety net. | Simple and readable. |
+| BR-38 | Refund slab boundaries (R22.1–R22.6) | An exact boundary belongs to the slab that is cheaper for the passenger (for example exactly 48 h = "more than 48 h" slab). Keep the document's minimums as written. The deduction never exceeds the base fare. | Passenger-friendly, predictable. |
+| BR-39 | Counter refunds (R22.8) | A simple counter refund flow for COUNTER_STAFF in P8, using the same refund policy. | Counter tickets need a refund path. |
+| BR-40 | Special occasions (R22.10, R25) | One `specialOccasion` flag on the trip, set by the organizer. It enables extra coaches and blocks refunds. | One flag, one meaning. |
+| BR-41 | Refund settlement (R22.12) | Fully simulated refund (status changes on a timer or admin button), behind an adapter so a real API can be plugged in later. | Sandbox refund APIs are limited. |
+| BR-43 | Extra-coach surcharge (R25) | +20% for SHOVAN and S_CHAIR; +30% for all other classes. The surcharge is part of the base fare for refunds. | Clear class mapping. |
+| BR-44 | Green seats (R26) | Green = seats held by anyone else (HELD / PENDING_PAYMENT), as in the screenshots' legend. | Matches the screenshots. |
+| BR-46 | Coach and seat labels (R27) | Coach code in the screenshots' style + seat number (for example `KA-12`); berths use `LO` / `UP`. | Familiar to users. |
+| BR-47 | Hosting (R28.6) | Vercel (frontend) + Render (backend) + Supabase (DB) + Upstash (Redis), free tiers. | Free and well documented. |
+| BR-48 | Branching vs R29 (R28.6, R29.2) | Keep the `dev` strategy (CLAUDE.md section 7). Pull requests for feature → `dev` and for `dev` → `main`. CD runs on `main`. | Keeps `main` stable and satisfies R29. |
+| BR-49 | Public repo and demo credentials (R29.1, R29.4) | The repo `github.com/mdnazmusakib/eTrainTicket` is public (U8). Because it is public, demo credentials in the README are fictional, never real admin passwords, and no secrets are ever committed. | R29 requires a public repo; public means anyone can read it. |
+
+**Technology approvals recorded:** Nodemailer + Ethereal (and Brevo for the demo), Socket.IO, node-cron, a Redis client (own lock, no `redlock`), Docker, Upstash, k6, Vercel, Render. Each one is still added only inside an approved task, with an explanation first (CLAUDE.md section 2). Graphify: source confirmed (`safishamsi/graphify`), install approved only inside its P9 task. The QR code library for BR-26 and an SSLCommerz SDK (if used) were not named as decisions, so they still need approval when their task is planned.
+
+---
+
+## 3. Worked fare examples (using BR-23 and BR-24)
+
+Train 701 Subarna Express, Chattogram (CGP, 0 km) → Dhaka (DAC, 260 km). Total route = 260 km, so the 60% floor = 156 km.
+
+| Journey | Class | Actual km | Billable km | Base fare | + service charge | Total |
+|---|---|---|---|---|---|---|
+| CGP → DAC | SHOVAN | 260 | 260 | 260 × 1.35 = 351.00 → 351 | + 20 | **371** |
+| CGP → DAC | SNIGDHA | 260 | 260 | 260 × 3.20 = 832.00 → 832 | + 20 | **852** |
+| CGP → DAC | AC_S | 260 | 260 | 260 × 3.85 = 1,001.00 → 1,001 | + 20 | **1,021** |
+
+| CGP → DAC | SHOVAN **standing** | 260 | 260 | 351 × 50% = 175.50 → 176 | + 20 | **196** |
+
+Rounding up happens once, on the fare before the service charge (BR-24).
+
+---
+
+## 4. Follow-up answers (2026-12-11)
+
+### Answered by Sakib on 2026-12-11
+
+| ID | Question | Answer (now part of the rules above) |
+|---|---|---|
+| U1 | Which "day" for the 4-ticket limit? | The **purchase date** (BR-08). |
+| U11 | Hold before midnight, payment after midnight: which day counts? | The **day of the first hold** (BR-08). Asked in ARCHITECTURE.md O-1. |
+| U2 | Base for the 50% standing price | The 50% is taken **before the service charge** (BR-23). |
+| U4 (main part) | Rating scale, grouping, placement | **1–5 stars, per train, visible to users before they buy** (BR-27). |
+| U5 | Which Graphify? | `github.com/safishamsi/graphify` (BR-34). |
+| U7 | Brevo or Resend? | Choose the better free option: **Brevo** (BR-28). |
+| U8 | Is the repo public? | Yes, `github.com/mdnazmusakib/eTrainTicket` is public (BR-49). |
+| U9 | Rename `F_BREATH.png`? | Sakib renamed it to `F_BERTH.png` himself (verified in the folder). |
+| U10 | Counter + online limit | Shared by NID: one person can buy at most 4 tickets per day, from the counter or online (BR-06, BR-08). |
+| U3 | Does an upgraded standing passenger pay more? | **No** (option A): the upgrade is free (BR-22, BR-23). |
+| U4 (remaining) | Rating edits, complaint-only feedback, minimum count | Ratings are final; complaint-only feedback is not counted; average shown from the first rating (BR-27). |
+| U6 | Empty places in the 16-row grids | Empty places are the door/washroom areas at both ends of the coach; grids in BR-45 (option A for both coaches). |
+
+### Still open
+
+None. Every business question from the audit is answered.
+
+## 5. Notes for other documents
+
+- **CLAUDE.md section 10** was updated on 2026-12-11 (Sakib asked): it now says 4 tickets per user per purchase day across all trains, shared with counter tickets by NID, and points to this file.
+- CLAUDE.md section 10's other defaults are consistent with this file: quota cutoff 65% (BR-19), fare formula + BDT 20 service charge (BR-24), offDay meaning, simulated train arrival, seat colours (BR-44).

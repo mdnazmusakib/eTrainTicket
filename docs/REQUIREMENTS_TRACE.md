@@ -1,0 +1,454 @@
+# Requirements Traceability Matrix (R1 to R30)
+
+> **Status of this document:** APPROVED by Sakib on 2026-12-11 (audit approval). Business decisions are recorded in `docs/BUSINESS_RULES.md` (`BR-xx`). No code has been written; coding waits for Sakib's explicit instruction.
+> **Source:** `docs/feature_and_all_noted.docx` (30 top-level numbered items = R1 to R30), the 8 images in `docs/seat-layouts/`, and the data files in `data/`.
+> **Audit date:** 2026-12-11
+> **Related files:** `docs/BUSINESS_RULES.md` (approved rules `BR-xx`, follow-up answers `U1` to `U10`), `docs/OPEN_QUESTIONS.md` (question history `Q-xx`) and `docs/IMPLEMENTATION_ROADMAP.md` (phases `P0` to `P9`).
+
+## How to read this file
+
+- **R-number** = one numbered item in the feature document, in the same order as the document. These IDs are stable: they never change, even if the document is edited later.
+- **Sub-requirement** (for example `R7.3`) = one small, testable piece of an R-number.
+- **Acceptance criteria** = sentences that a test (or a manual check) can prove true or false. Decided values come from `docs/BUSINESS_RULES.md` and are cited as `BR-xx`. Follow-up answers are cited as `U1` to `U10`; all were answered on 2026-12-11, so no business rule is open.
+- **Test types:** `U` unit, `I` integration (service + real test database), `API` HTTP tests with Supertest, `E2E` Playwright in a browser, `C` concurrency, `L` load, `M` manual check.
+- **Phase** = implementation phase from `docs/IMPLEMENTATION_ROADMAP.md`.
+- **Status** values: `Not Started`, `In Progress`, `Done`. "Done" means the tests pass AND Sakib has confirmed it.
+
+## Phase key
+
+| Phase | Name |
+|---|---|
+| P0 | Project foundation (folders, lint, test runners, CI, docs) |
+| P1 | Database and reference data (stations, trains, coach classes, seat layouts) |
+| P2 | Users, authentication and roles |
+| P3 | Trips, search, train information and fares |
+| P4 | Seat map, seat hold, booking lifecycle and concurrency |
+| P5 | Payment (SSLCommerz sandbox) |
+| P6 | Tickets, verification and email notifications |
+| P7 | Cancellation and refunds |
+| P8 | Staff portals: organizer, counter staff, TTE, standing tickets and upgrades |
+| P9 | Hardening: caching, rate limits, load tests, E2E, deployment (CD), final docs |
+
+---
+
+## 1. Summary matrix
+
+| ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
+|---|---|---|---|---|---|---|---|---|
+| R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | Not Started | none | none |
+| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | Not Started | none | none |
+| R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
+| R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
+| R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | Not Started | none | none |
+| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | Not Started | none | none |
+| R7 | Quota rules: 10-day window, destination quotas, cutoff, 48-hour open pool | R7.1 to R7.8 | R2, R8, R9 | U, I, API, C | P3, P4 | Not Started | none | none |
+| R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | Not Started | none | none |
+| R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | Not Started | none | none |
+| R10 | SSLCommerz payment, hold, idempotency, webhook + polling, auto-release | R10.1 to R10.7 | R3, R5, R9 | U, I, API, C | P5 | Not Started | none | none |
+| R11 | Purchase email, post-journey feedback email, public train rating (BR-27) | R11.1 to R11.6 | R5, R10, R20 | U, I | P6 | Not Started | none | none |
+| R12 | Standing tickets only in SHOVAN, max 5 per coach | R12.1 to R12.3 | R6, R8, R24 | U, I, C | P8 | Not Started | none | none |
+| R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
+| R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
+| R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
+| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | Not Started | none | none |
+| R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
+| R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
+| R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
+| R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | Not Started | none | none |
+| R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | Not Started | none | none |
+| R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
+| R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | Not Started | none | none |
+| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | Not Started | none | none |
+| R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
+| R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
+| R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Not Started | none | none |
+| R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | Not Started | none | none |
+| R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | Not Started | none | none |
+| R30 | Tools and technologies list | R30.1 | none | M | P0 | Not Started | none | none |
+
+---
+
+## 2. Detailed requirements
+
+Each section lists sub-requirements, acceptance criteria, test types and status, then the frontend (FE), backend (BE) and database (DB) implications.
+
+### R1. Users, verification, login and role-based access control
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R1.1 | Register with unique email, NID and phone | Registration with a new email + NID + phone + password returns 201 and creates one user with role `USER`. A second registration that reuses any one of email, NID or phone returns 409 and creates no row. Invalid formats (BR-03: phone `^01[3-9]\d{8}$`, NID 10/13/17 digits, password at least 8 characters) return 400 with the bad field named. | U, API, I | Not Started |
+| R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. | I, C | Not Started |
+| R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). | U, API | Not Started |
+| R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. | U, API | Not Started |
+| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). | I | Not Started |
+| R1.6 | Admin assigns roles | Only ADMIN can change a user's role to ORGANIZER, COUNTER_STAFF or TTE (or back to USER). Any other role gets 403. A user must exist (registered) before promotion. A user has exactly one role; every role can also do normal USER actions (BR-05). | API | Not Started |
+| R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. | API, E2E | Not Started |
+| R1.8 | Counter portal: access | Only COUNTER_STAFF can open the counter portal and its APIs (BR-05: one role per user). | API, E2E | Not Started |
+| R1.9 | Counter portal: issue ticket to walk-in customer | Staff enters customer name, phone and NID, selects trip and seats, and a confirmed ticket is issued with channel `COUNTER`. Payment is recorded as cash with no gateway; no customer account is needed; the 4-per-day limit (BR-08) is applied per customer NID and is shared with that NID's online tickets (BR-06, U10 answered). Standing tickets sold at the counter cost 50% of the SHOVAN seat fare (BR-23). | I, API, E2E, C | Not Started |
+| R1.10 | TTE portal: real-time seat availability | TTE sees the live seat status of a running trip, per coach and per segment. | API, E2E | Not Started |
+| R1.11 | TTE portal: verify passenger details | TTE can look up a ticket and see passenger name, seat, segment and status, with NID and phone masked (BR-26). | API, E2E | Not Started |
+| R1.12 | TTE portal: on-board ticket upgrades | TTE can move a standing passenger to a vacant seat on board (BR-07: standing → seat only; class upgrades out of scope). The upgrade is free; the passenger pays nothing extra (BR-22, U3). | I, API | Not Started |
+
+- **FE:** register, verify, login pages; protected route wrapper per role; admin user-management page; counter portal; TTE portal.
+- **BE:** auth routes, JWT middleware, role middleware, user service, OTP service, admin service, counter booking service (reuses booking service).
+- **DB:** `User` (unique email, NID, phone; password hash; role; verified flag), `OtpCode` or verification token table with expiry, optional `RoleAssignment` audit log.
+
+### R2. Train management and search
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R2.1 | Seed reference trains | All 225 stations and 122 trains from `data/` are loaded by an idempotent seed. Each train keeps its ordered stops with arrive/depart times and km. Times with a `+1` suffix (29 trains) are stored as next-day times. | U, I | Not Started |
+| R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). | U, I | Not Started |
+| R2.3 | Organizer schedules a new train | ORGANIZER can create a train with an ordered list of stops (at least 2, no duplicate station, km strictly increasing), departure/arrival date-time and coach categories. Invalid input returns 400. Seeded templates create daily trips automatically; organizer-created trains are one-off special trains (BR-10). | U, API, E2E | Not Started |
+| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). | U, I | Not Started |
+| R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. | U, I | Not Started |
+| R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. | U, I, API, L | Not Started |
+| R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. | I, API, E2E | Not Started |
+| R2.8 | "Date-time" in search | Search by date returns trips departing from the boarding station on that date (Asia/Dhaka time). Search is by date only; results are sorted by departure time (BR-12). | U, API | Not Started |
+
+- **FE:** search form (from, to, class, date), results list, organizer train-creation form.
+- **BE:** trip generator, search service (segment matching), organizer train service.
+- **DB:** `Station`, `Train`, `TrainStop` (order, arrive, depart, dayOffset, km), `Trip` (train + date, status), `Coach` (trip, class, coach code, isExtra), `Seat`. Indexes for search by station and date.
+
+### R3. Seat selection with temporary hold
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R3.1 | Select seats on the seat map | A logged-in user can select only seats that are free for every segment of their journey. | E2E | Not Started |
+| R3.2 | Create a hold | Holding free seats creates a `HELD` booking with `expires_at` = first hold time + 15 minutes (BR-09, stored in config). One booking = one trip + one class (BR-25). Those seats show "in progress" (green) to other users (BR-44). | U, I, API | Not Started |
+| R3.3 | No double hold | Two users holding the same seat for overlapping segments at the same time: exactly one succeeds, the other gets 409. Guaranteed by the database (unique trip + seat + segment for active bookings, row locks) and a Redis lock (R30). | C, I | Not Started |
+| R3.4 | Hold expiry | After `expires_at`, the hold is treated as expired at booking time AND released by a cleanup job. Tested with fake time, no real waiting. | U, I | Not Started |
+| R3.5 | Release a hold | The user can release their own hold before paying. Seats become available immediately. | API | Not Started |
+
+- **FE:** seat map component, hold countdown timer, "seat taken" error message.
+- **BE:** hold service, Redis lock helper (own `SET NX PX` lock, BR-31), expiry cleanup job with node-cron (BR-37).
+- **DB:** `Booking`, `BookingSeat`, `SeatSegmentReservation` (trip, seat, segment index, booking) with a unique constraint for active rows; `expires_at` column.
+
+### R4. Maximum 4 tickets per user
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R4.1 | Limit per user per day | A user cannot have more than 4 tickets per day across all trains (BR-08). Example: with 3 tickets on train 701 and 1 on train 702 for the same day, any further seat on any train for that day is rejected with 409 and a clear message. "Day" = the purchase date (the Asia/Dhaka calendar day when the seats are held/bought), not the journey date (U1 answered). Example: buying 4 tickets on 1 May for 5 May uses up 1 May's limit; more tickets can be bought on 2 May. Across midnight, the day of the first hold counts: held 23:58 on 1 May and paid 00:03 on 2 May counts for 1 May (U11 answered). | U, API | Not Started |
+| R4.2 | Limit under concurrency | Two parallel requests (3 seats + 2 seats) from the same user for the same day, on different trains: HELD + PENDING_PAYMENT + CONFIRMED + standing never exceeds 4. | C | Not Started |
+| R4.3 | What counts | `HELD`, `PENDING_PAYMENT` and `CONFIRMED` tickets count; `EXPIRED` and `CANCELLED` do not; standing tickets count (BR-08). The limit is tracked per NID and shared between counter and online tickets: one person can buy at most 4 tickets per day in total, from the counter or online (U10 answered). | U | Not Started |
+
+- **FE:** disable seat selection after the limit; show remaining allowance.
+- **BE:** limit check inside the same transaction as the hold.
+- **DB:** count of a user's active tickets for the day (all trains), checked under a lock in the hold transaction.
+
+### R5. Booking lifecycle
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R5.1 | States | A booking has exactly one state from: `HELD`, `PENDING_PAYMENT`, `CONFIRMED`, `EXPIRED`, `CANCELLED` Refund progress is tracked in a separate `Refund` table, not as booking states (BR-11). | U | Not Started |
+| R5.2 | Allowed transitions | Only these transitions succeed: HELD → PENDING_PAYMENT, HELD → EXPIRED, HELD → CANCELLED, PENDING_PAYMENT → CONFIRMED, PENDING_PAYMENT → HELD (gateway fail or cancel while hold time remains, BR-15), PENDING_PAYMENT → EXPIRED, PENDING_PAYMENT → CANCELLED, EXPIRED → CONFIRMED (BR-15 late payment success, only if the seats are still free; otherwise the booking is marked for an automatic full refund), CONFIRMED → CANCELLED (via R22, railway cancellation, or BR-15 late-payment conflict). Fixed 2026-12-11 to match BR-15 (ARCHITECTURE.md O-5, approved by Sakib). Every other transition throws an error and changes nothing. | U | Not Started |
+| R5.3 | Seats follow the state | EXPIRED and CANCELLED bookings free their seat-segments. CONFIRMED keeps them. | I | Not Started |
+| R5.4 | Transitions are atomic | A state change and its seat changes happen in one DB transaction. A failure in the middle leaves no half-changed data. | I | Not Started |
+| R5.5 | Race between expiry and payment | If payment success and hold expiry arrive at the same time, the result is consistent A late success confirms the booking if the seats are still free, otherwise the booking is marked for an automatic full refund (BR-15). | C | Not Started |
+
+- **FE:** status badges in purchase history.
+- **BE:** booking state machine (State pattern candidate, see architecture skill).
+- **DB:** `status` enum on `Booking`, timestamps per transition, optional `BookingEvent` history table.
+
+### R6. Seat categories
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. | U | Not Started |
+| R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). | U, I | Not Started |
+| R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. | E2E | Not Started |
+
+- **FE:** class picker, class labels.
+- **BE:** coach-class config.
+- **DB:** `CoachClass` table or enum + config (rate, AC flag, berth flag, layout id).
+
+### R7. Seat allocation and quota rules
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R7.1 | Sales open 10 days before departure | A trip cannot be booked earlier than 10 days before departure. Opening moment = departure time at the train's origin − 10 days (BR-17). | U, API | Not Started |
+| R7.2 | Destination-locked quotas during the advance window | Between opening and the open-pool moment, seats are split into station quotas, and only journeys that end at the train's final destination can be booked. | U, I, API | Not Started |
+| R7.3 | Distance-weighted quota sizes | Quota size per boarding station is proportional to its distance to the terminal station. Farther stations get more seats (Chattogram → Dhaka gets the most). Per class, share proportional to distance-to-terminal, floor rounding, remainder to the origin station; quotas are seat counts (BR-18). Quota sizes always add up to the sellable seats. | U | Not Started |
+| R7.4 | Route cutoff | Only boarding stations within the first X% of route distance get a quota (65% of route distance, stored in config, BR-19). Stations beyond it get none during the advance window. | U | Not Started |
+| R7.5 | Sub-segments locked in the advance window | During the advance window, a booking for an intermediate pair (for example Feni → Laksam) is rejected with a clear message. | U, API | Not Started |
+| R7.6 | Open pool at 48 hours | Exactly 48 hours before the departure time at the train's origin (BR-17), all unsold quota seats merge into one general pool. | U, I | Not Started |
+| R7.7 | Sub-segments unlocked | After the open-pool moment, any valid A → B pair can be booked from the remaining seats. | U, API | Not Started |
+| R7.8 | Quota is safe under concurrency | Two users buying the last seat of the same station quota: exactly one succeeds. | C | Not Started |
+
+- **FE:** messages that explain "not yet on sale", "only full-route tickets until X", quota availability per station.
+- **BE:** quota calculator (pure function), booking-window policy service. Uses a fixed fake clock in tests.
+- **DB:** per-trip quota allocation table (trip, coach or class, boarding station, seat count or seat list) (counts, not fixed seats, BR-18).
+
+### R8. Dynamic segment reuse and live standing upgrades
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R8.1 | Availability per segment | A segment is the leg between two consecutive stops. A booking from stop i to stop j occupies segments i to j-1 only. | U | Not Started |
+| R8.2 | Seat recycling | After Chattogram → Laksam is booked on seat S, seat S is still bookable for Laksam → Dhaka (only after the 48-hour open pool, BR-20). | I, API | Not Started |
+| R8.3 | No overlap | Two bookings on the same seat whose segments overlap by at least one segment can never both be active. Enforced by the database. | I, C | Not Started |
+| R8.4 | Standing tickets when seats are exhausted | Standing tickets can be issued only when SHOVAN seats are sold out for the passenger's segment (BR-21) and only within the R12 limits. A standing ticket costs 50% of the SHOVAN seat fare (BR-23) and counts toward the 4-per-day limit (BR-08). | U, I | Not Started |
+| R8.5 | Detect a vacancy during the journey | While a trip is "running" (simulated, CLAUDE.md section 10), when a seat has no booking for the upcoming segment(s), the system finds it. | U, I | Not Started |
+| R8.6 | Offer the upgrade to standing passengers | Standing ticket holders on that trip receive a notification offering the seat. The offer goes to all standing passengers at once by in-app notification + simulated SMS, is valid 5 minutes, and the first to accept wins (BR-22). Two standing passengers accepting the same seat: exactly one wins. The upgrade is free: no extra payment (BR-22, U3). | I, C, E2E | Not Started |
+
+- **FE:** upgrade offer screen or notification list, TTE view of vacancies.
+- **BE:** segment math helper, vacancy detector, notification service (simulated SMS adapter).
+- **DB:** segment-level reservation rows (shared with R3), standing ticket rows, upgrade offers table.
+
+### R9. Coach classes and dynamic fare calculation
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R9.1 | Rate per class | Rates per km are exactly (BR-23): AC_B 5.75, AC_S 3.85, SNIGDHA 3.20, F_BERTH 3.35, F_SEAT 2.25, F_CHAIR 2.05, S_CHAIR 1.65, SHOVAN 1.35 BDT. A unit test checks each value. No other rates exist. Rates live in config, not scattered in code. | U | Not Started |
+| R9.2 | Minimum billable distance | `billable = max(actual km, 0.60 × total route km)`. Example from the document: route 300 km, trip 15 km → billable 180 km. "Total route" = the train's full route, origin → terminal (BR-24). Data example: train 701 is 260 km, so the floor is 156 km. The floor applies to all ticket types. | U | Not Started |
+| R9.3 | Total fare | Order (BR-24): billable km × class rate → + extra-coach surcharge (BR-43) → + BDT 20 service charge → rounded up to whole taka. Example: train 701 CGP → DAC SHOVAN = 260 × 1.35 = 351 + 20 = **371 BDT**. Rounding up to whole taka happens on the fare before the service charge is added (BR-24, U2 answered). | U | Not Started |
+| R9.4 | Money as integers | All amounts are stored and computed as integers (paisa or whole taka), never floats. | U | Not Started |
+| R9.5 | Fare shown = fare charged | The fare in search results, the seat map and the payment request are the same number. | I, E2E | Not Started |
+| R9.6 | Standing ticket price | A standing ticket costs exactly 50% of the SHOVAN seat fare for the same journey (BR-23), in search, online booking, counter sales and tests. The 50% is taken **before the service charge**: standing = round up(50% × SHOVAN seat fare after floor and any extra-coach surcharge) + BDT 20 (U2 answered). Example: train 701 CGP → DAC SHOVAN seat base 351 → 175.5 → 176 + 20 = **196 BDT**. | U, I | Not Started |
+
+- **FE:** fare breakdown display.
+- **BE:** fare calculator (Strategy pattern candidate per class).
+- **DB:** class rate config, fare snapshot saved on each booking (so later rate changes do not change old tickets).
+
+### R10. Payment and concurrency (SSLCommerz)
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R10.1 | Start payment | From a HELD booking, the backend creates an SSLCommerz **sandbox** session and the booking moves to PENDING_PAYMENT. | I, API | Not Started |
+| R10.2 | Timed hold during payment | Seats stay reserved only until the hold/payment deadline. One total limit of 15 minutes from the first hold covers seat choice and payment (BR-09). | U, I | Not Started |
+| R10.3 | Idempotency keys | Repeating the same "start payment" or "confirm" request with the same idempotency key returns the same result and never creates a second charge or second booking. | U, API, C | Not Started |
+| R10.4 | Webhook (IPN) | A valid gateway notification for a successful payment confirms the booking exactly once. The backend always re-validates the payment with the gateway's validation API before confirming. Fake or replayed notifications are rejected. | I, API | Not Started |
+| R10.5 | Polling fallback | If no webhook arrives, a polling job checks the payment status and applies the same confirm / cancel / expire logic. | I | Not Started |
+| R10.6 | Auto-release expired holds | Unpaid bookings past their deadline become EXPIRED and their seats are freed. | U, I | Not Started |
+| R10.7 | Gateway outcomes | Success → CONFIRMED; fail or cancel → back to HELD while the hold time remains (BR-15); timeout → EXPIRED. Each is shown clearly to the user. | API, E2E | Not Started |
+
+- **FE:** redirect to gateway, success / fail / cancel return pages, "checking payment" state.
+- **BE:** payment adapter (Adapter pattern candidate), webhook route, polling job, idempotency middleware.
+- **DB:** `Payment` (booking, amount, gateway transaction id unique, status, raw response), `IdempotencyKey` table (or Redis with TTL).
+
+### R11. Email notifications
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R11.1 | Purchase confirmation email | When a booking becomes CONFIRMED, one email with ticket details is sent to the user's email. Email failure does not undo the booking; it is retried or logged. | U, I | Not Started |
+| R11.2 | Post-journey feedback email | Exactly 1 hour after the passenger's scheduled arrival at their own destination station, the passenger receives one email asking for rating, review and complaint (BR-27). Tested with a fake clock. | U, I | Not Started |
+| R11.3 | Store feedback, ADMIN view | Ratings, reviews and complaints submitted from the email link are saved and linked to the ticket. ADMIN can view all passenger feedback; other roles cannot (403) (BR-27). | API, E2E | Not Started |
+| R11.4 | No duplicate emails | Each email type is sent at most once per booking. | U, I | Not Started |
+| R11.5 | Public train rating | The website shows each train's overall rating and the number of submitted ratings (for example "4.3 out of 5 · 128 ratings"); "No ratings yet" when there are none. Proposed aggregation (BR-27): mean of 1–5 star ratings per train, 1 decimal. Example: 5, 4, 4, 3 → 4.0 with 4 ratings. Confirmed: 1–5 stars, rating per train, shown to users before they buy (search results and train info page) (U4 answered). Ratings are final once submitted; complaint-only feedback (no stars) is not counted; the average is shown from the first rating (U4). | U, API, E2E | Not Started |
+| R11.6 | Rating updates | After a new rating is saved, the next request for that train shows the new average and count (no stale cache, BR-30). | I, API | Not Started |
+
+- **FE:** feedback form page, rating display on search results and train info pages so users see it before purchase, ADMIN feedback list.
+- **BE:** email adapter (Nodemailer + Ethereal in dev/tests, Brevo for the deployed demo: BR-28, U7 answered), node-cron job to find journeys that arrived 1 hour ago (BR-37), rating aggregation service.
+- **DB:** `EmailLog` (type, booking, sent_at), `Feedback` (ticket, rating, review, complaint), per-train rating sum + count or an aggregate query (BR-27).
+
+### R12. Standing tickets (SHOVAN only)
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R12.1 | Only SHOVAN | Standing tickets can only be issued for SHOVAN coaches. Requests for other classes return 400. | U, API | Not Started |
+| R12.2 | Max 5 per coach | At most 5 standing tickets per SHOVAN coach per segment (BR-21). The 6th is rejected. Each costs 50% of the SHOVAN seat fare (BR-23). With 6 SHOVAN coaches (BR-42), a trip has at most 30 standing tickets per segment. | U, I | Not Started |
+| R12.3 | Safe under concurrency | 10 parallel requests for standing tickets in one coach: exactly 5 succeed. | C | Not Started |
+
+- **FE:** "standing ticket" option when SHOVAN is sold out.
+- **BE:** standing ticket service.
+- **DB:** standing ticket rows with a per-coach counter or constraint.
+
+### R13. Real-time seat map update
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R13.1 | Live updates | When any user holds, buys, or releases a seat, other users viewing the same trip and coach see the new colour within a few seconds, using Socket.IO (BR-29). The exact delay target is set when the task is planned. | I, E2E | Not Started |
+| R13.2 | Correct after reconnect | After a lost connection, the seat map reloads the true state from the server. | E2E | Not Started |
+| R13.3 | Server is the source of truth | Even if a stale map lets a user click a taken seat, the hold is rejected by the server (R3.3). | API | Not Started |
+
+- **FE:** subscription to seat updates, re-render of seat colours.
+- **BE:** event publisher after each seat change (Observer pattern candidate).
+- **DB:** none beyond R3.
+
+### R14. Caching with Redis
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R14.1 | Cache read-heavy data | Station list and train info (long TTL) and search results (about 30 s TTL) are served from Redis on repeat requests. Seat maps are never cached (BR-30). | I | Not Started |
+| R14.2 | Correct invalidation | After a booking changes availability, a cached search result never shows a seat count that allows an impossible booking (the booking itself is always checked against the DB). | I | Not Started |
+| R14.3 | Works without Redis cache | If Redis is down, read endpoints still work from the DB (slower). If Redis is down, bookings still work, because the DB constraint and row locks are the real protection (BR-31). | I | Not Started |
+
+- **BE:** cache helper with TTL, key naming scheme.
+- **DB:** none.
+
+### R15. Rate limiting
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R15.1 | Algorithm | A sliding-window limiter backed by Redis (BR-32). | U | Not Started |
+| R15.2 | Protected endpoints | Limits (BR-32): login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP; register and payment get limits when their tasks are planned. Exceeding the limit returns 429 with a `Retry-After` header. | API | Not Started |
+| R15.3 | Fair keys | Limits are keyed by user id when logged in, otherwise by IP. | U | Not Started |
+
+### R16. Testing
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R16.1 | Unit tests (Jest) | Pure logic (fare, quota, segment math, state machine, refund slabs, hold expiry) has unit tests. | U | Not Started |
+| R16.2 | Integration tests | Services are tested against a separate test database. | I | Not Started |
+| R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | Not Started |
+| R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
+| R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
+| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. | E2E | Not Started |
+
+### R17. "Use grapify for graph representation of work"
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R17.1 | Use Graphify | The graph representation of the project/work is produced with **Graphify** (BR-34). No substitute tool (for example Mermaid) counts for this requirement. | M | Not Started |
+| R17.2 | Confirm the exact tool before installing | Before anything is installed, the confirmed source is `github.com/safishamsi/graphify` (PyPI `graphifyy`, U5 answered); installing it is still approved separately as a developer tool (CLAUDE.md section 2), and what the graph shows and where its output lives is agreed. | M | Not Started |
+
+### R18. Search helpers
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R18.1 | Modify search | On the results page, the user can change from, to, class or date without going back, and the results refresh. | E2E | Not Started |
+| R18.2 | Previous / next day | Buttons move the search date by -1 / +1 day. Previous day is disabled for dates before today; next day is disabled beyond the sales window (R7.1). | U, E2E | Not Started |
+| R18.3 | Recent searches | The last 5 searches are saved (`localStorage` for guests, database for logged-in users, BR-35) and offered as suggestions in the search form. | U, API, E2E | Not Started |
+| R18.4 | Station suggestions | Typing in from/to suggests matching stations (English and Bangla names are both in `stations.json`). | U, E2E | Not Started |
+
+### R19. Ticket verification
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R19.1 | Verify a ticket | Entering the random 10-character ticket code or scanning its QR (BR-26) returns "valid" with limited details for a real CONFIRMED ticket, and "not found / invalid" for fake, cancelled or expired tickets. | U, API, E2E | Not Started |
+| R19.2 | All roles can use it | USER, ORGANIZER, COUNTER_STAFF, TTE and ADMIN can all verify. Guests cannot (BR-26). NID and phone are masked in the result. | API | Not Started |
+| R19.3 | Tamper-proof identifier | Ticket identifiers cannot be guessed or forged (for example a random id or a signed code). | U | Not Started |
+
+### R20. Train information
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R20.1 | Train timetable | For any train, the page shows every stop in order with arrival and departure times (including next-day `+1` times) and the off day. | U, API, E2E | Not Started |
+| R20.2 | Train route | The page shows the route (ordered stations with km). | API, E2E | Not Started |
+
+### R21. Profile and purchase history
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R21.1 | View / edit profile | The user can see their profile. Name is editable; email and phone only with a new OTP; NID is not editable (BR-36). | API, E2E | Not Started |
+| R21.2 | Change password | Requires the current password; the new one is hashed with bcrypt; refresh tokens are revoked (BR-04). | U, API | Not Started |
+| R21.3 | Purchase history | Two lists: upcoming and past tickets, newest first, with status. | API, E2E | Not Started |
+| R21.4 | Cancel from history | Upcoming tickets have a cancel button that starts the R22 flow. The button is hidden or disabled when cancellation is not allowed. | E2E | Not Started |
+
+### R22. Refund and cancellation policy
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R22.1 | Slab: more than 48 h | Deduction = max(10% of base fare, flat minimum: BDT 40 AC, BDT 30 First Class, BDT 25 Shovan/Other). | U | Not Started |
+| R22.2 | Slab: 24 to 48 h | Deduction = max(25% of base fare, BDT 40). | U | Not Started |
+| R22.3 | Slab: 12 to 24 h | Deduction = max(50% of base fare, BDT 40). | U | Not Started |
+| R22.4 | Slab: 6 to 12 h | Deduction = max(75% of base fare, BDT 40). | U | Not Started |
+| R22.5 | Slab: less than 6 h or after departure | No refund; online cancellation is not allowed. | U | Not Started |
+| R22.6 | Exact slab boundaries | Each exact boundary (48 h, 24 h, 12 h, 6 h) belongs to the slab that is cheaper for the passenger, for example exactly 48 h = "more than 48 h" slab; the deduction never exceeds the base fare (BR-38). Tested with a fixed fake clock. | U | Not Started |
+| R22.7 | Service charge never refunded | The BDT 20 per seat service charge is never refunded on passenger-initiated cancellation. | U | Not Started |
+| R22.8 | Channel separation | Online tickets are refunded online; counter tickets cannot be refunded online and use the counter refund flow for COUNTER_STAFF (BR-39). | API | Not Started |
+| R22.9 | No modification | There is no API to change date, train, class or passenger name/NID on an issued ticket. | API (negative) | Not Started |
+| R22.10 | Eid no-refund rule | Tickets for trips marked as Eid / special-holiday sales cannot be cancelled or refunded (the trip's `specialOccasion` flag set by the organizer, BR-40). | U, API | Not Started |
+| R22.11 | Railway-initiated cancellation | When an organizer or admin cancels a trip, every confirmed ticket on it gets a 100% fare refund. | I | Not Started |
+| R22.12 | Online refund workflow | From purchase history: eligibility check (departure − now ≥ 6 h) → OTP to registered mobile (simulated SMS, BR-01) → seats released immediately in the same transaction → refund record queued → status shown to the user. Settlement to the original payment source within 8 working days is fully simulated behind an adapter (BR-41). | I, API, C, E2E | Not Started |
+
+- **FE:** cancellation dialog with refund preview, OTP step, refund status.
+- **BE:** refund policy (Strategy pattern candidate for slabs), cancellation service, refund adapter.
+- **DB:** `Refund` (booking, deduction, refundable amount, status, created_at), trip `specialOccasion` flag (BR-40), trip `cancelledByRailway` flag.
+
+### R23. SOLID and design patterns
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R23.1 | SOLID visible | Each applied principle is named with a real example in `docs/ARCHITECTURE.md`. | M (review) | Not Started |
+| R23.2 | Valid patterns only | Each pattern used is listed with the real problem it solves (candidates: Strategy for fare/refund, State for booking, Factory for seat maps, Adapter for payment/email/SMS, Observer for seat updates). No pattern without a problem. | M (review) | Not Started |
+
+### R24. Coach composition per train
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. | U, I | Not Started |
+| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). | U | Not Started |
+| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. | U | Not Started |
+
+### R25. Extra coaches on special occasions
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R25.1 | Organizer adds an extra coach | ORGANIZER can add an extra coach of a chosen class to a trip marked `specialOccasion` (BR-40); it is marked `isExtra` and comes on top of the BR-42 default composition. | API, E2E | Not Started |
+| R25.2 | Surcharge | Seats in an extra coach cost +20% for SHOVAN class and +30% for SNIGDHA and "upper classes". +20% for SHOVAN and S_CHAIR, +30% for all other classes (BR-43). | U | Not Started |
+| R25.3 | Surcharge and refunds | The surcharge is part of the base fare for refunds (BR-43) and is applied after the minimum-fare floor (BR-24). | U | Not Started |
+
+### R26. Seat colours
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R26.1 | Four seat states with colours | White = available, dark = selected by me, green = in progress (seats held by anyone else, HELD / PENDING_PAYMENT, BR-44), orange = booked. A legend is shown. The colours match the screenshots in `docs/seat-layouts/`. Colour is not the only signal (label or icon too, for accessibility). | U, E2E | Not Started |
+
+### R27. Seat layouts
+
+Checked against the 8 images in `docs/seat-layouts/` (2026-12-11). All 8 images are present. The totals in the images match the document.
+
+| ID | Category | Image file | Total (doc) | Total (image) | Rows × columns (doc) | What the image shows | Status |
+|---|---|---|---|---|---|---|---|
+| R27.1 | AC_B | `AC_B.png` | 18 | 18 | 9 × 2 | 2 berths per row. Groups of 2 (single cabin) and 4 (double cabin): 1–2, 3–6, 7–8, 9–10, 11–12, 13–16, 17–18. | Not Started |
+| R27.2 | F_BERTH | `F_BERTH.png` (renamed by Sakib, U9 answered) | 22 | 22 | 11 × 2 | 2 berths per row, labels look like "LO-n" (lower) and "UP-n" (upper). Groups: 1–4, 5–8, 9–10, 11–12, 13–14, 15–18, 19–22. | Not Started |
+| R27.3 | AC_S | `AC_S.png` | 33 | 33 | 11 × 3 | 3 seats per row, numbered right to left. 6-seat facing groups (1–6, 7–12, 22–27, 28–33) and single rows (13–15, 16–18, 19–21). | Not Started |
+| R27.4 | F_SEAT | `F_SEAT.png` | 33 | 33 | 11 × 3 | Same arrangement as AC_S. | Not Started |
+| R27.5 | F_CHAIR | `F_CHAIR.png` | 54 | 54 | 14 × 4 | 2 + aisle + 2. First and last rows have 3 seats (2 left, 1 right). | Not Started |
+| R27.6 | S_CHAIR | `S_CHAIR.png` | 60 | 60 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections with an entry gap. **Decision BR-45: use the document's 16 rows and 60 seats** (the image appears to show 17 rows). Empty places: rows 1–2 left window and rows 15–16 right window (door/washroom ends, BR-45 grid). Acceptance: the generated S_CHAIR coach has 16 rows, 60 seats, 4 non-seat cells at those positions. | Not Started |
+| R27.7 | SHOVAN | `SHOVAN.png` | 56 | 56 | 17 × 4 | 2 + aisle + 2, two sections. 2 single seats top-left, 2 single seats bottom-right. Matches the document. | Not Started |
+| R27.8 | SNIGDHA | `SNIGDHA.png` | 55 | 55 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections. **Decision BR-45: use the document's 16 rows and 55 seats** (the image appears to show 15 rows). Empty places: row 1 has only the left-window seat; rows 15–16 have only the right-window seat (door/washroom ends, BR-45 grid). Acceptance: the generated SNIGDHA coach has 16 rows, 55 seats, 9 non-seat cells at those positions. | Not Started |
+
+Notes:
+- The images are small (about 200 to 300 pixels wide), so individual seat labels are hard to read. Seat totals were counted from the images; seat-number order was read where possible. Row counts follow the document (BR-45). The empty places in the 16-row S_CHAIR and SNIGDHA grids are the door/washroom areas at both ends of the coach; the exact grids are in BUSINESS_RULES.md BR-45 (U6). Seats are numbered front to back, right to left.
+- Coach codes in the screenshots look like Bangla letters (for example KA, KHA, GA, CHA, THA, SCHA). Labels use the same style: coach code + seat number, for example `KA-12`; berths use `LO` / `UP` (BR-46).
+- Each layout must be stored as data (config), and a Factory builds the seat map from it (R2.4). Acceptance: for every category, the generated seat count equals the total above.
+
+### R28. Engineering requirements
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R28.1 | Clear layers | Route → Controller → Service → Repository → Database. Controllers have no business logic; services never touch `req`/`res` (CLAUDE.md section 8). | M (review) | Not Started |
+| R28.2 | Patterns where they fit | See R23.2. | M | Not Started |
+| R28.3 | SOLID visible | See R23.1. | M | Not Started |
+| R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
+| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. | M (CI run) | Not Started |
+| R28.6 | CD | On merge to `main`: automatic deployment of frontend and backend. Hosting: Vercel (frontend), Render (backend), Supabase (DB), Upstash (Redis) (BR-47). CD runs on `main`, which only receives `dev` through an approved pull request (BR-48). | M | Not Started |
+
+### R29. Repository requirements
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R29.1 | Public GitHub repo with real history | The repo `github.com/mdnazmusakib/eTrainTicket` is public (confirmed by Sakib, U8) and has commits across the build days. | M | Not Started |
+| R29.2 | Professional branching | Work happens on `feature/...` branches; `main` stays stable and deployable; nothing is pushed directly to `main`. Approved strategy (BR-48): pull requests for feature → `dev` and for `dev` → `main`; `main` only changes with Sakib's approval. | M | Not Started |
+| R29.3 | Conventional Commits | Every commit message follows Conventional Commits; no "update", "fix" or "final" messages. | M | Not Started |
+| R29.4 | README.md | Contains setup and run instructions, live URLs, demo credentials (fictional only, never real admin passwords, BR-49) and the CI status badge. | M | Not Started |
+| R29.5 | ARCHITECTURE.md | Contains an architecture diagram, the layers, and every design pattern with the reason it was used. | M | Not Started |
+
+### R30. Tools and technologies
+
+| ID | Sub-requirement | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|
+| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Docker locally + Upstash for the demo, own `SET NX PX` lock (BR-31). | M | Not Started |
+
+---
+
+## 3. Engineering requirements map (from CLAUDE.md and R28 to R30)
+
+| Item | Where it is required | Phase |
+|---|---|---|
+| ESLint + Prettier, JSDoc | CLAUDE.md section 2 | P0 |
+| `docs/learn/` excluded from lint, tests, coverage, CI | CLAUDE.md section 4, beginner-to-industrial skill | P0 |
+| CI: lint + build + unit tests + coverage on every push / PR | R28.5 | P0 (grows each phase) |
+| CD on merge to `main` | R28.6 | P9 |
+| Branching: `main` / `dev` / `feature/*` | CLAUDE.md section 7, R29.2 | P0 onward |
+| README with badge, live URLs, demo credentials | R29.4 | P0 (skeleton), P9 (final) |
+| ARCHITECTURE.md, BUSINESS_RULES.md, LEARNING_LOG.md | CLAUDE.md section 9, R29.5 | P0 onward |
+
+## 4. Data facts checked during the audit
+
+- `data/stations.json`: 225 stations, fields `code`, `nameEn`, `nameBn`; no duplicate codes.
+- `data/trains_updated.json`: 122 trains, fields `number`, `nameEn`, `nameBn`, `offDay`, `stops`, `offDayNames`; no duplicate train numbers. Each stop has `station`, `km` and `arrive`/`depart`. Every station code used in the stops exists in `stations.json`. Km values always increase along a route. Routes are 149 to 537 km long; 2 to 24 stops per train.
+- `offDay`: 0 = Sun ... 6 = Sat, `null` = runs daily (22 trains). This matches `offDayNames` for all 122 trains.
+- Times with a `+1` suffix (for example `00:28+1`) mean the next day. 29 trains have such times. 26 trains start at or after 20:00, and 1 starts before 05:00. This matters for the night-train rule (BR-16: a `+1` time OR departure from origin between 20:00 and 05:00).
+- The train file has no coaches, fares or seats; those must be generated (CLAUDE.md section 3).

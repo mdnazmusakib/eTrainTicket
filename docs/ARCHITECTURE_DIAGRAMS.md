@@ -1,0 +1,274 @@
+# Architecture diagrams
+
+> Companion to `docs/ARCHITECTURE.md` (PROPOSED, 2026-12-11). Diagrams are written in Mermaid, so GitHub draws them and they live next to the code.
+> These diagrams explain the design. They do **not** replace Graphify for R17 (BR-34).
+
+## 1. System context
+
+```mermaid
+flowchart LR
+  subgraph Client["User's browser"]
+    FE["React app (Vite, Tailwind, React Router)"]
+  end
+
+  subgraph Vercel["Vercel"]
+    STATIC["Static frontend files"]
+    RW["Rewrite /api/* to Render (same-origin cookies)"]
+  end
+
+  subgraph Render["Render: Node.js + Express"]
+    API["REST API /api"]
+    WS["Socket.IO server"]
+    JOBS["node-cron jobs"]
+  end
+
+  DB[("PostgreSQL on Supabase<br/>source of truth")]
+  REDIS[("Redis: Docker / Upstash<br/>cache, rate limits, first-gate lock")]
+  PAY["SSLCommerz sandbox"]
+  MAIL["SMTP: Ethereal (dev) / Brevo (demo)"]
+
+  FE --> STATIC
+  FE -->|"HTTPS fetch + refresh cookie"| RW --> API
+  FE <-->|"websocket, access token in handshake"| WS
+  API --> DB
+  JOBS --> DB
+  API --> REDIS
+  API -->|"create session, validate, query"| PAY
+  PAY -->|"IPN webhook + browser redirect"| API
+  JOBS -->|"send due emails"| MAIL
+```
+
+## 2. Backend layers
+
+```mermaid
+flowchart TB
+  REQ["HTTP request"] --> ROUTE["Route<br/>URL + middleware list"]
+  ROUTE --> MW["Middleware chain<br/>auth → requireRole → rateLimit → validate(Zod) → idempotency"]
+  MW --> CTRL["Controller<br/>reads req, calls ONE service, sends res"]
+  CTRL --> SVC["Service<br/>business rules + prisma.$transaction"]
+  SVC --> DOM["domain/ (pure)<br/>fare, segments, quota, refundPolicy,<br/>stateMachine, salesWindow, seatLayouts"]
+  SVC --> REPO["Repository<br/>Prisma + $queryRaw FOR UPDATE"]
+  SVC --> ADP["Adapters<br/>payment, email, SMS, refund settlement"]
+  SVC -->|"after commit"| BUS["Event bus"]
+  BUS --> RT["Socket.IO rooms"]
+  BUS --> NOTE["Notification rows"]
+  REPO --> DB[("PostgreSQL<br/>UNIQUE + CHECK + row locks")]
+  CTRL -.->|"errors"| ERR["errorHandler<br/>{ error: { code, message } }"]
+  JOB["node-cron job"] --> SVC
+```
+
+## 3. Sequence: holding seats (the double-booking guard)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant C as BookingController
+  participant S as HoldService
+  participant D as domain (pure)
+  participant R as Redis
+  participant Rep as Repositories
+  participant DB as PostgreSQL
+
+  B->>C: POST /api/bookings/hold (trip, class, from, to, seats)
+  Note over C: auth, requireVerified, rateLimit, Zod already passed
+  C->>S: holdSeats(user, input)
+  S->>D: segmentsFor(from,to), salesWindow.phaseAt(trip, now), fare.calculate(...)
+  D-->>S: segments, phase, fare (no DB, no clock inside)
+  S->>R: SET lock:seat:... NX PX 5000 (skip if Redis is down)
+  S->>DB: BEGIN
+  S->>Rep: lockCoaches(tx, ids ascending)
+  Rep->>DB: SELECT ... FROM "Coach" ... ORDER BY id FOR UPDATE
+  S->>Rep: expireOverdueBlocking(tx, seats)  (lazy expiry)
+  S->>Rep: findOverlaps(tx, seats, segments)
+  alt any seat-segment taken
+    S-->>C: ConflictError SEAT_TAKEN (rollback)
+  end
+  S->>Rep: incrementDailyCount(tx, nid, today, n)
+  Rep->>DB: UPSERT ... count = count + n  (CHECK count <= 4)
+  opt advance window
+    S->>Rep: takeQuota(tx, trip, class, boardingStop, n)  (CHECK used <= total)
+  end
+  S->>Rep: createBooking(tx, HELD, expiresAt = now + 15 min) + BookingSeats
+  S->>Rep: insertReservations(tx, seat × segment rows)
+  Rep->>DB: INSERT (UNIQUE trip, coach, seat, segment = final guard)
+  S->>DB: COMMIT
+  S->>R: release locks (only our token)
+  S-->>S: emit seats.changed (after commit)
+  S-->>C: booking summary + expiresAt
+  C-->>B: 201 Created
+```
+
+## 4. Sequence: payment with SSLCommerz
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant API as Payment API
+  participant P as PaymentService
+  participant G as SSLCommerz sandbox
+  participant DB as PostgreSQL
+
+  B->>API: POST /api/bookings/:id/payments (Idempotency-Key)
+  API->>P: startPayment(user, bookingId, key)
+  P->>DB: lock booking, HELD → PENDING_PAYMENT, create Payment(tranId)
+  P->>G: createSession(amount, tranId, success/fail/cancel/ipn URLs)
+  G-->>P: gateway page URL
+  P-->>B: { redirectUrl }
+  B->>G: pays on the gateway page
+  par server to server
+    G->>API: IPN (val_id, tran_id, status)
+  and browser
+    G->>API: redirect POST to success / fail / cancel URL
+  end
+  API->>P: handleResult(...)
+  P->>G: validate(val_id)
+  G-->>P: VALID / INVALID + amount
+  alt valid, amount and tran_id match
+    P->>DB: lock booking → CONFIRMED (or late-success path), outbox emails
+  else fail or cancel, time remains
+    P->>DB: PENDING_PAYMENT → HELD (BR-15)
+  end
+  API-->>B: redirect to frontend result page
+  Note over P,G: Polling job: queryByTranId for PENDING_PAYMENT with no result, same logic
+```
+
+## 5. Data model (main entities)
+
+```mermaid
+erDiagram
+  STATION ||--o{ TRAIN_STOP : "is a stop in"
+  TRAIN ||--o{ TRAIN_STOP : "has ordered"
+  TRAIN ||--o{ TRIP : "runs as"
+  TRAIN ||--o| TRAIN_RATING : "has"
+  TRIP ||--o{ COACH : "has"
+  TRIP ||--o{ QUOTA_ALLOCATION : "splits seats into"
+  COACH ||--o{ STANDING_COUNT : "counts standing per segment"
+  USER ||--o{ BOOKING : "makes (online)"
+  USER ||--o{ REFRESH_TOKEN : "has"
+  TRIP ||--o{ BOOKING : "is booked in"
+  BOOKING ||--|{ BOOKING_SEAT : "contains tickets"
+  BOOKING_SEAT ||--o{ SEAT_RESERVATION : "occupies segments"
+  COACH ||--o{ SEAT_RESERVATION : "seat in"
+  BOOKING ||--o{ PAYMENT : "paid by"
+  BOOKING ||--o| REFUND : "may get"
+  BOOKING ||--o{ EMAIL_OUTBOX : "sends"
+  BOOKING ||--o| FEEDBACK : "rated by"
+
+  TRIP {
+    int id PK
+    int trainId FK
+    date serviceDate "unique with trainId"
+    timestamptz departureAt
+    bool specialOccasion
+    int currentStopIndex
+  }
+  COACH {
+    int id PK
+    int tripId FK
+    string class
+    string code "KA, KHA..."
+    bool isExtra
+  }
+  BOOKING {
+    int id PK
+    int userId FK "null for counter"
+    string channel "ONLINE or COUNTER"
+    string customerNid
+    string status
+    date purchaseDate "Asia/Dhaka"
+    timestamptz expiresAt
+    int fromStopIndex
+    int toStopIndex
+    string ticketCode "unique, random"
+  }
+  BOOKING_SEAT {
+    int id PK
+    int bookingId FK
+    int coachId FK
+    int seatNumber "null if standing"
+    bool isStanding
+    int basePaisa
+    int surchargePaisa
+    int serviceChargePaisa
+  }
+  SEAT_RESERVATION {
+    int tripId "UNIQUE(trip, coach, seat, segment)"
+    int coachId
+    int seatNumber
+    int segmentIndex
+    int bookingSeatId FK
+  }
+  DAILY_TICKET_COUNT {
+    string nid PK
+    date purchaseDate PK
+    int count "CHECK 0..4"
+  }
+  QUOTA_ALLOCATION {
+    int tripId
+    string class
+    int boardingStopIndex
+    int total
+    int used "CHECK used <= total"
+  }
+  STANDING_COUNT {
+    int coachId
+    int segmentIndex
+    int used "CHECK 0..5"
+  }
+```
+
+`DAILY_TICKET_COUNT` is keyed by NID (not user id) because counter customers have no account and the limit is shared between counter and online tickets (BR-08, U10).
+
+## 6. Segments: why one seat can be sold twice without overlap
+
+```
+Stops:      0 CGP ──── 1 Feni ──── 2 Laksam ──── 3 Cumilla ──── 4 DAC
+Segments:        s0          s1            s2             s3
+
+Seat KA-12 reservation rows (UNIQUE trip+coach+seat+segment):
+  Booking A  CGP → Laksam    s0  s1
+  Booking B  Laksam → DAC              s2  s3     ✔ no shared segment, both allowed (after the 48 h open pool, BR-20)
+  Booking C  Feni → Cumilla      s1  s2           ✘ insert of (KA-12, s1) collides with A → 409
+```
+
+## 7. Booking states
+
+```mermaid
+stateDiagram-v2
+  [*] --> HELD: hold seats (15 min deadline)
+  HELD --> PENDING_PAYMENT: start payment
+  HELD --> EXPIRED: deadline passed
+  HELD --> CANCELLED: user releases hold
+  PENDING_PAYMENT --> CONFIRMED: validated success
+  PENDING_PAYMENT --> HELD: gateway fail or cancel, time remains (BR-15)
+  PENDING_PAYMENT --> EXPIRED: deadline passed
+  PENDING_PAYMENT --> CANCELLED: user cancels
+  EXPIRED --> CONFIRMED: late success AND seats still free (BR-15)
+  CONFIRMED --> CANCELLED: refund flow, railway cancellation, or late-payment conflict
+  EXPIRED --> [*]
+  CANCELLED --> [*]
+```
+
+Seat reservation rows and counters exist only in HELD, PENDING_PAYMENT and CONFIRMED. Every arrow runs through `bookingLifecycle.transition()` in one transaction.
+
+## 8. CI/CD
+
+```mermaid
+flowchart LR
+  DEV["feature/name branch"] -->|push| CI1["ci.yml"]
+  DEV -->|"PR to dev (Sakib approves merge)"| CI2["ci.yml + Playwright"]
+  CI2 --> DEVB["dev"]
+  DEVB -->|"PR to main (Sakib approves)"| CI3["ci.yml + Playwright"]
+  CI3 --> MAIN["main"]
+  MAIN --> DEP["deploy.yml (only after green CI)"]
+  DEP --> RH["Render deploy hook<br/>build + prisma migrate deploy"]
+  DEP --> VH["Vercel deploy hook"]
+
+  subgraph CIJOBS["ci.yml jobs"]
+    BE["backend: lint, prettier, prisma migrate on Postgres service, Jest + coverage"]
+    FEJ["frontend: lint, RTL tests, vite build"]
+  end
+  CI1 -.-> CIJOBS
+```
