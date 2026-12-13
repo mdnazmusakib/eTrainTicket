@@ -289,7 +289,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 |---|---|---|---|---|
 | R16.1 | Unit tests (Jest) | Pure logic (fare, quota, segment math, state machine, refund slabs, hold expiry) has unit tests. | U | Not Started |
 | R16.2 | Integration tests | Services are tested against a separate test database. | I | Not Started |
-| R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | Not Started |
+| R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
 | R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. | E2E | Not Started |
@@ -408,7 +408,7 @@ Notes:
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R28.1 | Clear layers | Route → Controller → Service → Repository → Database. Controllers have no business logic; services never touch `req`/`res` (CLAUDE.md section 8). | M (review) | Not Started |
+| R28.1 | Clear layers | Route → Controller → Service → Repository → Database. Controllers have no business logic; services never touch `req`/`res` (CLAUDE.md section 8). | M (review) | In Progress |
 | R28.2 | Patterns where they fit | See R23.2. | M | Not Started |
 | R28.3 | SOLID visible | See R23.1. | M | Not Started |
 | R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
@@ -429,7 +429,7 @@ Notes:
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Docker locally + Upstash for the demo, own `SET NX PX` lock (BR-31). | M | Not Started |
+| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Docker locally + Upstash for the demo, own `SET NX PX` lock (BR-31). | M | In Progress |
 
 ---
 

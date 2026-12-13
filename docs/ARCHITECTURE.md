@@ -518,7 +518,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 - **O-1. Purchase day across midnight. ANSWERED:** the **day of the first hold** counts (held 23:58, paid 00:03 → counts for the hold day). Recorded as U11 in BUSINESS_RULES.md (BR-08) and in REQUIREMENTS_TRACE.md R4.1.
 
 **Technical points to settle in their phase:**
-- **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
+- **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cors`, `cookie-parser` (P0/P2), `helmet` (P2, secure headers), the Redis client library (P3), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
 - **O-4. Prisma version.** Prisma's newest major version changed how the client is generated; in P1 we check that the chosen version works with CommonJS before writing the schema.
 
