@@ -1,6 +1,6 @@
 # Requirements Traceability Matrix (R1 to R30)
 
-> **Status of this document:** APPROVED by Sakib on 2026-12-11 (audit approval). Business decisions are recorded in `docs/BUSINESS_RULES.md` (`BR-xx`). No code has been written; coding waits for Sakib's explicit instruction.
+> **Status of this document:** APPROVED by Sakib on 2026-12-11 (audit approval). Business decisions are recorded in `docs/BUSINESS_RULES.md` (`BR-xx`). Coding started on 2026-12-12; see the status columns below.
 > **Source:** `docs/feature_and_all_noted.docx` (30 top-level numbered items = R1 to R30), the 8 images in `docs/seat-layouts/`, and the data files in `data/`.
 > **Audit date:** 2026-12-11
 > **Related files:** `docs/BUSINESS_RULES.md` (approved rules `BR-xx`, follow-up answers `U1` to `U10`), `docs/OPEN_QUESTIONS.md` (question history `Q-xx`) and `docs/IMPLEMENTATION_ROADMAP.md` (phases `P0` to `P9`).
@@ -50,7 +50,7 @@
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
 | R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
-| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | Not Started | none | none |
+| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js` | `backend/tests/api/`, `frontend/src/**/*.test.{js,jsx}` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
 | R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
@@ -62,9 +62,9 @@
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
 | R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
 | R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Not Started | none | none |
-| R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | Not Started | none | none |
+| R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes` | `backend/tests/api/health.test.js` |
 | R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | Not Started | none | none |
-| R30 | Tools and technologies list | R30.1 | none | M | P0 | Not Started | none | none |
+| R30 | Tools and technologies list | R30.1 | none | M | P0 | In Progress | `backend/package.json`, `frontend/package.json` | none |
 
 ---
 
