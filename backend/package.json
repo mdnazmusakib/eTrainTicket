@@ -1,0 +1,20 @@
+{
+  "name": "etrainticket-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend API for the Bangladesh Railway e-ticketing learning project (educational simulation)",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2"
+  }
+}
