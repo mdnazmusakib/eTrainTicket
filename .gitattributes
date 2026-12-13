@@ -1,0 +1,7 @@
+# Git detects text files itself and always writes them to disk with LF line endings,
+# even on Windows. WHY: Prettier expects LF, so the format check must see the same
+# files on every computer and in CI.
+* text=auto eol=lf
+
+# Images are never text, so Git must not change a single byte in them.
+*.png binary

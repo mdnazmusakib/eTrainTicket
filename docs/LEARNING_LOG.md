@@ -27,3 +27,17 @@ Full explanation: [docs/learn/02-eslint-prettier/explanation.md](learn/02-eslint
 - **Check vs fix commands:** `lint` and `format:check` only report; `lint:fix` and `format` change files
 - **Exit codes:** 0 means success, anything else means failure (this is what CI reads)
 - **Line endings:** LF vs CRLF, and why Git on Windows can cause a Prettier warning
+
+## Task 3 (2026-12-13): frontend foundation
+
+Full explanation: [docs/learn/03-frontend-foundation/explanation.md](learn/03-frontend-foundation/explanation.md)
+
+- **React:** component, JSX, `useState`, `useEffect` with cleanup, custom hook, `StrictMode`
+- **React Router:** route table, shared layout with `<Outlet />`, `*` for "not found"
+- **Vite:** development server, build, proxy for `/api` (and what CORS is)
+- **Tailwind CSS:** styling with class names
+- **ES modules vs CommonJS:** `import` in the frontend, `require` in the backend
+- **API client:** `fetch` does not fail on 404 or 500; `ApiError`; cancelling with `AbortController`
+- **Frontend tests:** React Testing Library, jsdom, Babel, fake `fetch`, `getBy` vs `findBy`
+- **Mutation check:** break the code on purpose to prove a test can fail
+- **`.gitattributes`:** the same line endings on every computer
