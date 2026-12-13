@@ -1,0 +1,4 @@
+# Generated files: never format them by hand or by tool.
+coverage/
+node_modules/
+package-lock.json

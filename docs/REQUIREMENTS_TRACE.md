@@ -412,7 +412,7 @@ Notes:
 | R28.2 | Patterns where they fit | See R23.2. | M | Not Started |
 | R28.3 | SOLID visible | See R23.1. | M | Not Started |
 | R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
-| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. | M (CI run) | Not Started |
+| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. | M (CI run) | In Progress |
 | R28.6 | CD | On merge to `main`: automatic deployment of frontend and backend. Hosting: Vercel (frontend), Render (backend), Supabase (DB), Upstash (Redis) (BR-47). CD runs on `main`, which only receives `dev` through an approved pull request (BR-48). | M | Not Started |
 
 ### R29. Repository requirements
