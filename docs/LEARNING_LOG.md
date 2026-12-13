@@ -16,3 +16,14 @@ Full explanation: [docs/learn/01-backend-health-route/explanation.md](learn/01-b
 - **Configuration:** `process.env.PORT`, `.env.example`, `.gitignore`
 - **Testing:** Jest, Supertest, `describe`/`it`/`expect`, Arrange-Act-Assert, failing test first, coverage and its limits
 - **Git:** staging, commit, feature branch from `dev`
+
+## Task 2 (2026-12-13): ESLint + Prettier for the backend
+
+Full explanation: [docs/learn/02-eslint-prettier/explanation.md](learn/02-eslint-prettier/explanation.md)
+
+- **Linter vs formatter:** ESLint finds likely mistakes, Prettier fixes the layout
+- **ESLint flat config:** a list of settings objects, `ignores`, `files`, recommended rules
+- **Globals:** names that exist without `require`, different for Node code and Jest tests
+- **Check vs fix commands:** `lint` and `format:check` only report; `lint:fix` and `format` change files
+- **Exit codes:** 0 means success, anything else means failure (this is what CI reads)
+- **Line endings:** LF vs CRLF, and why Git on Windows can cause a Prettier warning
