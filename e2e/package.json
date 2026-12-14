@@ -1,0 +1,21 @@
+{
+  "name": "etrainticket-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser tests for the Bangladesh Railway e-ticketing learning project (educational simulation)",
+  "type": "commonjs",
+  "scripts": {
+    "test": "playwright test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
+  }
+}

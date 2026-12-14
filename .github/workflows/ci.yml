@@ -1,0 +1,166 @@
+# CI (continuous integration): GitHub checks every change on a clean computer.
+name: CI
+
+on:
+  # Every push to any branch.
+  push:
+  # Every pull request into these branches.
+  pull_request:
+    branches: [dev, main]
+
+# The workflow may only read the code. It can never change the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run, which is no longer useful.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # npm ci installs exactly what the lock file says. npm install could change it.
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test with coverage
+        run: npm test -- --coverage
+
+      # Fails only for high or critical problems. Lower ones are still listed in the log.
+      - name: Check packages for known security problems
+        run: npm audit --audit-level=high
+
+      - name: Save the coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          if-no-files-found: error
+          retention-days: 7
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test with coverage
+        run: npm test -- --coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Check packages for known security problems
+        run: npm audit --audit-level=high
+
+      - name: Save the coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: Browser tests
+    # WHY only pull requests: these tests are the slowest, and a pull request is the
+    # last check before code reaches dev or main.
+    if: github.event_name == 'pull_request'
+    # Start only after both other jobs pass.
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      # Playwright starts both apps, so all three folders need their packages.
+      - name: Install backend packages
+        run: npm ci
+        working-directory: backend
+
+      - name: Install frontend packages
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install test packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      # --with-deps also installs the Linux libraries that the browser needs.
+      - name: Install the Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the browser tests
+        run: npm test
+
+      # Only after a failure: the report shows what the browser did.
+      - name: Save the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 7

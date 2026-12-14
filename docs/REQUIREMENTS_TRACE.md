@@ -50,7 +50,7 @@
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
 | R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
-| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js` | `backend/tests/api/`, `frontend/src/**/*.test.{js,jsx}` |
+| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/api/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
 | R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
@@ -62,8 +62,8 @@
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
 | R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
 | R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Not Started | none | none |
-| R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes` | `backend/tests/api/health.test.js` |
-| R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | Not Started | none | none |
+| R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes`, `.github/workflows/ci.yml` | `backend/tests/api/health.test.js` |
+| R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | In Progress | `README.md`, `CLAUDE.md`, `.github/workflows/ci.yml` | none |
 | R30 | Tools and technologies list | R30.1 | none | M | P0 | In Progress | `backend/package.json`, `frontend/package.json` | none |
 
 ---
@@ -292,7 +292,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
-| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. | E2E | Not Started |
+| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. | E2E | In Progress |
 
 ### R17. "Use grapify for graph representation of work"
 
@@ -412,7 +412,7 @@ Notes:
 | R28.2 | Patterns where they fit | See R23.2. | M | Not Started |
 | R28.3 | SOLID visible | See R23.1. | M | Not Started |
 | R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
-| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. | M (CI run) | In Progress |
+| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. **Note (2026-12-14):** `ci.yml` exists and its commands pass locally; not yet run on GitHub. | M (CI run) | In Progress |
 | R28.6 | CD | On merge to `main`: automatic deployment of frontend and backend. Hosting: Vercel (frontend), Render (backend), Supabase (DB), Upstash (Redis) (BR-47). CD runs on `main`, which only receives `dev` through an approved pull request (BR-48). | M | Not Started |
 
 ### R29. Repository requirements
@@ -420,9 +420,9 @@ Notes:
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R29.1 | Public GitHub repo with real history | The repo `github.com/mdnazmusakib/eTrainTicket` is public (confirmed by Sakib, U8) and has commits across the build days. | M | Not Started |
-| R29.2 | Professional branching | Work happens on `feature/...` branches; `main` stays stable and deployable; nothing is pushed directly to `main`. Approved strategy (BR-48): pull requests for feature → `dev` and for `dev` → `main`; `main` only changes with Sakib's approval. | M | Not Started |
-| R29.3 | Conventional Commits | Every commit message follows Conventional Commits; no "update", "fix" or "final" messages. | M | Not Started |
-| R29.4 | README.md | Contains setup and run instructions, live URLs, demo credentials (fictional only, never real admin passwords, BR-49) and the CI status badge. | M | Not Started |
+| R29.2 | Professional branching | Work happens on `feature/...` branches; `main` stays stable and deployable; nothing is pushed directly to `main`. Approved strategy (BR-48): pull requests for feature → `dev` and for `dev` → `main`; `main` only changes with Sakib's approval. **Note (2026-12-14):** one feature branch per main task, one pull request into `dev`. Branch protection is not switched on yet. | M | In Progress |
+| R29.3 | Conventional Commits | Every commit message follows Conventional Commits; no "update", "fix" or "final" messages. **Note (2026-12-14):** the very first commit, "first commit", is a known exception. Sakib decided on 2026-12-13 to leave it. | M | In Progress |
+| R29.4 | README.md | Contains setup and run instructions, live URLs, demo credentials (fictional only, never real admin passwords, BR-49) and the CI status badge. **Note (2026-12-14):** setup, run, test and CI badge are written; live URLs and demo credentials come in P9. | M | In Progress |
 | R29.5 | ARCHITECTURE.md | Contains an architecture diagram, the layers, and every design pattern with the reason it was used. | M | Not Started |
 
 ### R30. Tools and technologies
