@@ -53,3 +53,19 @@ Full explanation: [docs/learn/04-ci-and-e2e/explanation.md](learn/04-ci-and-e2e/
 - **`npm audit`:** known security problems and severity levels
 - **Branch protection:** GitHub enforces pull requests and green checks
 - **Git flow:** one branch per main task, one pull request into `dev`
+
+## Task 5 (2026-12-14): database with stations, trains and stops (P1 subtask 1)
+
+Full explanation: [docs/learn/05-database-reference-data/explanation.md](learn/05-database-reference-data/explanation.md)
+
+- **Tables:** primary key, foreign key, unique constraint, index, `null` vs `0`
+- **Prisma 7:** schema, client, driver adapter, `prisma.config.js`
+- **Migrations:** `migrate dev` (development) vs `migrate deploy` (CI and live), shadow database
+- **Seed:** upsert, idempotent, natural key
+- **Transaction:** all or nothing
+- **Zod:** check the data before writing it
+- **Repository layer:** Prisma calls in one place
+- **Pure functions:** rules without a database are easy to test
+- **Integration tests:** a real, separate test database; Jest projects and `globalSetup`
+- **CI service container:** a temporary PostgreSQL for one job
+- **`overrides`:** force a fixed version of a package that another package brings

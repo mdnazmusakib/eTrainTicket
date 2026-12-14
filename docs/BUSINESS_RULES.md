@@ -224,6 +224,14 @@ Rounding up happens once, on the fare before the service charge (BR-24).
 | U4 (remaining) | Rating edits, complaint-only feedback, minimum count | Ratings are final; complaint-only feedback is not counted; average shown from the first rating (BR-27). |
 | U6 | Empty places in the 16-row grids | Empty places are the door/washroom areas at both ends of the coach; grids in BR-45 (option A for both coaches). |
 
+### Clarification of BR-16 (2026-12-14)
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Is a train that departs at exactly 05:00 a night train? | A) No, night ends when 05:00 starts. B) Yes, 05:00 is included. | **A: not a night train.** | It affects only trains 730 and 732, which depart at exactly 05:00 and have no next-day time. Claude recommended A and Sakib accepted it. |
+
+The other edge was already clear: 20:00 itself counts as night, because the approved answer (Q-16) counted 27 trains departing between 20:00 and 05:00, and only that reading gives 27. Result: **32 night trains**, 90 day trains. No rule changed.
+
 ### Still open
 
 None. Every business question from the audit is answered.

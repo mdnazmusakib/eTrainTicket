@@ -184,7 +184,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 |---|---|---|---|
 | Reference | `Station` | `code` unique, `nameEn`, `nameBn` | 225 rows from `stations.json` |
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
-| | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `departMin`, `dayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); `+1` times stored as `dayOffset = 1` |
+| | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
 | Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent |
 | | `Coach` | `tripId`, `class`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
@@ -218,7 +218,7 @@ The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma s
 ### 7.3 Money, time and IDs
 
 - **Money (AD-09):** every amount is an integer in **paisa** (1 BDT = 100 paisa). `260 km × 135 paisa/km = 35,100 paisa`; fares are rounded up to whole taka exactly where BR-24 says; refund percentages (10%, 25%...) of a paisa amount stay exact. The UI formats paisa as taka. This is the same value as BR-23, only a different unit.
-- **Time (AD-10):** moments are stored as `timestamptz` (UTC inside the DB). Calendar days that matter to rules (`serviceDate`, `purchaseDate`) are stored as `date` values calculated in **Asia/Dhaka** (UTC+6, no daylight saving). Stop times are minutes after midnight + `dayOffset`, so `00:28+1` = 28 minutes + 1 day.
+- **Time (AD-10):** moments are stored as `timestamptz` (UTC inside the DB). Calendar days that matter to rules (`serviceDate`, `purchaseDate`) are stored as `date` values calculated in **Asia/Dhaka** (UTC+6, no daylight saving). Stop times are minutes after midnight + a day offset, so `00:28+1` = 28 minutes + 1 day. Arrival and departure each have their own offset, because a train can wait across midnight (train 747: arrives 23:57, departs 00:00+1).
 - **IDs:** auto-increment integers internally (readable in lessons); the ticket code is a separate random 10-character value from `crypto.randomBytes` (BR-26), so ids are never guessable on tickets.
 
 ### 7.4 Constraints that Prisma cannot write
@@ -240,13 +240,15 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 | `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
 | `Feedback (trainId)` | ADMIN feedback list per train |
 
-### 7.6 Supabase connections
+### 7.6 Database connections
 
-The app uses the **pooled** connection URL (`DATABASE_URL`, transaction mode), because a server opens many short connections and the pooler shares a few real ones. Migrations use the **direct** URL (`DIRECT_URL`), because schema changes need a normal, long-lived session that a transaction pooler does not give. Tests use a **separate test database**, never Supabase production data (database-mentor skill).
+**Until P9: local PostgreSQL 16** (Sakib's decision, 2026-12-14: learn both). Two databases, `etrain_dev` and `etrain_test`, owned by the user `etrain_app`. `DATABASE_URL` and `DATABASE_URL_TEST` in `backend/.env` hold their addresses. No pooler, so no `DIRECT_URL` yet.
+
+**In P9 the project moves to Supabase:** The app uses the **pooled** connection URL (`DATABASE_URL`, transaction mode), because a server opens many short connections and the pooler shares a few real ones. Migrations use the **direct** URL (`DIRECT_URL`), because schema changes need a normal, long-lived session that a transaction pooler does not give. Tests use a **separate test database**, never Supabase production data (database-mentor skill).
 
 ### 7.7 Seeding and trip generation
 
-- `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), so running it twice changes nothing. It also creates the built-in admin from environment variables (R1.5).
+- `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), all in one transaction, so running it twice changes nothing. It never changes `isNightOverride`, which belongs to the organizer. In P2 it will also create the built-in admin from environment variables (R1.5).
 - `tripGenerator.ensureNextDays(11)` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16), its `QuotaAllocation` rows (BR-18, BR-19) and its `StandingCount` rows (6 SHOVAN coaches × segments). Unique (`trainId`, `serviceDate`) makes a second run harmless.
 
 ## 8. Booking and seat inventory architecture
@@ -411,7 +413,7 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 
 Rules that make tests trustworthy:
 - **Fake clock** injected everywhere time matters (no real waiting).
-- **Test database:** a local PostgreSQL in Docker (and a service container in CI). Before the run: `prisma migrate reset --force`; between tests: truncate tables. Integration and concurrency tests run one file at a time (`--runInBand`) so tests do not disturb each other.
+- **Test database:** `etrain_test` on the local PostgreSQL (and a PostgreSQL service container in CI). Docker is not needed. Before the run, Jest applies new migrations with `prisma migrate deploy`; each integration test file empties the tables it uses. The tests refuse any database whose name does not end in `_test`. Integration and concurrency tests run one file at a time (`--runInBand`) so tests do not disturb each other.
 - **Concurrency tests need real parallel connections**, so the Prisma pool size in tests is set higher than the number of parallel requests.
 - **Payments in automated tests use the fake adapter** (the sandbox is slow and sometimes down). A separate, manual Playwright run uses the real SSLCommerz sandbox before a release.
 - **Coverage:** reported in every CI run; thresholds start low in P0 and rise as features land. `docs/learn/` is excluded from lint, tests and coverage.
@@ -512,6 +514,8 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | AD-15 | Payment adapter with real (sandbox) and fake versions; fake in CI | 10, 12 |
 | AD-16 | Idempotency keys in a DB table | 10 |
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
+| AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
+| AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
 
 ## 18. Open points
 
@@ -521,7 +525,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cors`, `cookie-parser` (P0/P2), `helmet` (P2, secure headers), the Redis client library (P3), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
-- **O-4. Prisma version.** Prisma's newest major version changed how the client is generated; in P1 we check that the chosen version works with CommonJS before writing the schema.
+- **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**
 - **O-5. DONE (approved 2026-12-11).** REQUIREMENTS_TRACE.md R5.2 now includes `PENDING_PAYMENT → HELD` (BR-15 fail/cancel) and the BR-15 late-success path, matching section 8.4.
