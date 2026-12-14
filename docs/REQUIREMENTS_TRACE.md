@@ -35,7 +35,7 @@
 
 | ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
 |---|---|---|---|---|---|---|---|---|
-| R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | In Progress | `auth.service.js`, `seedAdmin.service.js`, `middleware/` | `auth.test.js`, `authMiddleware.test.js`, `seedAdmin.test.js` |
+| R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | In Progress | `auth.service.js`, `seedAdmin.service.js`, `middleware/`, `frontend/src/features/auth/`, `guards.jsx` | `auth.test.js`, `authMiddleware.test.js`, `seedAdmin.test.js`, `auth.test.jsx`, `account.spec.js` |
 | R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js` |
 | R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
@@ -80,9 +80,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. **Confirmed by Sakib (2026-12-14):** built and tested with two registrations at the same moment. | I, C | Done |
 | R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). **Confirmed by Sakib (2026-12-14):** built in P2 subtask 2: 6-digit email code (10 minutes, 5 wrong tries), new code on request, `requireVerified` (used by booking in P4). Code: `verification.service.js`. Tests: `verification.test.js`, `rateLimit.test.js`. | U, API | Done |
 | R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. **Confirmed by Sakib (2026-12-14):** built and tested (`auth.service.js`). **Note (2026-12-14):** also 10 wrong logins per 15 minutes per phone number, and the same answer time for unknown phones (`attacks.test.js`). | U, API | Done |
-| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). **Confirmed by Sakib (2026-12-14):** built and tested (`seedAdmin.service.js`). | I | Done |
+| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). **Confirmed by Sakib (2026-12-14):** built and tested (`seedAdmin.service.js`). **Note (2026-12-15):** the database refuses a second admin (`userRules.test.js`). | I | Done |
 | R1.6 | Admin assigns roles | Only ADMIN can change a user's role to ORGANIZER, COUNTER_STAFF or TTE (or back to USER). Any other role gets 403. A user must exist (registered) before promotion. A user has exactly one role; every role can also do normal USER actions (BR-05). **Note (2026-12-14):** the API is built in P2 subtask 3: the admin's own role is fixed, there is no second admin, and a staff role needs a verified email. Still missing: the admin page (subtask 4). Code: `admin.service.js`. Tests: `admin.test.js`. | API | In Progress |
-| R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. **Note (2026-12-14):** the API checks are built and tested (`auth.js`, `requireRole.js`). Still missing: the React routes (P2 subtask 4). **Note (2026-12-14):** a token of a deleted user, or from before a password change, gets 401 (`attacks.test.js`). | API, E2E | In Progress |
+| R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. **Note (2026-12-14):** the API checks are built and tested (`auth.js`, `requireRole.js`). Still missing: the React routes (P2 subtask 4). **Note (2026-12-14):** a token of a deleted user, or from before a password change, gets 401 (`attacks.test.js`). **Note (2026-12-15):** the React guards are built (`guards.jsx`, `auth.test.jsx`, `account.spec.js`). Still missing: the admin page (part 3). | API, E2E | In Progress |
 | R1.8 | Counter portal: access | Only COUNTER_STAFF can open the counter portal and its APIs (BR-05: one role per user). **Note (2026-12-14):** the check `requireRole('COUNTER_STAFF')` exists and is tested. The portal and its API come in P8. | API, E2E | Not Started |
 | R1.9 | Counter portal: issue ticket to walk-in customer | Staff enters customer name, phone and NID, selects trip and seats, and a confirmed ticket is issued with channel `COUNTER`. Payment is recorded as cash with no gateway; no customer account is needed; the 4-per-day limit (BR-08) is applied per customer NID and is shared with that NID's online tickets (BR-06, U10 answered). Standing tickets sold at the counter cost 50% of the SHOVAN seat fare (BR-23). | I, API, E2E, C | Not Started |
 | R1.10 | TTE portal: real-time seat availability | TTE sees the live seat status of a running trip, per coach and per segment. | API, E2E | Not Started |
@@ -292,7 +292,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
-| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. | E2E | In Progress |
+| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. **Note (2026-12-15):** register, email code, login and logout are tested in a real browser (`account.spec.js`). | E2E | In Progress |
 
 ### R17. "Use grapify for graph representation of work"
 
@@ -430,6 +430,20 @@ Notes:
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Upstash for development and the demo, a container in CI, own `SET NX PX` lock (BR-31). | M | In Progress |
+
+### DB. Database security (added 2026-12-15, not in the feature document)
+
+From the database check of 2026-12-14. Sakib asked to do these later, because they cost nothing: each one uses only PostgreSQL, Supabase settings or our own code.
+
+| ID | Sub-requirement | Acceptance criteria | Phase | Tests | Status |
+|---|---|---|---|---|---|
+| DB1 | The database refuses wrong user data | A wrong phone, NID, email, name or password hash, and a second admin, are refused by the database itself. Code: migration `add_user_rules`. Tests: `userRules.test.js`. | P2 | I | In Progress |
+| DB2 | Two database users | The migrations use one user, and the running app another one that can only read and write rows. A test shows that the app user cannot drop a table. | P9 | I, M | Not Started |
+| DB3 | No open door in Supabase | The Data API of Supabase is switched off, or row security is on for every table. A request with the public key returns no data. | P9 | M | Not Started |
+| DB4 | Encrypted connection | The app connects only with SSL and checks the certificate. A connection without SSL fails. | P9 | M | Not Started |
+| DB5 | Personal data is masked | NID, phone and email are masked on staff screens and never appear in full in logs. | P8, P9 | API, M | Not Started |
+| DB6 | Backups | A `pg_dump` backup runs on a plan, and restoring one into an empty database was tried successfully. | P9 | M | Not Started |
+| DB7 | Current PostgreSQL | The local PostgreSQL 16.3 is updated to the newest 16.x (Sakib installs it, after a backup). | soon | M | Not Started |
 
 ---
 

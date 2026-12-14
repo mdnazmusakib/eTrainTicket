@@ -51,6 +51,12 @@ const ACCESS_TOKEN_MINUTES = 15;
 /** A login ends after this many days without using the app (BR-04). */
 const REFRESH_TOKEN_DAYS = 7;
 
+/**
+ * A replaced refresh token still works this long. Two tabs can refresh at the
+ * same moment, or the answer can get lost on a bad connection.
+ */
+const REFRESH_GRACE_SECONDS = 10;
+
 /** How long the 6-digit email code works (BR-01). */
 const CODE_MINUTES = 10;
 
@@ -80,6 +86,7 @@ module.exports = {
   CODE_MINUTES,
   DEFAULT_COACHES,
   RATE_LIMITS,
+  REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_DAYS,
   TRIP_DAYS,
 };

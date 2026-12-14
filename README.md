@@ -111,7 +111,7 @@ Run these inside `backend/`, `frontend/` or `e2e/`:
 
 In `backend/`, `npm test` also needs the `etrain_test` database and **empties its tables**. `npm run test:unit` needs no database. `npm run test:redis` runs the rate limit tests on the Redis in `.env`; it deletes only its own keys.
 
-The browser tests in `e2e/` start the backend and frontend themselves.
+The browser tests in `e2e/` start their own backend and frontend on the ports 3100 and 5174. They use the `etrain_test` database too, so do not run them together with the backend tests.
 
 ## Documents
 

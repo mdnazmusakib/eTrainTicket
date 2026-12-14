@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
+import { AuthProvider } from '../context/AuthContext';
 import AppRoutes from './AppRoutes';
 
 const realFetch = global.fetch;
@@ -18,7 +19,9 @@ afterEach(() => {
 function renderAt(url) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </MemoryRouter>,
   );
 }

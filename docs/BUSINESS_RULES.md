@@ -311,6 +311,15 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | What do organizer, counter staff and TTE see until their portals exist? | **A simple protected "coming later" page** | The role check is visible now. |
 | Someone registers with the phone number or NID of another person? | **Accepted risk** | We have no real SMS or NID service (BR-01, BR-03). |
 
+### Database rules and the admin: R1.5, BR-49 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Does the database check user data too? | **Yes**: name, email, phone, NID and "this is a bcrypt hash" | A bug in our code cannot store wrong data. |
+| How many admins? | **One.** The database refuses a second one. | Fits the fixed admin role. |
+| Can the demo admin become a real one later? | **Yes.** In the app: name, email, phone and password can change (the pages come in part 3). For a new online database: put the real values into the server's settings before the first seed. The NID stays fictional. | Real values never go into Git or the README (BR-49). |
+| When are the other database tasks done? | **In P8 and P9.** They are free: DB2 to DB6 in `REQUIREMENTS_TRACE.md`. | They matter only online. |
+
 ### Still open
 
 None. Every business question from the audit is answered.

@@ -147,3 +147,16 @@ Full explanation: [docs/learn/11-security-fixes/explanation.md](learn/11-securit
 - **Timing attack:** the same slow check for known and unknown phones
 - **ReDoS:** one complicated text pattern can block the server; use simple ones
 - **Never send text from strangers:** no user-written name in code emails
+
+## Task 12 (2026-12-15): database rules and login pages (P2 subtask 4, part 2)
+
+Full explanation: [docs/learn/12-login-pages/explanation.md](learn/12-login-pages/explanation.md)
+
+- **CHECK constraint:** the database refuses a wrong value, even when our code has a bug
+- **Partial unique index:** "only one admin", but many users with other roles
+- **React context:** the whole app knows who is logged in
+- **Three states:** loading, guest, logged in
+- **Guard routes:** comfortable for the user, but the real check is in the backend
+- **Single flight:** requests that fail together share one refresh
+- **Grace period:** an old refresh token works 10 more seconds, for two tabs
+- **Fake mailbox:** the browser test reads the email code without a real email

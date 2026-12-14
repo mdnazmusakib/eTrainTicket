@@ -326,6 +326,7 @@ describe('/api/auth', () => {
       const otherDevice = refreshTokenOf(await login(RAHIM));
       const newToken = refreshTokenOf(await refresh(firstToken));
 
+      currentTime = new Date(currentTime.getTime() + 10_001);
       const stolenUse = await refresh(firstToken);
 
       expect(stolenUse.status).toBe(401);
@@ -333,7 +334,7 @@ describe('/api/auth', () => {
       expect((await refresh(otherDevice)).status).toBe(401);
     });
 
-    it('accepts one token only once, even in 5 requests together', async () => {
+    it('accepts 5 requests together, like 5 open tabs', async () => {
       // Open 5 connections first. Otherwise the first request is finished
       // before the others are connected, and nothing happens together.
       await Promise.all(
@@ -347,13 +348,27 @@ describe('/api/auth', () => {
         Array.from({ length: 5 }, () => refresh(firstToken)),
       );
 
-      expect(responses.map(({ status }) => status).sort()).toEqual([
-        200, 401, 401, 401, 401,
-      ]);
-      // The other 4 look like a thief, so no login is left.
-      expect(
-        await prisma.refreshToken.count({ where: { revokedAt: null } }),
-      ).toBe(0);
+      expect(responses.map(({ status }) => status)).toEqual(Array(5).fill(200));
+      // Every tab has its own working login.
+      for (const response of responses) {
+        expect((await refresh(refreshTokenOf(response))).status).toBe(200);
+      }
+    });
+
+    it('accepts the replaced token for 10 more seconds', async () => {
+      await refresh(firstToken);
+      currentTime = new Date(currentTime.getTime() + 10_000);
+
+      expect((await refresh(firstToken)).status).toBe(200);
+    });
+
+    it('does not bring a login back after the logout', async () => {
+      const otherDevice = refreshTokenOf(await login(RAHIM));
+      await post('/logout').set('Cookie', `refreshToken=${firstToken}`);
+
+      expect((await refresh(firstToken)).status).toBe(401);
+      // A late request of an old tab is not a thief.
+      expect((await refresh(otherDevice)).status).toBe(200);
     });
 
     it.each([

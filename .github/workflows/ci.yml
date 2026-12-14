@@ -170,16 +170,25 @@ jobs:
     defaults:
       run:
         working-directory: e2e
-    # The server does not start without these. They protect nothing real. No test
-    # here uses the database, Redis or email yet, so nothing has to answer there.
+    # The browser tests register real accounts, so they need a database. Redis and
+    # the mail server are replaced by small versions in memory.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: etrain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d etrain_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
-      JWT_SECRET: ci-only-value-that-protects-nothing-real
-      REDIS_URL: redis://localhost:6379
-      SMTP_HOST: localhost
-      SMTP_PORT: "587"
-      SMTP_USER: ci-user@example.com
-      SMTP_PASSWORD: ci_only_password
+      DATABASE_URL_TEST: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
     steps:
       - name: Get the code
         uses: actions/checkout@v7

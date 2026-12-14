@@ -7,6 +7,7 @@ const { errorHandler } = require('../../src/middleware/errorHandler');
 const { requireRole } = require('../../src/middleware/requireRole');
 const { createAuthService } = require('../../src/services/auth.service');
 const { createTestClient } = require('../helpers/testDatabase');
+const { PEOPLE, insertUser } = require('../helpers/testUsers');
 
 const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
 
@@ -47,15 +48,7 @@ describe('a staff route (R1.7)', () => {
 
   beforeEach(async () => {
     await prisma.user.deleteMany();
-    user = await prisma.user.create({
-      data: {
-        name: 'Rahim Uddin',
-        email: 'rahim@example.com',
-        phone: '01712345678',
-        nid: '1234567890',
-        passwordHash: 'not-used-here',
-      },
-    });
+    user = await insertUser(prisma, PEOPLE.RAHIM);
   });
 
   afterAll(async () => {

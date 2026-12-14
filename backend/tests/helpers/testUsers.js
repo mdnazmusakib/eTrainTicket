@@ -17,6 +17,9 @@ const PEOPLE = {
   },
 };
 
+/** Looks like a bcrypt hash, as the database demands. No password fits to it. */
+const UNUSED_HASH = `$2b$12$${'x'.repeat(53)}`;
+
 /**
  * Saves a user directly in the database. This is faster than the real
  * registration, and it can create any role.
@@ -26,7 +29,7 @@ const PEOPLE = {
  */
 function insertUser(prisma, data) {
   return prisma.user.create({
-    data: { passwordHash: 'not-used-here', isVerified: true, ...data },
+    data: { passwordHash: UNUSED_HASH, isVerified: true, ...data },
   });
 }
 

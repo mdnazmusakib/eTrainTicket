@@ -41,6 +41,10 @@ async function withUniqueCheck(write) {
     ) {
       const { index } = error.meta.driverAdapterError.cause.constraint;
       const field = UNIQUE_FIELDS[index];
+      if (!field) {
+        // Not a value that a user typed, for example a second admin.
+        throw error;
+      }
 
       throw new ConflictError(
         'ALREADY_REGISTERED',

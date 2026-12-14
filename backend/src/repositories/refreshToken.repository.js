@@ -22,7 +22,7 @@ function findToken(db, tokenHash) {
 }
 
 /**
- * Ends one login.
+ * Marks a token as replaced by a new one.
  *
  * WHY the condition "revokedAt: null" is inside the update: when several
  * requests use one token together, the database lets only one of them change
@@ -43,6 +43,31 @@ async function revokeToken(db, tokenHash, now) {
 }
 
 /**
+ * @param {Db} db
+ * @param {string} tokenHash
+ * @param {Date} since
+ * @returns {Promise<boolean>} true when the token was replaced at this time or later
+ */
+async function wasReplacedSince(db, tokenHash, since) {
+  const count = await db.refreshToken.count({
+    where: { tokenHash, revokedAt: { gte: since } },
+  });
+
+  return count === 1;
+}
+
+/**
+ * Ends one login. WHY the row is deleted: a replaced token works a few more
+ * seconds, but a token must not work after the logout.
+ *
+ * @param {Db} db
+ * @param {string} tokenHash
+ */
+function deleteToken(db, tokenHash) {
+  return db.refreshToken.deleteMany({ where: { tokenHash } });
+}
+
+/**
  * Cleans up after raiseTokenVersion, which has already made these tokens invalid.
  *
  * @param {Db} db
@@ -52,4 +77,11 @@ function deleteAllTokens(db, userId) {
   return db.refreshToken.deleteMany({ where: { userId } });
 }
 
-module.exports = { deleteAllTokens, findToken, insertToken, revokeToken };
+module.exports = {
+  deleteAllTokens,
+  deleteToken,
+  findToken,
+  insertToken,
+  revokeToken,
+  wasReplacedSince,
+};

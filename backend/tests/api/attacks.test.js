@@ -81,6 +81,8 @@ describe('attacks that must fail', () => {
       const { accessToken } = second.body;
       expect((await call('get', '/auth/me', accessToken)).status).toBe(200);
 
+      // Within 10 seconds it could also be a second tab.
+      wait(10_001);
       await refresh(cookieOf(first));
 
       expect((await call('get', '/auth/me', accessToken)).status).toBe(401);

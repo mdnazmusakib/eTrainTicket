@@ -1,4 +1,8 @@
-const { RATE_LIMITS, REFRESH_TOKEN_DAYS } = require('../config/business');
+const {
+  RATE_LIMITS,
+  REFRESH_GRACE_SECONDS,
+  REFRESH_TOKEN_DAYS,
+} = require('../config/business');
 const { UnauthorizedError } = require('../lib/errors');
 const { hashPassword, isCorrectPassword } = require('../lib/password');
 const {
@@ -109,7 +113,8 @@ function createAuthService({
   }
 
   /**
-   * Exchanges a refresh token for a new one. Each token works once (BR-04).
+   * Exchanges a refresh token for a new one. Each token works once, and 10 more
+   * seconds after that (BR-04).
    *
    * @param {string} [refreshToken]
    * @throws {UnauthorizedError} when it is missing, unknown, expired or already used
@@ -132,13 +137,16 @@ function createAuthService({
 
     // WHY a transaction: if saving the new token fails, the old one still works.
     const newToken = await prisma.$transaction(async (tx) => {
-      const isFirstUse = await refreshTokenRepository.revokeToken(
-        tx,
-        tokenHash,
-        now(),
-      );
+      const graceStart = now().getTime() - REFRESH_GRACE_SECONDS * 1000;
+      const isAllowed =
+        (await refreshTokenRepository.revokeToken(tx, tokenHash, now())) ||
+        (await refreshTokenRepository.wasReplacedSince(
+          tx,
+          tokenHash,
+          new Date(graceStart),
+        ));
 
-      return isFirstUse ? issueRefreshToken(tx, user) : null;
+      return isAllowed ? issueRefreshToken(tx, user) : null;
     });
 
     if (!newToken) {
@@ -171,10 +179,9 @@ function createAuthService({
    */
   async function logout(refreshToken) {
     if (refreshToken) {
-      await refreshTokenRepository.revokeToken(
+      await refreshTokenRepository.deleteToken(
         prisma,
         hashRefreshToken(refreshToken),
-        now(),
       );
     }
   }
