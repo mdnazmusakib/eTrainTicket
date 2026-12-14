@@ -1,25 +1,55 @@
 const express = require('express');
 
+const { RATE_LIMITS } = require('../config/business');
 const { createAuthController } = require('../controllers/auth.controller');
 const { createAuth } = require('../middleware/auth');
+const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
-const { loginSchema, registerSchema } = require('../validators/auth.validator');
+const {
+  loginSchema,
+  registerSchema,
+  verifyEmailSchema,
+} = require('../validators/auth.validator');
 
 /**
  * Maps URLs to controller functions. The /api/auth prefix is added in app.js.
  *
- * @param {ReturnType<import('../services/auth.service').createAuthService>} authService
+ * @param {object} services
+ * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {ReturnType<import('../services/verification.service').createVerificationService>} services.verificationService
+ * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
  * @returns {import('express').Router}
  */
-function createAuthRoutes(authService) {
+function createAuthRoutes({ authService, verificationService, rateLimiter }) {
   const router = express.Router();
-  const controller = createAuthController(authService);
+  const controller = createAuthController({ authService, verificationService });
+  const auth = createAuth(authService);
+  const rateLimit = createRateLimit(rateLimiter);
 
-  router.post('/register', validate(registerSchema), controller.register);
-  router.post('/login', validate(loginSchema), controller.login);
+  // WHY the limit comes first: the password check is slow on purpose, so too
+  // many requests must stop before it.
+  router.post(
+    '/register',
+    rateLimit(RATE_LIMITS.REGISTER),
+    validate(registerSchema),
+    controller.register,
+  );
+  router.post(
+    '/login',
+    rateLimit(RATE_LIMITS.LOGIN),
+    validate(loginSchema),
+    controller.login,
+  );
   router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
-  router.get('/me', createAuth(authService), controller.me);
+  router.post(
+    '/verify-email',
+    auth,
+    validate(verifyEmailSchema),
+    controller.verifyEmail,
+  );
+  router.post('/verify-email/resend', auth, controller.resendCode);
+  router.get('/me', auth, controller.me);
 
   return router;
 }

@@ -16,9 +16,11 @@ const COOKIE_OPTIONS = {
 /**
  * Reads requests and sends answers. All rules are in the service.
  *
- * @param {ReturnType<import('../services/auth.service').createAuthService>} authService
+ * @param {object} services
+ * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {ReturnType<import('../services/verification.service').createVerificationService>} services.verificationService
  */
-function createAuthController(authService) {
+function createAuthController({ authService, verificationService }) {
   /** The refresh token goes only into the cookie, never into the JSON. */
   function sendSession(res, { refreshToken, ...session }) {
     res.cookie(COOKIE_NAME, refreshToken, {
@@ -46,6 +48,16 @@ function createAuthController(authService) {
       await authService.logout(req.cookies[COOKIE_NAME]);
       res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
       res.status(204).end();
+    },
+
+    async resendCode(req, res) {
+      await verificationService.sendCode(req.user.id);
+      res.status(204).end();
+    },
+
+    async verifyEmail(req, res) {
+      await verificationService.verifyEmail(req.user.id, req.body.code);
+      res.status(200).json({ user: await authService.getUser(req.user.id) });
     },
 
     async me(req, res) {

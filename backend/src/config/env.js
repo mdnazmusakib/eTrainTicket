@@ -7,6 +7,11 @@ const serverSchema = z.object({
   DATABASE_URL: z.string().min(1),
   // A short secret can be guessed by trying, and then anyone can make tokens.
   JWT_SECRET: z.string().min(32),
+  REDIS_URL: z.string().regex(/^rediss?:\/\//),
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive(),
+  SMTP_USER: z.string().min(1),
+  SMTP_PASSWORD: z.string().min(1),
 });
 
 const { name, email, phone, nid, password } = registerSchema.shape;
@@ -39,7 +44,7 @@ function readSettings(schema, env) {
  * The settings of the server.
  *
  * @param {NodeJS.ProcessEnv} env
- * @returns {{ port: number, databaseUrl: string, jwtSecret: string }}
+ * @returns {{ port: number, databaseUrl: string, jwtSecret: string, redisUrl: string, smtp: { host: string, port: number, user: string, password: string } }}
  * @throws {Error} with the names of the wrong settings
  */
 function readServerSettings(env) {
@@ -49,6 +54,13 @@ function readServerSettings(env) {
     port: settings.PORT,
     databaseUrl: settings.DATABASE_URL,
     jwtSecret: settings.JWT_SECRET,
+    redisUrl: settings.REDIS_URL,
+    smtp: {
+      host: settings.SMTP_HOST,
+      port: settings.SMTP_PORT,
+      user: settings.SMTP_USER,
+      password: settings.SMTP_PASSWORD,
+    },
   };
 }
 

@@ -7,6 +7,11 @@ const SERVER = {
   PORT: '4000',
   DATABASE_URL: 'postgresql://user:hidden-value@localhost:5432/example',
   JWT_SECRET: 'x'.repeat(32),
+  REDIS_URL: 'rediss://default:hidden-value@example.com:6379',
+  SMTP_HOST: 'smtp.example.com',
+  SMTP_PORT: '587',
+  SMTP_USER: 'demo@example.com',
+  SMTP_PASSWORD: 'hidden-value',
 };
 const ADMIN = {
   ADMIN_NAME: 'Test Admin',
@@ -17,11 +22,18 @@ const ADMIN = {
 };
 
 describe('readServerSettings', () => {
-  it('returns the settings, with the port as a number', () => {
+  it('returns the settings, with the ports as numbers', () => {
     expect(readServerSettings(SERVER)).toEqual({
       port: 4000,
       databaseUrl: SERVER.DATABASE_URL,
       jwtSecret: SERVER.JWT_SECRET,
+      redisUrl: SERVER.REDIS_URL,
+      smtp: {
+        host: 'smtp.example.com',
+        port: 587,
+        user: 'demo@example.com',
+        password: 'hidden-value',
+      },
     });
   });
 
@@ -35,6 +47,12 @@ describe('readServerSettings', () => {
     ['JWT_SECRET', 'x'.repeat(31)],
     ['DATABASE_URL', undefined],
     ['PORT', 'abc'],
+    ['REDIS_URL', undefined],
+    ['REDIS_URL', 'https://example.com'],
+    ['SMTP_HOST', ''],
+    ['SMTP_PORT', 'abc'],
+    ['SMTP_USER', undefined],
+    ['SMTP_PASSWORD', undefined],
   ])('stops when %s is %j', (name, value) => {
     expect(() => readServerSettings({ ...SERVER, [name]: value })).toThrow(
       `not correct: ${name}.`,

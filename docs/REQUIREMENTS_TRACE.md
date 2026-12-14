@@ -49,7 +49,7 @@
 | R12 | Standing tickets only in SHOVAN, max 5 per coach | R12.1 to R12.3 | R6, R8, R24 | U, I, C | P8 | Not Started | none | none |
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
-| R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
+| R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | In Progress | `rateLimiter.js`, `redisWindowStore.js` | `rateLimit.test.js`, `windowStore.test.js` |
 | R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
@@ -76,11 +76,11 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R1.1 | Register with unique email, NID and phone | Registration with a new email + NID + phone + password returns 201 and creates one user with role `USER`. A second registration that reuses any one of email, NID or phone returns 409 and creates no row. Invalid formats (BR-03: phone `^01[3-9]\d{8}$`, NID 10/13/17 digits, password at least 8 characters) return 400 with the bad field named. **Note (2026-12-14):** built and tested (`auth.service.js`); waiting for Sakib's confirmation. Registration also asks for the name, because a ticket shows it (BR-14). | U, API, I | In Progress |
-| R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. **Note (2026-12-14):** built and tested with two registrations at the same moment; waiting for Sakib's confirmation. | I, C | In Progress |
-| R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). | U, API | Not Started |
-| R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. **Note (2026-12-14):** built and tested (`auth.service.js`); waiting for Sakib's confirmation. | U, API | In Progress |
-| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). **Note (2026-12-14):** built and tested (`seedAdmin.service.js`); waiting for Sakib's confirmation. | I | In Progress |
+| R1.1 | Register with unique email, NID and phone | Registration with a new email + NID + phone + password returns 201 and creates one user with role `USER`. A second registration that reuses any one of email, NID or phone returns 409 and creates no row. Invalid formats (BR-03: phone `^01[3-9]\d{8}$`, NID 10/13/17 digits, password at least 8 characters) return 400 with the bad field named. **Confirmed by Sakib (2026-12-14):** built and tested (`auth.service.js`). Registration also asks for the name, because a ticket shows it (BR-14). | U, API, I | Done |
+| R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. **Confirmed by Sakib (2026-12-14):** built and tested with two registrations at the same moment. | I, C | Done |
+| R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). **Note (2026-12-14):** built in P2 subtask 2: 6-digit email code (10 minutes, 5 wrong tries), new code on request, `requireVerified` (used by booking in P4); waiting for Sakib's confirmation. Code: `verification.service.js`. Tests: `verification.test.js`, `rateLimit.test.js`. | U, API | In Progress |
+| R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. **Confirmed by Sakib (2026-12-14):** built and tested (`auth.service.js`). | U, API | Done |
+| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). **Confirmed by Sakib (2026-12-14):** built and tested (`seedAdmin.service.js`). | I | Done |
 | R1.6 | Admin assigns roles | Only ADMIN can change a user's role to ORGANIZER, COUNTER_STAFF or TTE (or back to USER). Any other role gets 403. A user must exist (registered) before promotion. A user has exactly one role; every role can also do normal USER actions (BR-05). | API | Not Started |
 | R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. **Note (2026-12-14):** the API checks are built and tested (`auth.js`, `requireRole.js`). Still missing: the React routes (P2 subtask 4). | API, E2E | In Progress |
 | R1.8 | Counter portal: access | Only COUNTER_STAFF can open the counter portal and its APIs (BR-05: one role per user). | API, E2E | Not Started |
@@ -237,7 +237,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R11.6 | Rating updates | After a new rating is saved, the next request for that train shows the new average and count (no stale cache, BR-30). | I, API | Not Started |
 
 - **FE:** feedback form page, rating display on search results and train info pages so users see it before purchase, ADMIN feedback list.
-- **BE:** email adapter (Nodemailer + Ethereal in dev/tests, Brevo for the deployed demo: BR-28, U7 answered), node-cron job to find journeys that arrived 1 hour ago (BR-37), rating aggregation service.
+- **BE:** email adapter (Nodemailer + Ethereal in dev, a fake sender in tests, Brevo for the deployed demo: BR-28, U7 answered), node-cron job to find journeys that arrived 1 hour ago (BR-37), rating aggregation service.
 - **DB:** `EmailLog` (type, booking, sent_at), `Feedback` (ticket, rating, review, complaint), per-train rating sum + count or an aggregate query (BR-27).
 
 ### R12. Standing tickets (SHOVAN only)
@@ -279,9 +279,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R15.1 | Algorithm | A sliding-window limiter backed by Redis (BR-32). | U | Not Started |
-| R15.2 | Protected endpoints | Limits (BR-32): login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP; register and payment get limits when their tasks are planned. Exceeding the limit returns 429 with a `Retry-After` header. | API | Not Started |
-| R15.3 | Fair keys | Limits are keyed by user id when logged in, otherwise by IP. | U | Not Started |
+| R15.1 | Algorithm | A sliding-window limiter backed by Redis (BR-32). **Note (2026-12-14):** built in P2 subtask 2; waiting for Sakib's confirmation. Code: `rateLimiter.js`, `redisWindowStore.js`. Tests: `windowStore.test.js` (real Redis in CI), `rateLimiter.test.js`. | U | In Progress |
+| R15.2 | Protected endpoints | Limits (BR-32): login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP; register and payment get limits when their tasks are planned. Exceeding the limit returns 429 with a `Retry-After` header. **Note (2026-12-14):** built in P2 subtask 2 for login, register (10/hour per IP) and code emails. The hold limit comes in P4, the search limit in P3. **P9:** set Express `trust proxy` correctly for Vercel and Render, or all users share one IP address. | API | In Progress |
+| R15.3 | Fair keys | Limits are keyed by user id when logged in, otherwise by IP. **Note (2026-12-14):** built in P2 subtask 2; waiting for Sakib's confirmation. Code: `rateLimit.js`. Tests: `rateLimit.test.js`. | U | In Progress |
 
 ### R16. Testing
 
@@ -429,7 +429,7 @@ Notes:
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Docker locally + Upstash for the demo, own `SET NX PX` lock (BR-31). | M | In Progress |
+| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Upstash for development and the demo, a container in CI, own `SET NX PX` lock (BR-31). | M | In Progress |
 
 ---
 

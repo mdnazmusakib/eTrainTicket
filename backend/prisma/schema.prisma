@@ -145,6 +145,7 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   refreshTokens RefreshToken[]
+  otpCodes      OtpCode[]
 }
 
 /// One login on one device. Every refresh replaces the row's token with a new row.
@@ -161,4 +162,27 @@ model RefreshToken {
 
   // "Revoke all logins of this user"
   @@index([userId])
+}
+
+/// What a one-time code is for.
+enum OtpPurpose {
+  VERIFY_EMAIL
+}
+
+/// The newest one-time code of a user. A new code replaces the row, and a used
+/// code is deleted, so an old code can never work.
+model OtpCode {
+  id        Int        @id @default(autoincrement())
+  userId    Int
+  purpose   OtpPurpose
+  /// A hash with a secret key. There are only 1,000,000 codes, so a hash
+  /// without a key could be solved in seconds.
+  codeHash  String
+  expiresAt DateTime   @db.Timestamptz(3)
+  /// How often someone tried to enter it, right or wrong.
+  attempts  Int        @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
 }

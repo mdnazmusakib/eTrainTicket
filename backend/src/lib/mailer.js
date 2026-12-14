@@ -1,0 +1,45 @@
+const nodemailer = require('nodemailer');
+
+/**
+ * @typedef {object} Mailer
+ * @property {(mail: { to: string, subject: string, text: string }) => Promise<void>} send
+ */
+
+/**
+ * Creates the real mailer. Tests pass a fake one with the same "send" function.
+ *
+ * @param {{ host: string, port: number, user: string, password: string }} smtp
+ * @returns {Mailer}
+ */
+function createMailer({ host, port, user, password }) {
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    // Port 465 is encrypted from the start. Other ports must switch to
+    // encryption before the password is sent.
+    secure: port === 465,
+    requireTLS: true,
+    auth: { user, pass: password },
+    // The user waits for this, so do not wait long for a broken mail server.
+    connectionTimeout: 5_000,
+    greetingTimeout: 5_000,
+    socketTimeout: 10_000,
+  });
+
+  return {
+    async send(mail) {
+      const info = await transport.sendMail({
+        from: { name: 'eTrainTicket (learning project)', address: user },
+        ...mail,
+      });
+
+      // Only Ethereal, the fake inbox for development, has such a link.
+      const link = nodemailer.getTestMessageUrl(info);
+      if (link) {
+        console.log(`Open the email: ${link}`);
+      }
+    },
+  };
+}
+
+module.exports = { createMailer };

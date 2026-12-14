@@ -32,8 +32,8 @@ class UnauthorizedError extends AppError {
 }
 
 class ForbiddenError extends AppError {
-  constructor() {
-    super(403, 'FORBIDDEN', 'You are not allowed to do this.');
+  constructor(code = 'FORBIDDEN', message = 'You are not allowed to do this.') {
+    super(403, code, message);
   }
 }
 
@@ -48,10 +48,46 @@ class ConflictError extends AppError {
   }
 }
 
+class WrongCodeError extends AppError {
+  constructor() {
+    // WHY one message: it does not tell a guesser if a code was only too late.
+    super(
+      400,
+      'WRONG_CODE',
+      'The code is wrong or no longer works. You can ask for a new one.',
+    );
+  }
+}
+
+class TooManyRequestsError extends AppError {
+  /** @param {number} retryAfterSeconds */
+  constructor(retryAfterSeconds) {
+    super(
+      429,
+      'TOO_MANY_REQUESTS',
+      `Too many tries. Please wait ${retryAfterSeconds} seconds.`,
+    );
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+class EmailNotSentError extends AppError {
+  constructor() {
+    super(
+      503,
+      'EMAIL_NOT_SENT',
+      'The email could not be sent. Please try again later.',
+    );
+  }
+}
+
 module.exports = {
   AppError,
   ConflictError,
+  EmailNotSentError,
   ForbiddenError,
+  TooManyRequestsError,
   UnauthorizedError,
   ValidationError,
+  WrongCodeError,
 };

@@ -47,4 +47,8 @@ const loginSchema = z.strictObject({
     .refine(...fitsInBcrypt),
 });
 
-module.exports = { loginSchema, registerSchema };
+const verifyEmailSchema = z.strictObject({
+  code: text().regex(/^\d{6}$/, 'must have 6 digits'),
+});
+
+module.exports = { loginSchema, registerSchema, verifyEmailSchema };

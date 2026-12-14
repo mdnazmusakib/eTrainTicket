@@ -19,8 +19,9 @@ const REFRESH_TOKEN_MS = REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {string} needs.jwtSecret
  * @param {() => Date} needs.now passed in, so that tests can move the clock
+ * @param {ReturnType<import('./verification.service').createVerificationService>} needs.verificationService
  */
-function createAuthService({ prisma, jwtSecret, now }) {
+function createAuthService({ prisma, jwtSecret, now, verificationService }) {
   /** Saves a new refresh token and returns the real one, which is not stored. */
   async function issueRefreshToken(db, userId) {
     const refreshToken = createRefreshToken();
@@ -43,7 +44,8 @@ function createAuthService({ prisma, jwtSecret, now }) {
   }
 
   /**
-   * Creates an account with the role USER (R1.1). The user must log in afterwards.
+   * Creates an account with the role USER (R1.1) and sends the first email code.
+   * The user must log in afterwards.
    *
    * @param {{ name: string, email: string, phone: string, nid: string, password: string }} account
    * @throws {import('../lib/errors').ConflictError} when the email, phone or NID is already used
@@ -51,7 +53,20 @@ function createAuthService({ prisma, jwtSecret, now }) {
   async function register({ password, ...account }) {
     const passwordHash = await hashPassword(password);
 
-    return userRepository.createUser(prisma, { ...account, passwordHash });
+    const user = await userRepository.createUser(prisma, {
+      ...account,
+      passwordHash,
+    });
+
+    try {
+      await verificationService.sendCode(user.id);
+    } catch (error) {
+      // WHY not an error for the user: the account exists. They can log in and
+      // ask for a new code.
+      console.error('The first email code was not sent:', error.message);
+    }
+
+    return user;
   }
 
   /**

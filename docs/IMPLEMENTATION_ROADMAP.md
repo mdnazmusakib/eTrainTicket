@@ -69,15 +69,15 @@ The choices below were approved with the business rules on 2026-12-11. Each one 
 
 | Technology | Needed for | Phase | Status |
 |---|---|---|---|
-| Nodemailer + Ethereal (dev/tests); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo |
+| Nodemailer + Ethereal (dev; tests use a fake sender); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo |
 | Socket.IO | R13, R8.6 | P4 | Approved (BR-29) |
 | node-cron | R3.4, R10.5, R11.2 | P4 | Approved (BR-37) |
-| Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P3/P4 | Approved (BR-31); exact client library still needs approval |
+| Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P2 | Approved (BR-31): `redis`, added 2026-12-14 for the rate limits |
 | SSLCommerz SDK or plain HTTP calls | R10 | P5 | Still needs approval |
 | QR code library | R19 | P6 | QR approved (BR-26); library still needs approval |
 | k6 | R16.5 | P9 | Approved (BR-33) |
 | Vercel, Render, Supabase, Upstash | R28.6 | P9 | Approved (BR-47) |
-| Docker (local Redis; local Postgres test DB if wanted) | R16.2, R14 | P0/P1 | Approved for Redis (BR-31) |
+| Docker (only the PostgreSQL and Redis containers in CI) | R16.2, R15 | P1/P2 | Not on the PC: Redis is on Upstash (BR-31, 2026-12-14) |
 | Graphify | R17 | P9 | Selected (BR-34): `safishamsi/graphify`; install still needs approval in its task |
 
 ## What is needed from Sakib now

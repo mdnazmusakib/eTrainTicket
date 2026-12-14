@@ -1,13 +1,12 @@
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
-const { createApp } = require('../../src/app');
+const { createTestApp } = require('../helpers/testApp');
 const { createTestClient } = require('../helpers/testDatabase');
 
 // Every hash and every check takes about half a second on purpose (bcrypt).
 jest.setTimeout(60_000);
 
-const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -48,15 +47,12 @@ describe('/api/auth', () => {
 
   beforeAll(() => {
     prisma = createTestClient();
-    app = createApp({
-      prisma,
-      jwtSecret: JWT_SECRET,
-      now: () => currentTime,
-    });
   });
 
   beforeEach(async () => {
     currentTime = new Date('2026-12-14T06:00:00Z');
+    // A new app for each test, so the rate limits start at zero.
+    ({ app } = createTestApp({ prisma, now: () => currentTime }));
     await prisma.user.deleteMany();
   });
 

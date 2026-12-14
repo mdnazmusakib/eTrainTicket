@@ -51,10 +51,28 @@ const ACCESS_TOKEN_MINUTES = 15;
 /** A login ends after this many days without using the app (BR-04). */
 const REFRESH_TOKEN_DAYS = 7;
 
+/** How long the 6-digit email code works (BR-01). */
+const CODE_MINUTES = 10;
+
+/** After this many wrong tries, a code no longer works (BR-01). */
+const CODE_MAX_TRIES = 5;
+
+const MINUTE_MS = 60 * 1000;
+
+/** At most "limit" requests in any period of "windowMs" (BR-32). */
+const RATE_LIMITS = Object.freeze({
+  LOGIN: { name: 'login', limit: 5, windowMs: MINUTE_MS },
+  REGISTER: { name: 'register', limit: 10, windowMs: 60 * MINUTE_MS },
+  CODE_EMAIL: { name: 'code-email', limit: 3, windowMs: 10 * MINUTE_MS },
+});
+
 module.exports = {
   ACCESS_TOKEN_MINUTES,
   COACH_CODES,
+  CODE_MAX_TRIES,
+  CODE_MINUTES,
   DEFAULT_COACHES,
+  RATE_LIMITS,
   REFRESH_TOKEN_DAYS,
   TRIP_DAYS,
 };

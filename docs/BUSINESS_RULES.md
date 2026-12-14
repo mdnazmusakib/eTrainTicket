@@ -168,7 +168,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
 | BR-29 | Real-time seat map (R13) | Socket.IO. | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
-| BR-31 | Redis (R14, R30) | Docker locally + Upstash for the demo; our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | Learning value; DB stays the guard. |
+| BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
 | BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | Last 5 searches; `localStorage` for guests + database for logged-in users. | Works on every device when logged in. |
@@ -269,6 +269,17 @@ Trips that already exist are never changed by a new run. A changed night setting
 | Emails in automated tests? | **A fake sender.** This changes BR-28: Ethereal is for trying by hand, not for automated tests. | CI then needs no internet. |
 | Can the admin's role change, or can there be a second admin? | **No** to both | The admin cannot lock themselves out. |
 | Forgot password? | **Not in P2** | No requirement asks for it. |
+
+### Email codes, rate limits and Redis: BR-01, BR-02, BR-31, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| Where does Redis run? | **Upstash** for development and the demo, a **container in CI**. Other options: Docker or WSL on the PC. | Nothing to install on a PC with little memory. |
+| Which Redis do the tests use? | **A small one in memory** on the PC, the real one in CI. `npm run test:redis` runs the same limiter tests on Upstash. | Tests need no internet, but the real script is still tested. |
+| Does the code sent at registration count in the limit of 3 per 10 minutes? | **Yes** | One simple rule for all code emails. |
+| What happens to accounts that are never verified? | **They stay.** The user can ask for a new code at any time. | No cleanup job needed. The cost: the phone, email and NID stay used. |
+| When do the simulated SMS and the dev inbox come? | `SmsLog` and its endpoint in subtask 3, the page in subtask 4 | SMS is first needed when a phone number changes (BR-36). |
+| Redis library? | **`redis`** (the official one) | Maintained by Redis itself. |
 
 ### Still open
 

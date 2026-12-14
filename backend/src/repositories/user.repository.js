@@ -86,4 +86,18 @@ async function hasAdmin(db) {
   return (await db.user.count({ where: { role: 'ADMIN' } })) > 0;
 }
 
-module.exports = { createUser, findLoginByPhone, findUser, hasAdmin };
+/**
+ * @param {import('@prisma/client').Prisma.TransactionClient} db
+ * @param {number} id
+ */
+async function markVerified(db, id) {
+  await db.user.update({ where: { id }, data: { isVerified: true } });
+}
+
+module.exports = {
+  createUser,
+  findLoginByPhone,
+  findUser,
+  hasAdmin,
+  markVerified,
+};

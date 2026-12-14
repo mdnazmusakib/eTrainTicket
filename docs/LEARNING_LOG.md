@@ -108,3 +108,17 @@ Full explanation: [docs/learn/08-accounts-and-login/explanation.md](learn/08-acc
 - **Query injection:** never pass an unchecked object into a database query
 - **Dependency injection:** pass the database, secret and clock in
 - **Fail fast:** check the settings at the start
+
+## Task 9 (2026-12-14): email codes and rate limits (P2 subtask 2)
+
+Full explanation: [docs/learn/09-verification-and-rate-limits/explanation.md](learn/09-verification-and-rate-limits/explanation.md)
+
+- **One-time code (OTP):** proves that an email address belongs to the user
+- **HMAC:** a hash with a secret key, for values that are easy to guess
+- **Count first, then compare:** the database gives out only 5 tries
+- **Sliding window:** at most N requests in *any* 60 seconds
+- **Redis and Lua:** a fast memory store; a script runs as one step
+- **429 and `Retry-After`:** "too many requests", and how long to wait
+- **Fail open:** if the helper is down, let people in and write a warning
+- **Adapter:** one `send` function for the real and the fake mailer
+- **Contract test:** the same tests for two versions of one thing

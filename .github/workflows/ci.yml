@@ -42,9 +42,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # A real Redis for the rate limit tests. On a PC, they use a small one in memory.
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
       DATABASE_URL_TEST: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+      REDIS_URL_TEST: redis://localhost:6379
     steps:
       - name: Get the code
         uses: actions/checkout@v7
@@ -160,10 +171,15 @@ jobs:
       run:
         working-directory: e2e
     # The server does not start without these. They protect nothing real. No test
-    # here uses the database yet, so nothing has to answer at this address.
+    # here uses the database, Redis or email yet, so nothing has to answer there.
     env:
       DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
       JWT_SECRET: ci-only-value-that-protects-nothing-real
+      REDIS_URL: redis://localhost:6379
+      SMTP_HOST: localhost
+      SMTP_PORT: "587"
+      SMTP_USER: ci-user@example.com
+      SMTP_PASSWORD: ci_only_password
     steps:
       - name: Get the code
         uses: actions/checkout@v7

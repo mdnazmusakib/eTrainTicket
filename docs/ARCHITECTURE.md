@@ -21,9 +21,9 @@ eTrainTicket is **two apps and four outside services**:
 | Frontend | React (Vite), JavaScript, Tailwind, React Router | Vercel | Screens: search, seat map, checkout, tickets, staff portals |
 | Backend API | Node.js (CommonJS), Express, Prisma, Zod, JWT, bcrypt | Render | All business rules, all data access, jobs, real-time pushes |
 | Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
-| Cache / limits / locks | Redis | Docker (local), Upstash (demo) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
+| Cache / limits / locks | Redis | Upstash (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
 | Payment | SSLCommerz **sandbox** | external | Card / mobile payment page |
-| Email | Nodemailer: Ethereal (dev, tests), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
+| Email | Nodemailer: Ethereal (dev), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
 
 ```mermaid
 flowchart LR
@@ -360,7 +360,7 @@ Confirmation always locks the booking first:
 **Authentication = who are you. Authorization = what may you do.**
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
-- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`, shown in a dev-only inbox page). OTPs are stored **hashed**, expire, and count attempts. Unverified users can log in and search; `requireVerified` blocks booking.
+- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`, shown in a dev-only inbox page). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
 - **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`; the role is not inside, AD-21) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
 - **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's tokens are revoked (stolen-token detection). Changing the password revokes all tokens (R21.2).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
@@ -394,7 +394,7 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
-   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev and tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
+   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
    This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
 3. **SMS (simulated, BR-01).** `smsAdapter.send()` writes to `SmsLog`; a dev-only page shows the messages (OTP, upgrade offers).
 
@@ -452,7 +452,7 @@ flowchart LR
 | Browser attacks | CORS allowlist (only our frontend), secure HTTP headers, React escapes output by default (no `dangerouslySetInnerHTML`) |
 | Vulnerable packages | `npm audit` in CI; few dependencies |
 
-If Redis is down, the rate limiter **lets requests through and logs a warning** (fail open), because bookings must keep working (BR-31). The database guards still protect correctness.
+If Redis is down, or does not answer within 1 second, the rate limiter **lets requests through and logs a warning** (fail open), because bookings must keep working (BR-31). The database guards still protect correctness.
 
 ## 15. Performance strategy
 
@@ -519,6 +519,8 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
 | AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. `requireRole` reads it from the database: one more query, but never an old role (Sakib, 2026-12-14) | 9 |
+| AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
+| AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
 
 ## 18. Open points
 
@@ -527,7 +529,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
-- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). Still open: the Redis client library (P2, for the rate limits), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. Still open: a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

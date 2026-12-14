@@ -28,7 +28,11 @@ function errorHandler(error, req, res, next) {
     error instanceof AppError ? error : BODY_ERRORS[error.type];
 
   if (knownError) {
-    const { status, code, message, details } = knownError;
+    const { status, code, message, details, retryAfterSeconds } = knownError;
+    if (retryAfterSeconds) {
+      // The standard header that tells programs how long to wait (R15.2).
+      res.set('Retry-After', String(retryAfterSeconds));
+    }
     res.status(status).json({ error: { code, message, details } });
     return;
   }
