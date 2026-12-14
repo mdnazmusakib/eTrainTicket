@@ -25,6 +25,26 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # A fresh, empty PostgreSQL that exists only while this job runs. WHY the
+    # password is visible: it protects nothing real and disappears with the job.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: etrain_test
+        ports:
+          - 5432:5432
+        # Wait until the database answers before the first step starts.
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d etrain_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+      DATABASE_URL_TEST: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
     steps:
       - name: Get the code
         uses: actions/checkout@v7
@@ -40,11 +60,26 @@ jobs:
       - name: Install packages
         run: npm ci
 
+      # Creates the JavaScript database client from schema.prisma. It is not in Git.
+      - name: Generate the database client
+        run: npm run db:generate
+
       - name: Lint
         run: npm run lint
 
       - name: Check formatting
         run: npm run format:check
+
+      # "deploy" only applies the migrations in Git. It never creates or resets anything.
+      - name: Create the tables
+        run: npx prisma migrate deploy
+
+      # Runs the real command, which the tests do not: they call the function inside it.
+      - name: Fill the tables
+        run: npm run db:seed
+
+      - name: Create the trips
+        run: npm run db:trips
 
       - name: Test with coverage
         run: npm test -- --coverage

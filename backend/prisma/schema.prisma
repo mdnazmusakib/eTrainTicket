@@ -1,0 +1,122 @@
+// The database tables, written in Prisma's own small language.
+// "prisma migrate" turns this file into SQL; "prisma generate" turns it into
+// the JavaScript client that our repositories call.
+
+generator client {
+  // WHY this generator: it creates CommonJS code, so require() works.
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // The address is not here. It comes from .env through prisma.config.js.
+  provider = "postgresql"
+}
+
+/// A railway station, for example CGP = Chattogram.
+model Station {
+  id     Int    @id @default(autoincrement())
+  code   String @unique
+  nameEn String
+  nameBn String
+
+  stops TrainStop[]
+}
+
+/// A train in the timetable, for example 701. A train on one date is a Trip (added later).
+model Train {
+  id     Int    @id @default(autoincrement())
+  number Int    @unique
+  nameEn String
+  nameBn String
+
+  /// Weekly day off: 0 = Sunday ... 6 = Saturday. null = runs every day.
+  offDay Int?
+
+  /// Calculated from the timetable by the seed (BR-16).
+  isNightComputed Boolean
+  /// The organizer's own choice. null = use isNightComputed (BR-16).
+  isNightOverride Boolean?
+  /// true for one-off trains an organizer adds (BR-10).
+  isSpecial       Boolean  @default(false)
+
+  stops TrainStop[]
+  trips Trip[]
+}
+
+/// One stop of one train. Times are minutes after midnight, so 07:00 = 420.
+model TrainStop {
+  id        Int @id @default(autoincrement())
+  trainId   Int
+  /// Position on the route: 0 = origin.
+  stopIndex Int
+  stationId Int
+  /// Distance from the origin.
+  km        Int
+
+  /// null at the origin: the train does not arrive there.
+  arriveMin       Int?
+  /// 1 when the arrival is on the next day ("+1" in the timetable).
+  arriveDayOffset Int?
+  /// null at the last stop: the train does not depart from there.
+  departMin       Int?
+  /// Separate from arriveDayOffset: train 747 arrives 23:57 and departs 00:00+1.
+  departDayOffset Int?
+
+  // Restrict: the database refuses to delete a station that a train still uses.
+  train   Train   @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [stationId], references: [id], onDelete: Restrict)
+
+  // A route position, and a station, can appear only once per train.
+  @@unique([trainId, stopIndex])
+  @@unique([trainId, stationId])
+  // Search: "which trains stop at station A?"
+  @@index([stationId, trainId])
+}
+
+/// The same 8 codes as src/domain/coachClasses.js. An enum: the database refuses any other value.
+enum CoachClass {
+  AC_B
+  AC_S
+  SNIGDHA
+  F_BERTH
+  F_CHAIR
+  F_SEAT
+  S_CHAIR
+  SHOVAN
+}
+
+/// One train on one date, for example train 701 on 20 December.
+model Trip {
+  id          Int      @id @default(autoincrement())
+  trainId     Int
+  /// The Asia/Dhaka date on which the train leaves its origin.
+  serviceDate DateTime @db.Date
+  /// The exact moment it leaves its origin.
+  departureAt DateTime @db.Timestamptz(3)
+
+  // Restrict: a train that has trips cannot be deleted.
+  train   Train   @relation(fields: [trainId], references: [id], onDelete: Restrict)
+  coaches Coach[]
+
+  // One trip per train per day, even if trip generation runs twice.
+  @@unique([trainId, serviceDate])
+  // Search: "all trips on this date"
+  @@index([serviceDate])
+}
+
+/// One coach of one trip. Its seats are not stored: src/domain/seatLayouts.js builds them (AD-05).
+model Coach {
+  id        Int        @id @default(autoincrement())
+  tripId    Int
+  classCode CoachClass
+  /// For example KA. Text, so that extra coaches can be named XTRA-KA later (BR-46).
+  code      String
+  /// Place in the train: 1 = first coach.
+  position  Int
+  seatCount Int
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, code])
+  @@unique([tripId, position])
+}

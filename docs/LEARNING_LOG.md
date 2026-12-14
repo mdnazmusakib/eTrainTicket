@@ -53,3 +53,43 @@ Full explanation: [docs/learn/04-ci-and-e2e/explanation.md](learn/04-ci-and-e2e/
 - **`npm audit`:** known security problems and severity levels
 - **Branch protection:** GitHub enforces pull requests and green checks
 - **Git flow:** one branch per main task, one pull request into `dev`
+
+## Task 5 (2026-12-14): database with stations, trains and stops (P1 subtask 1)
+
+Full explanation: [docs/learn/05-database-reference-data/explanation.md](learn/05-database-reference-data/explanation.md)
+
+- **Tables:** primary key, foreign key, unique constraint, index, `null` vs `0`
+- **Prisma 7:** schema, client, driver adapter, `prisma.config.js`
+- **Migrations:** `migrate dev` (development) vs `migrate deploy` (CI and live), shadow database
+- **Seed:** upsert, idempotent, natural key
+- **Transaction:** all or nothing
+- **Zod:** check the data before writing it
+- **Repository layer:** Prisma calls in one place
+- **Pure functions:** rules without a database are easy to test
+- **Integration tests:** a real, separate test database; Jest projects and `globalSetup`
+- **CI service container:** a temporary PostgreSQL for one job
+- **`overrides`:** force a fixed version of a package that another package brings
+
+## Task 6 (2026-12-14): seat layouts (P1 subtask 2)
+
+Full explanation: [docs/learn/06-seat-layouts/explanation.md](learn/06-seat-layouts/explanation.md)
+
+- **Data-driven code:** differences live in data (pictures), not in `if` statements
+- **Factory pattern:** one function builds every coach grid
+- **`Object.freeze`:** protect shared settings from changes
+- **`Object.hasOwn`:** a safe check for a key that comes from outside
+- **Table tests:** `describe.each` and `it.each`
+- **Independent expected values:** tests must not copy the code's own data
+
+## Task 7 (2026-12-14): trips and coaches (P1 subtask 3)
+
+Full explanation: [docs/learn/07-trips-and-coaches/explanation.md](learn/07-trips-and-coaches/explanation.md)
+
+- **Template vs instance:** a train is the timetable, a trip is one real journey
+- **Time zones:** store moments in UTC, decide calendar days in Asia/Dhaka
+- **Database enum:** a fixed list of allowed values
+- **Batch insert:** many rows in one command
+- **Race condition:** let a unique constraint decide, do not ask first
+- **Deadlock:** avoid it by always using the same order
+- **`??` vs `||`:** `??` keeps `false` and `0`
+- **Passing `now` in:** tests can choose the date

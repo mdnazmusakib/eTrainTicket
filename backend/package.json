@@ -8,14 +8,22 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "jest",
+    "test": "jest --runInBand",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:unit": "jest --selectProjects unit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:trips": "node prisma/generateTrips.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -23,6 +31,10 @@
     "globals": "^17.15.0",
     "jest": "^30.5.2",
     "prettier": "^3.10.2",
+    "prisma": "7.10.1",
     "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

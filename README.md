@@ -17,12 +17,12 @@ The project foundation is being finished. The site currently shows a home page t
 
 ## Tech stack
 
-|              | In use now                                         | Planned                                                |
-| ------------ | -------------------------------------------------- | ------------------------------------------------------ |
-| Backend      | Node.js, Express                                   | Prisma, PostgreSQL (Supabase), Redis, JWT, bcrypt, Zod |
-| Frontend     | React, Vite, Tailwind CSS, React Router            |                                                        |
-| Tests        | Jest, Supertest, React Testing Library, Playwright | Concurrency and load tests                             |
-| Code quality | ESLint, Prettier, GitHub Actions                   | Automatic deployment                                   |
+|              | In use now                                         | Planned                                          |
+| ------------ | -------------------------------------------------- | ------------------------------------------------ |
+| Backend      | Node.js, Express, Prisma, PostgreSQL, Zod          | Supabase (hosted PostgreSQL), Redis, JWT, bcrypt |
+| Frontend     | React, Vite, Tailwind CSS, React Router            |                                                  |
+| Tests        | Jest, Supertest, React Testing Library, Playwright | Concurrency and load tests                       |
+| Code quality | ESLint, Prettier, GitHub Actions                   | Automatic deployment                             |
 
 Everything is written in JavaScript.
 
@@ -39,7 +39,7 @@ Everything is written in JavaScript.
 
 ## Setup
 
-You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/) 26.
+You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/) 26 and [PostgreSQL](https://www.postgresql.org/) 16.
 
 ```bash
 git clone https://github.com/mdnazmusakib/eTrainTicket.git
@@ -60,6 +60,22 @@ Download the test browser (only needed for the browser tests):
 cd e2e
 npx playwright install chromium
 ```
+
+Set up the database:
+
+1. In PostgreSQL, create a user that may create databases, and two databases it owns: `etrain_dev` and `etrain_test`.
+2. Copy `backend/.env.example` to `backend/.env` and put your own password in both addresses. Git ignores `.env`.
+3. Create the tables, load the stations and trains, and create the trips for the next days:
+
+```bash
+cd backend
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run db:trips
+```
+
+Trips are created for today and the next 10 days. Run `npm run db:trips` again when you need newer days.
 
 ## Run
 
@@ -91,6 +107,8 @@ Run these inside `backend/`, `frontend/` or `e2e/`:
 | `npm run lint`         | Looks for likely mistakes     |
 | `npm run format:check` | Checks the code layout        |
 | `npm run format`       | Fixes the code layout         |
+
+In `backend/`, `npm test` also needs the `etrain_test` database and **empties its tables**. `npm run test:unit` needs no database.
 
 The browser tests in `e2e/` start the backend and frontend themselves.
 

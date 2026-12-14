@@ -111,7 +111,7 @@ const DEFAULT_COACH_COUNTS = {
 - **Decision:** Q-45 option B. Follow the feature document's row counts, not the apparent rows in the images.
 - S_CHAIR: **16 rows**, **60 seats**. SNIGDHA: **16 rows**, **55 seats**. Totals must not change.
 - All other layouts follow the document (and the images agree): AC_B 9 × 2 = 18, F_BERTH 11 × 2 = 22, AC_S 11 × 3 = 33, F_SEAT 11 × 3 = 33, F_CHAIR 14 rows = 54, SHOVAN 17 rows = 56.
-- **Grid layouts (U6, answered 2026-12-11).** Sakib explained that the empty places at both ends of a coach are where the **doors** are (each coach has doors at both ends) and each end also has a **washroom**. So all empty places are at the two ends of the coach, never in the middle. Legend: `■` seat, `·` door/washroom area (no seat). Columns: left window, left aisle | right aisle, right window. Seats are numbered front to back, right to left, as in the screenshots (for example `KA-1` is front-right).
+- **Grid layouts (U6, answered 2026-12-11).** Sakib explained that the empty places at both ends of a coach are where the **doors** are (each coach has doors at both ends) and each end also has a **washroom**. So all empty places are at the two ends of the coach, never in the middle. Legend: `■` seat, `·` door/washroom area (no seat). Columns: left window, left aisle | right aisle, right window. Seats are numbered front to back, and inside a row in the direction of that class's screenshot (corrected 2026-12-14, see section 4): **left to right** in SHOVAN, F_CHAIR, AC_B and F_BERTH (for example SHOVAN `KA-1` is front-left); **right to left** in AC_S, F_SEAT, S_CHAIR and SNIGDHA.
 
 ```
 S_CHAIR (16 rows, 60 seats, 4 empty)
@@ -223,6 +223,36 @@ Rounding up happens once, on the fare before the service charge (BR-24).
 | U3 | Does an upgraded standing passenger pay more? | **No** (option A): the upgrade is free (BR-22, BR-23). |
 | U4 (remaining) | Rating edits, complaint-only feedback, minimum count | Ratings are final; complaint-only feedback is not counted; average shown from the first rating (BR-27). |
 | U6 | Empty places in the 16-row grids | Empty places are the door/washroom areas at both ends of the coach; grids in BR-45 (option A for both coaches). |
+
+### Clarification of BR-16 (2026-12-14)
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Is a train that departs at exactly 05:00 a night train? | A) No, night ends when 05:00 starts. B) Yes, 05:00 is included. | **A: not a night train.** | It affects only trains 730 and 732, which depart at exactly 05:00 and have no next-day time. Claude recommended A and Sakib accepted it. |
+
+The other edge was already clear: 20:00 itself counts as night, because the approved answer (Q-16) counted 27 trains departing between 20:00 and 05:00, and only that reading gives 27. Result: **32 night trains**, 90 day trains. No rule changed.
+
+### Correction of BR-45: direction of the seat numbers (2026-12-14)
+
+The old text said that all coaches are numbered right to left "as in the screenshots", with `KA-1` front-right. Enlarged, the screenshots show the opposite for SHOVAN, F_CHAIR, AC_B and F_BERTH.
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Which way do the numbers run inside a row? | A) Per class, as in its screenshot. B) Right to left in every coach. | **A: "Follow the screenshots class by class."** | It matches the screenshots. The cost is one setting per layout. |
+
+Row counts, totals and empty places of BR-45 did not change. Because S_CHAIR and SNIGDHA have 16 rows here, some of their seats have a different place than in the images.
+
+### Trips and coach codes: BR-13, BR-42, BR-46 and the off day (2026-12-14)
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Which coach codes, in which order? | A) Bangla letter order. B) Sakib's own list. | **A:** KA, KHA, GA, GHA, UMA, CHA, SCHA, JA, JHA, NEO, TA, THA, DA, DHA, PA, PHA, BA, BHA, MA, RA, LA | 21 different codes, enough for a night train. Letters whose English spelling repeats are left out. |
+| Which class gets which code? | A) Grouped by class, the same on every train. B) As in the screenshots. | **A:** SHOVAN 6, S_CHAIR 4, F_SEAT 2, F_CHAIR 2, SNIGDHA 3, AC_S 2, then AC_B and F_BERTH on night trains | Coaches of one class stay together, and a class has the same codes on every train. |
+| What does the off day mean for a train that crosses midnight? | A) It does not leave its origin on that date. B) It does not run at all on that date. | **A.** The service date is the Asia/Dhaka date of departure from the origin. | Fits BR-17. A train that left the evening before may still arrive on its off day. |
+| Do the "next 11 days" of BR-13 include today? | A) Yes, today + 10. B) No, from tomorrow. | **A** | Sales open 10 days before departure, so today + 10 is the last day on sale. |
+| How are extra coaches named (R25, built in P8)? | Sakib's own rule | Prefix `XTRA-`, for example `XTRA-KA` | Extra coaches are easy to recognise. |
+
+Trips that already exist are never changed by a new run. A changed night setting (BR-16) only affects trips created later.
 
 ### Still open
 

@@ -1,0 +1,48 @@
+/** How many days have trips: today and the next 10. Sales open 10 days before departure (BR-13). */
+const TRIP_DAYS = 11;
+
+/**
+ * The coaches of every train, in order from the first coach (BR-42). The berth
+ * classes are last and only night trains get them, so every other class has
+ * the same coach codes on every train.
+ */
+const DEFAULT_COACHES = Object.freeze([
+  { classCode: 'SHOVAN', count: 6 },
+  { classCode: 'S_CHAIR', count: 4 },
+  { classCode: 'F_SEAT', count: 2 },
+  { classCode: 'F_CHAIR', count: 2 },
+  { classCode: 'SNIGDHA', count: 3 },
+  { classCode: 'AC_S', count: 2 },
+  { classCode: 'AC_B', count: 1 },
+  { classCode: 'F_BERTH', count: 1 },
+]);
+
+/**
+ * Coach codes in Bangla letter order (BR-46). Letters whose English spelling
+ * would repeat are left out, because a code must be unique in one train.
+ */
+const COACH_CODES = Object.freeze([
+  'KA',
+  'KHA',
+  'GA',
+  'GHA',
+  'UMA',
+  'CHA',
+  'SCHA',
+  'JA',
+  'JHA',
+  'NEO',
+  'TA',
+  'THA',
+  'DA',
+  'DHA',
+  'PA',
+  'PHA',
+  'BA',
+  'BHA',
+  'MA',
+  'RA',
+  'LA',
+]);
+
+module.exports = { COACH_CODES, DEFAULT_COACHES, TRIP_DAYS };

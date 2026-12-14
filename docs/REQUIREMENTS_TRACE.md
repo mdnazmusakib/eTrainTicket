@@ -3,13 +3,13 @@
 > **Status of this document:** APPROVED by Sakib on 2026-12-11 (audit approval). Business decisions are recorded in `docs/BUSINESS_RULES.md` (`BR-xx`). Coding started on 2026-12-12; see the status columns below.
 > **Source:** `docs/feature_and_all_noted.docx` (30 top-level numbered items = R1 to R30), the 8 images in `docs/seat-layouts/`, and the data files in `data/`.
 > **Audit date:** 2026-12-11
-> **Related files:** `docs/BUSINESS_RULES.md` (approved rules `BR-xx`, follow-up answers `U1` to `U10`), `docs/OPEN_QUESTIONS.md` (question history `Q-xx`) and `docs/IMPLEMENTATION_ROADMAP.md` (phases `P0` to `P9`).
+> **Related files:** `docs/BUSINESS_RULES.md` (approved rules `BR-xx`, follow-up answers `U1` to `U11`), `docs/OPEN_QUESTIONS.md` (question history `Q-xx`) and `docs/IMPLEMENTATION_ROADMAP.md` (phases `P0` to `P9`).
 
 ## How to read this file
 
 - **R-number** = one numbered item in the feature document, in the same order as the document. These IDs are stable: they never change, even if the document is edited later.
 - **Sub-requirement** (for example `R7.3`) = one small, testable piece of an R-number.
-- **Acceptance criteria** = sentences that a test (or a manual check) can prove true or false. Decided values come from `docs/BUSINESS_RULES.md` and are cited as `BR-xx`. Follow-up answers are cited as `U1` to `U10`; all were answered on 2026-12-11, so no business rule is open.
+- **Acceptance criteria** = sentences that a test (or a manual check) can prove true or false. Decided values come from `docs/BUSINESS_RULES.md` and are cited as `BR-xx`. Follow-up answers are cited as `U1` to `U11`; all were answered on 2026-12-11, so no business rule is open.
 - **Test types:** `U` unit, `I` integration (service + real test database), `API` HTTP tests with Supertest, `E2E` Playwright in a browser, `C` concurrency, `L` load, `M` manual check.
 - **Phase** = implementation phase from `docs/IMPLEMENTATION_ROADMAP.md`.
 - **Status** values: `Not Started`, `In Progress`, `Done`. "Done" means the tests pass AND Sakib has confirmed it.
@@ -36,11 +36,11 @@
 | ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
 |---|---|---|---|---|---|---|---|---|
 | R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | Not Started | none | none |
-| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | Not Started | none | none |
+| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js` |
 | R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
 | R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | Not Started | none | none |
-| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | Not Started | none | none |
+| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js` |
 | R7 | Quota rules: 10-day window, destination quotas, cutoff, 48-hour open pool | R7.1 to R7.8 | R2, R8, R9 | U, I, API, C | P3, P4 | Not Started | none | none |
 | R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | Not Started | none | none |
 | R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | Not Started | none | none |
@@ -50,18 +50,18 @@
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
 | R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
-| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/api/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
+| R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
 | R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
 | R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | Not Started | none | none |
 | R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | Not Started | none | none |
 | R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
-| R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | Not Started | none | none |
-| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | Not Started | none | none |
+| R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
+| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | In Progress | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
 | R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
-| R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Not Started | none | none |
+| R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | In Progress | `domain/seatLayouts.js` | `seatLayouts.test.js` |
 | R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes`, `.github/workflows/ci.yml` | `backend/tests/api/health.test.js` |
 | R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | In Progress | `README.md`, `CLAUDE.md`, `.github/workflows/ci.yml` | none |
 | R30 | Tools and technologies list | R30.1 | none | M | P0 | In Progress | `backend/package.json`, `frontend/package.json` | none |
@@ -97,10 +97,10 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R2.1 | Seed reference trains | All 225 stations and 122 trains from `data/` are loaded by an idempotent seed. Each train keeps its ordered stops with arrive/depart times and km. Times with a `+1` suffix (29 trains) are stored as next-day times. | U, I | Not Started |
-| R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). | U, I | Not Started |
+| R2.1 | Seed reference trains | All 225 stations and 122 trains from `data/` are loaded by an idempotent seed. Each train keeps its ordered stops with arrive/depart times and km. Times with a `+1` suffix (29 trains) are stored as next-day times. **Confirmed by Sakib (2026-12-14):** built and tested (`seedReferenceData.service.js`, `seedReferenceData.test.js`). | U, I | Done |
+| R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). **Note (2026-12-14):** built and tested: one trip per train per day, off days, 11 days with today included (`tripGeneration.service.js`, `npm run db:trips`). Still missing: the daily job, which comes in P4 (BR-37). | U, I | In Progress |
 | R2.3 | Organizer schedules a new train | ORGANIZER can create a train with an ordered list of stops (at least 2, no duplicate station, km strictly increasing), departure/arrival date-time and coach categories. Invalid input returns 400. Seeded templates create daily trips automatically; organizer-created trains are one-off special trains (BR-10). | U, API, E2E | Not Started |
-| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). | U, I | Not Started |
+| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Note (2026-12-14):** built and tested: the seat set per class (`seatLayouts.js`) and the coaches of every trip (`coachComposition.js`); waiting for Sakib's confirmation. | U, I | In Progress |
 | R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. | U, I | Not Started |
 | R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. | U, I, API, L | Not Started |
 | R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. | I, API, E2E | Not Started |
@@ -108,7 +108,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 - **FE:** search form (from, to, class, date), results list, organizer train-creation form.
 - **BE:** trip generator, search service (segment matching), organizer train service.
-- **DB:** `Station`, `Train`, `TrainStop` (order, arrive, depart, dayOffset, km), `Trip` (train + date, status), `Coach` (trip, class, coach code, isExtra), `Seat`. Indexes for search by station and date.
+- **DB:** `Station`, `Train`, `TrainStop` (order, arrive, depart, dayOffset, km), `Trip` (train + date, status), `Coach` (trip, class, coach code, isExtra); no `Seat` table (AD-05). Indexes for search by station and date.
 
 ### R3. Seat selection with temporary hold
 
@@ -154,8 +154,8 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. | U | Not Started |
-| R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). | U, I | Not Started |
+| R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. **Note (2026-12-14):** built and tested (`coachClasses.js`); waiting for Sakib's confirmation. | U | In Progress |
+| R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). **Note (2026-12-14):** generated trips follow this rule (tested). Still missing: the 400 answer, which needs the organizer API (P8). | U, I | In Progress |
 | R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. | E2E | Not Started |
 
 - **FE:** class picker, class labels.
@@ -287,8 +287,8 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R16.1 | Unit tests (Jest) | Pure logic (fare, quota, segment math, state machine, refund slabs, hold expiry) has unit tests. | U | Not Started |
-| R16.2 | Integration tests | Services are tested against a separate test database. | I | Not Started |
+| R16.1 | Unit tests (Jest) | Pure logic (fare, quota, segment math, state machine, refund slabs, hold expiry) has unit tests. **Note (2026-12-14):** unit tests exist for the night-train rule, stop times, the data checks and the test-database guard (`backend/tests/unit/`); fare, quota, segments and refunds come with their features. | U | In Progress |
+| R16.2 | Integration tests | Services are tested against a separate test database. **Note (2026-12-14):** the seed and trip generation are tested against `etrain_test` (`backend/tests/integration/`); other services come with their features. | I | In Progress |
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
@@ -359,16 +359,16 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R23.1 | SOLID visible | Each applied principle is named with a real example in `docs/ARCHITECTURE.md`. | M (review) | Not Started |
-| R23.2 | Valid patterns only | Each pattern used is listed with the real problem it solves (candidates: Strategy for fare/refund, State for booking, Factory for seat maps, Adapter for payment/email/SMS, Observer for seat updates). No pattern without a problem. | M (review) | Not Started |
+| R23.1 | SOLID visible | Each applied principle is named with a real example in `docs/ARCHITECTURE.md`. **Note (2026-12-14):** first examples are in `docs/ARCHITECTURE.md` section 16; more come with the features. | M (review) | In Progress |
+| R23.2 | Valid patterns only | Each pattern used is listed with the real problem it solves (candidates: Strategy for fare/refund, State for booking, Factory for seat maps, Adapter for payment/email/SMS, Observer for seat updates). No pattern without a problem. **Note (2026-12-14):** `docs/ARCHITECTURE.md` section 16 lists the planned patterns; Repository is used in `backend/src/repositories/` and Factory in `backend/src/domain/seatLayouts.js`. | M (review) | In Progress |
 
 ### R24. Coach composition per train
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. | U, I | Not Started |
-| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). | U | Not Started |
-| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. | U | Not Started |
+| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U, I | In Progress |
+| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
+| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
 
 ### R25. Extra coaches on special occasions
 
@@ -390,17 +390,17 @@ Checked against the 8 images in `docs/seat-layouts/` (2026-12-11). All 8 images 
 
 | ID | Category | Image file | Total (doc) | Total (image) | Rows × columns (doc) | What the image shows | Status |
 |---|---|---|---|---|---|---|---|
-| R27.1 | AC_B | `AC_B.png` | 18 | 18 | 9 × 2 | 2 berths per row. Groups of 2 (single cabin) and 4 (double cabin): 1–2, 3–6, 7–8, 9–10, 11–12, 13–16, 17–18. | Not Started |
-| R27.2 | F_BERTH | `F_BERTH.png` (renamed by Sakib, U9 answered) | 22 | 22 | 11 × 2 | 2 berths per row, labels look like "LO-n" (lower) and "UP-n" (upper). Groups: 1–4, 5–8, 9–10, 11–12, 13–14, 15–18, 19–22. | Not Started |
-| R27.3 | AC_S | `AC_S.png` | 33 | 33 | 11 × 3 | 3 seats per row, numbered right to left. 6-seat facing groups (1–6, 7–12, 22–27, 28–33) and single rows (13–15, 16–18, 19–21). | Not Started |
-| R27.4 | F_SEAT | `F_SEAT.png` | 33 | 33 | 11 × 3 | Same arrangement as AC_S. | Not Started |
-| R27.5 | F_CHAIR | `F_CHAIR.png` | 54 | 54 | 14 × 4 | 2 + aisle + 2. First and last rows have 3 seats (2 left, 1 right). | Not Started |
-| R27.6 | S_CHAIR | `S_CHAIR.png` | 60 | 60 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections with an entry gap. **Decision BR-45: use the document's 16 rows and 60 seats** (the image appears to show 17 rows). Empty places: rows 1–2 left window and rows 15–16 right window (door/washroom ends, BR-45 grid). Acceptance: the generated S_CHAIR coach has 16 rows, 60 seats, 4 non-seat cells at those positions. | Not Started |
-| R27.7 | SHOVAN | `SHOVAN.png` | 56 | 56 | 17 × 4 | 2 + aisle + 2, two sections. 2 single seats top-left, 2 single seats bottom-right. Matches the document. | Not Started |
-| R27.8 | SNIGDHA | `SNIGDHA.png` | 55 | 55 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections. **Decision BR-45: use the document's 16 rows and 55 seats** (the image appears to show 15 rows). Empty places: row 1 has only the left-window seat; rows 15–16 have only the right-window seat (door/washroom ends, BR-45 grid). Acceptance: the generated SNIGDHA coach has 16 rows, 55 seats, 9 non-seat cells at those positions. | Not Started |
+| R27.1 | AC_B | `AC_B.png` | 18 | 18 | 9 × 2 | 2 berths per row. Groups of 2 (single cabin) and 4 (double cabin): 1–2, 3–6, 7–8, 9–10, 11–12, 13–16, 17–18. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.2 | F_BERTH | `F_BERTH.png` (renamed by Sakib, U9 answered) | 22 | 22 | 11 × 2 | 2 berths per row, labels look like "LO-n" (lower) and "UP-n" (upper). Groups: 1–4, 5–8, 9–10, 11–12, 13–14, 15–18, 19–22. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.3 | AC_S | `AC_S.png` | 33 | 33 | 11 × 3 | 3 seats per row, numbered right to left. 6-seat facing groups (1–6, 7–12, 22–27, 28–33) and single rows (13–15, 16–18, 19–21). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.4 | F_SEAT | `F_SEAT.png` | 33 | 33 | 11 × 3 | Same arrangement as AC_S. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.5 | F_CHAIR | `F_CHAIR.png` | 54 | 54 | 14 × 4 | 2 + aisle + 2. First and last rows have 3 seats (2 left, 1 right). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.6 | S_CHAIR | `S_CHAIR.png` | 60 | 60 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections with an entry gap. **Decision BR-45: use the document's 16 rows and 60 seats** (the image appears to show 17 rows). Empty places: rows 1–2 left window and rows 15–16 right window (door/washroom ends, BR-45 grid). Acceptance: the generated S_CHAIR coach has 16 rows, 60 seats, 4 non-seat cells at those positions. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.7 | SHOVAN | `SHOVAN.png` | 56 | 56 | 17 × 4 | 2 + aisle + 2, two sections. 2 single seats top-left, 2 single seats bottom-right. Matches the document. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.8 | SNIGDHA | `SNIGDHA.png` | 55 | 55 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections. **Decision BR-45: use the document's 16 rows and 55 seats** (the image appears to show 15 rows). Empty places: row 1 has only the left-window seat; rows 15–16 have only the right-window seat (door/washroom ends, BR-45 grid). Acceptance: the generated SNIGDHA coach has 16 rows, 55 seats, 9 non-seat cells at those positions. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
 
 Notes:
-- The images are small (about 200 to 300 pixels wide), so individual seat labels are hard to read. Seat totals were counted from the images; seat-number order was read where possible. Row counts follow the document (BR-45). The empty places in the 16-row S_CHAIR and SNIGDHA grids are the door/washroom areas at both ends of the coach; the exact grids are in BUSINESS_RULES.md BR-45 (U6). Seats are numbered front to back, right to left.
+- The images are small (about 200 to 300 pixels wide), so individual seat labels are hard to read. Seat totals were counted from the images; seat-number order was read where possible. Row counts follow the document (BR-45). The empty places in the 16-row S_CHAIR and SNIGDHA grids are the door/washroom areas at both ends of the coach; the exact grids are in BUSINESS_RULES.md BR-45 (U6). Seats are numbered front to back; inside a row, left to right in SHOVAN, F_CHAIR, AC_B and F_BERTH, and right to left in AC_S, F_SEAT, S_CHAIR and SNIGDHA (BR-45, corrected 2026-12-14).
 - Coach codes in the screenshots look like Bangla letters (for example KA, KHA, GA, CHA, THA, SCHA). Labels use the same style: coach code + seat number, for example `KA-12`; berths use `LO` / `UP` (BR-46).
 - Each layout must be stored as data (config), and a Factory builds the seat map from it (R2.4). Acceptance: for every category, the generated seat count equals the total above.
 
@@ -409,21 +409,21 @@ Notes:
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R28.1 | Clear layers | Route → Controller → Service → Repository → Database. Controllers have no business logic; services never touch `req`/`res` (CLAUDE.md section 8). | M (review) | In Progress |
-| R28.2 | Patterns where they fit | See R23.2. | M | Not Started |
-| R28.3 | SOLID visible | See R23.1. | M | Not Started |
+| R28.2 | Patterns where they fit | See R23.2. | M | In Progress |
+| R28.3 | SOLID visible | See R23.1. | M | In Progress |
 | R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
-| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. **Note (2026-12-14):** `ci.yml` exists and its commands pass locally; not yet run on GitHub. | M (CI run) | In Progress |
+| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. **Confirmed by Sakib (2026-12-14):** `ci.yml` runs on GitHub and creates the report artifacts. | M (CI run) | Done |
 | R28.6 | CD | On merge to `main`: automatic deployment of frontend and backend. Hosting: Vercel (frontend), Render (backend), Supabase (DB), Upstash (Redis) (BR-47). CD runs on `main`, which only receives `dev` through an approved pull request (BR-48). | M | Not Started |
 
 ### R29. Repository requirements
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R29.1 | Public GitHub repo with real history | The repo `github.com/mdnazmusakib/eTrainTicket` is public (confirmed by Sakib, U8) and has commits across the build days. | M | Not Started |
+| R29.1 | Public GitHub repo with real history | The repo `github.com/mdnazmusakib/eTrainTicket` is public (confirmed by Sakib, U8) and has commits across the build days. **Note (2026-12-14):** the repo is public and has commits from several days; checked again at delivery in P9. | M | In Progress |
 | R29.2 | Professional branching | Work happens on `feature/...` branches; `main` stays stable and deployable; nothing is pushed directly to `main`. Approved strategy (BR-48): pull requests for feature → `dev` and for `dev` → `main`; `main` only changes with Sakib's approval. **Note (2026-12-14):** one feature branch per main task, one pull request into `dev`. Branch protection is not switched on yet. | M | In Progress |
 | R29.3 | Conventional Commits | Every commit message follows Conventional Commits; no "update", "fix" or "final" messages. **Note (2026-12-14):** the very first commit, "first commit", is a known exception. Sakib decided on 2026-12-13 to leave it. | M | In Progress |
 | R29.4 | README.md | Contains setup and run instructions, live URLs, demo credentials (fictional only, never real admin passwords, BR-49) and the CI status badge. **Note (2026-12-14):** setup, run, test and CI badge are written; live URLs and demo credentials come in P9. | M | In Progress |
-| R29.5 | ARCHITECTURE.md | Contains an architecture diagram, the layers, and every design pattern with the reason it was used. | M | Not Started |
+| R29.5 | ARCHITECTURE.md | Contains an architecture diagram, the layers, and every design pattern with the reason it was used. **Note (2026-12-14):** the file has diagrams, layers and patterns; it is completed in P9. | M | In Progress |
 
 ### R30. Tools and technologies
 
