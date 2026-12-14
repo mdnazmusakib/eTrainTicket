@@ -1,17 +1,8 @@
-const { REFRESH_TOKEN_DAYS } = require('../config/business');
-
-const COOKIE_NAME = 'refreshToken';
-
-const COOKIE_OPTIONS = {
-  // JavaScript in the page cannot read it, so an injected script cannot steal it.
-  httpOnly: true,
-  // Only over HTTPS. Browsers make an exception for localhost.
-  secure: true,
-  // Other websites cannot send requests with this cookie, except normal links.
-  sameSite: 'lax',
-  // The browser sends it only to the login endpoints.
-  path: '/api/auth',
-};
+const {
+  clearSession,
+  readRefreshToken,
+  sendSession,
+} = require('./sessionCookie');
 
 /**
  * Reads requests and sends answers. All rules are in the service.
@@ -21,15 +12,6 @@ const COOKIE_OPTIONS = {
  * @param {ReturnType<import('../services/verification.service').createVerificationService>} services.verificationService
  */
 function createAuthController({ authService, verificationService }) {
-  /** The refresh token goes only into the cookie, never into the JSON. */
-  function sendSession(res, { refreshToken, ...session }) {
-    res.cookie(COOKIE_NAME, refreshToken, {
-      ...COOKIE_OPTIONS,
-      maxAge: REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
-    });
-    res.status(200).json(session);
-  }
-
   return {
     async register(req, res) {
       const user = await authService.register(req.body);
@@ -41,12 +23,12 @@ function createAuthController({ authService, verificationService }) {
     },
 
     async refresh(req, res) {
-      sendSession(res, await authService.refresh(req.cookies[COOKIE_NAME]));
+      sendSession(res, await authService.refresh(readRefreshToken(req)));
     },
 
     async logout(req, res) {
-      await authService.logout(req.cookies[COOKIE_NAME]);
-      res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
+      await authService.logout(readRefreshToken(req));
+      clearSession(res);
       res.status(204).end();
     },
 

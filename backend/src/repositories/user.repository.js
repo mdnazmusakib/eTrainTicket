@@ -23,19 +23,16 @@ const UNIQUE_FIELDS = {
 };
 
 /**
- * Creates a user.
+ * Runs a write, and turns "a unique index refused it" into a 409.
  *
- * WHY no "does it exist?" question first: two people can ask at the same
- * moment and both hear "no". The unique indexes are the only safe check (R1.2).
- *
- * @param {import('@prisma/client').PrismaClient} db
- * @param {import('@prisma/client').Prisma.UserCreateInput} data
- * @returns {Promise<{ id: number, name: string, email: string, phone: string, role: string, isVerified: boolean }>}
+ * @template T
+ * @param {() => Promise<T>} write
+ * @returns {Promise<T>}
  * @throws {ConflictError} when the email, phone or NID is already used
  */
-async function createUser(db, data) {
+async function withUniqueCheck(write) {
   try {
-    return await db.user.create({ data, select: PUBLIC_FIELDS });
+    return await write();
   } catch (error) {
     // P2002 is Prisma's code for "a unique index refused this row".
     if (
@@ -57,7 +54,34 @@ async function createUser(db, data) {
 }
 
 /**
- * The only function that reads the password hash. Never send its result to a user.
+ * Creates a user.
+ *
+ * WHY no "does it exist?" question first: two people can ask at the same
+ * moment and both hear "no". The unique indexes are the only safe check (R1.2).
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {import('@prisma/client').Prisma.UserCreateInput} data
+ * @returns {Promise<{ id: number, name: string, email: string, phone: string, role: string, isVerified: boolean }>}
+ * @throws {ConflictError} when the email, phone or NID is already used
+ */
+function createUser(db, data) {
+  return withUniqueCheck(() => db.user.create({ data, select: PUBLIC_FIELDS }));
+}
+
+/**
+ * @param {import('@prisma/client').PrismaClient | import('@prisma/client').Prisma.TransactionClient} db
+ * @param {number} id
+ * @param {import('@prisma/client').Prisma.UserUpdateInput} data
+ * @throws {ConflictError} when the new email or phone is already used
+ */
+function updateUser(db, id, data) {
+  return withUniqueCheck(() =>
+    db.user.update({ where: { id }, data, select: PUBLIC_FIELDS }),
+  );
+}
+
+/**
+ * Reads the password hash. Never send its result to a user.
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {string} phone
@@ -87,17 +111,46 @@ async function hasAdmin(db) {
 }
 
 /**
- * @param {import('@prisma/client').Prisma.TransactionClient} db
+ * Reads the password hash. Never send its result to a user.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
  * @param {number} id
+ * @returns {Promise<string | undefined>}
  */
-async function markVerified(db, id) {
-  await db.user.update({ where: { id }, data: { isVerified: true } });
+async function findPasswordHash(db, id) {
+  const user = await db.user.findUnique({
+    where: { id },
+    select: { passwordHash: true },
+  });
+
+  return user?.passwordHash;
+}
+
+/**
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {'email' | 'phone'} field
+ * @param {string} value
+ * @returns {Promise<boolean>}
+ */
+async function isValueUsed(db, field, value) {
+  return (await db.user.count({ where: { [field]: value } })) > 0;
+}
+
+/**
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {string} phone
+ */
+function findUserByPhone(db, phone) {
+  return db.user.findUnique({ where: { phone }, select: PUBLIC_FIELDS });
 }
 
 module.exports = {
   createUser,
   findLoginByPhone,
+  findPasswordHash,
   findUser,
+  findUserByPhone,
   hasAdmin,
-  markVerified,
+  isValueUsed,
+  updateUser,
 };

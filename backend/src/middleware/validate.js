@@ -17,22 +17,25 @@ function toDetails(issues) {
 }
 
 /**
- * Checks the request body before the controller runs. Wrong input ends here
- * with 400, so controllers and services only see correct data.
+ * Checks the input before the controller runs. Wrong input ends here with 400,
+ * so controllers and services only see correct data.
  *
  * @param {import('zod').ZodType} schema
+ * @param {'body' | 'params' | 'query'} [source] which part of the request
  * @returns {import('express').RequestHandler}
  */
-function validate(schema) {
+function validate(schema, source = 'body') {
   return (req, res, next) => {
-    const result = schema.safeParse(req.body);
+    const result = schema.safeParse(req[source]);
 
     if (!result.success) {
       throw new ValidationError(toDetails(result.error.issues));
     }
 
-    // The cleaned copy: for example, the email is now lower case.
-    req.body = result.data;
+    if (source === 'body') {
+      // The cleaned copy: for example, the email is now lower case.
+      req.body = result.data;
+    }
     next();
   };
 }

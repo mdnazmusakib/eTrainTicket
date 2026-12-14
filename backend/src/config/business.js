@@ -63,7 +63,10 @@ const MINUTE_MS = 60 * 1000;
 const RATE_LIMITS = Object.freeze({
   LOGIN: { name: 'login', limit: 5, windowMs: MINUTE_MS },
   REGISTER: { name: 'register', limit: 10, windowMs: 60 * MINUTE_MS },
-  CODE_EMAIL: { name: 'code-email', limit: 3, windowMs: 10 * MINUTE_MS },
+  // Email and SMS codes together.
+  CODE: { name: 'code', limit: 3, windowMs: 10 * MINUTE_MS },
+  // Tries of the current password by a logged-in user.
+  PASSWORD: { name: 'password', limit: 5, windowMs: MINUTE_MS },
 });
 
 module.exports = {

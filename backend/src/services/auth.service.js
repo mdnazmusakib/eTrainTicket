@@ -7,6 +7,7 @@ const {
   hashRefreshToken,
   readAccessToken,
 } = require('../lib/tokens');
+const otpRepository = require('../repositories/otp.repository');
 const refreshTokenRepository = require('../repositories/refreshToken.repository');
 const userRepository = require('../repositories/user.repository');
 
@@ -168,7 +169,54 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
     return user;
   }
 
-  return { getUser, identify, login, logout, refresh, register };
+  /**
+   * @param {number} userId
+   * @param {string} password
+   * @returns {Promise<boolean>}
+   * @throws {UnauthorizedError} when the account no longer exists
+   */
+  async function isPasswordOf(userId, password) {
+    const passwordHash = await userRepository.findPasswordHash(prisma, userId);
+    if (!passwordHash) {
+      throw new UnauthorizedError();
+    }
+
+    return isCorrectPassword(password, passwordHash);
+  }
+
+  /**
+   * Saves a new password and ends every login (R21.2). The caller gets a new
+   * login. Check the current password first.
+   *
+   * @param {number} userId
+   * @param {string} newPassword
+   */
+  async function setPassword(userId, newPassword) {
+    const passwordHash = await hashPassword(newPassword);
+
+    // WHY a transaction: never a new password with the old logins still open.
+    const refreshToken = await prisma.$transaction(async (tx) => {
+      await userRepository.updateUser(tx, userId, { passwordHash });
+      await refreshTokenRepository.deleteAllTokens(tx, userId);
+      // Someone who knew the old password may have started a change.
+      await otpRepository.deleteChangeCodes(tx, userId);
+
+      return issueRefreshToken(tx, userId);
+    });
+
+    return toSession(userId, refreshToken);
+  }
+
+  return {
+    getUser,
+    identify,
+    isPasswordOf,
+    login,
+    logout,
+    refresh,
+    register,
+    setPassword,
+  };
 }
 
 module.exports = { createAuthService };

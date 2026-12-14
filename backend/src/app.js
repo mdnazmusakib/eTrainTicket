@@ -3,10 +3,16 @@ const express = require('express');
 const helmet = require('helmet');
 
 const { createRateLimiter } = require('./lib/rateLimiter');
+const { createSmsSender } = require('./lib/smsSender');
 const { errorHandler } = require('./middleware/errorHandler');
+const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
+const { createProfileRoutes } = require('./routes/profile.routes');
+const { createAdminService } = require('./services/admin.service');
 const { createAuthService } = require('./services/auth.service');
+const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
+const { createProfileService } = require('./services/profile.service');
 const {
   createVerificationService,
 } = require('./services/verification.service');
@@ -34,12 +40,16 @@ function createApp({
 }) {
   const app = express();
   const rateLimiter = createRateLimiter({ store: windowStore, now });
-  const verificationService = createVerificationService({
+  const oneTimeCodeService = createOneTimeCodeService({
     prisma,
     secret: jwtSecret,
     now,
-    mailer,
     rateLimiter,
+  });
+  const verificationService = createVerificationService({
+    prisma,
+    mailer,
+    oneTimeCodeService,
   });
   const authService = createAuthService({
     prisma,
@@ -47,6 +57,15 @@ function createApp({
     now,
     verificationService,
   });
+  const profileService = createProfileService({
+    prisma,
+    mailer,
+    smsSender: createSmsSender({ prisma, now }),
+    rateLimiter,
+    oneTimeCodeService,
+    authService,
+  });
+  const adminService = createAdminService({ prisma });
 
   // Adds headers that switch on protections in the browser.
   app.use(helmet());
@@ -60,6 +79,8 @@ function createApp({
     '/api/auth',
     createAuthRoutes({ authService, verificationService, rateLimiter }),
   );
+  app.use('/api/admin', createAdminRoutes({ authService, adminService }));
+  app.use('/api', createProfileRoutes({ authService, profileService }));
 
   // Must be last: it handles the errors of everything above.
   app.use(errorHandler);

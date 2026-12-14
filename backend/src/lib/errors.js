@@ -48,6 +48,22 @@ class ConflictError extends AppError {
   }
 }
 
+class NotFoundError extends AppError {
+  /** @param {string} message */
+  constructor(message) {
+    super(404, 'NOT_FOUND', message);
+  }
+}
+
+class WrongPasswordError extends AppError {
+  constructor() {
+    // WHY not 401: the user is logged in. A 401 tells the frontend to log in again.
+    super(400, 'WRONG_PASSWORD', 'The current password is wrong.', {
+      currentPassword: 'is wrong',
+    });
+  }
+}
+
 class WrongCodeError extends AppError {
   constructor() {
     // WHY one message: it does not tell a guesser if a code was only too late.
@@ -86,8 +102,10 @@ module.exports = {
   ConflictError,
   EmailNotSentError,
   ForbiddenError,
+  NotFoundError,
   TooManyRequestsError,
   UnauthorizedError,
   ValidationError,
   WrongCodeError,
+  WrongPasswordError,
 };

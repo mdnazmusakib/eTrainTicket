@@ -285,6 +285,18 @@ Trips that already exist are never changed by a new run. A changed night setting
 
 Development stays with Ethereal. Real delivery through Gmail, with an account only for this project, is set up **before the deployment in P9** (Sakib, 2026-12-14). Render's free plan blocks the email ports 25, 465 and 587, so P9 also checks an email service with an HTTPS API.
 
+### Roles, profile and simulated SMS: BR-01, BR-04, BR-05, BR-32, BR-36 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| Who can read the simulated SMS? | **Each logged-in user, but only their own messages**, also in the online demo. | Otherwise nobody could change a phone number in the demo. |
+| Is the current password needed to change the email or phone? | **Yes** | Someone with an open browser cannot take over the account. |
+| Who stays logged in after a password change? | **Only this device.** All other logins end. | Comfortable, and a thief is out. |
+| Can an unverified user get a staff role? | **No.** The email must be verified first. | Staff must be reachable. |
+| May an unverified user change a mistyped email? | **Yes.** The right code for the new email also verifies the account. | Otherwise the account would be lost. |
+| How many codes and password tries? | **3 codes per 10 minutes, email and SMS together, and 5 tries of the current password per minute**, for each user. | One simple rule; stops guessing. |
+| Does the owner hear about changes? | **Yes.** The old email address gets a short notice when the email, phone or password changes. | The owner notices a thief. |
+
 ### Still open
 
 None. Every business question from the audit is answered.

@@ -146,6 +146,7 @@ model User {
 
   refreshTokens RefreshToken[]
   otpCodes      OtpCode[]
+  smsLogs       SmsLog[]
 }
 
 /// One login on one device. Every refresh replaces the row's token with a new row.
@@ -167,6 +168,8 @@ model RefreshToken {
 /// What a one-time code is for.
 enum OtpPurpose {
   VERIFY_EMAIL
+  CHANGE_EMAIL
+  CHANGE_PHONE
 }
 
 /// The newest one-time code of a user. A new code replaces the row, and a used
@@ -181,8 +184,25 @@ model OtpCode {
   expiresAt DateTime   @db.Timestamptz(3)
   /// How often someone tried to enter it, right or wrong.
   attempts  Int        @default(0)
+  /// The new email or phone. It counts only after the right code.
+  newValue  String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, purpose])
+}
+
+/// A simulated SMS (BR-01). Nothing is sent: the user reads it in the app.
+model SmsLog {
+  id        Int      @id @default(autoincrement())
+  /// Who caused the message. Only this user may read it.
+  userId    Int
+  phone     String
+  text      String
+  createdAt DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "The newest messages of this user"
+  @@index([userId, id])
 }

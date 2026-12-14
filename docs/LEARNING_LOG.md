@@ -122,3 +122,15 @@ Full explanation: [docs/learn/09-verification-and-rate-limits/explanation.md](le
 - **Fail open:** if the helper is down, let people in and write a warning
 - **Adapter:** one `send` function for the real and the fake mailer
 - **Contract test:** the same tests for two versions of one thing
+
+## Task 10 (2026-12-14): roles, profile and password (P2 subtask 3)
+
+Full explanation: [docs/learn/10-roles-and-profile/explanation.md](learn/10-roles-and-profile/explanation.md)
+
+- **Re-authentication:** ask for the password again before a sensitive change
+- **Pending change:** keep the new value until the code proves it
+- **Protect the whole router:** new admin routes are safe by default
+- **No id in the URL:** the user id comes from the token, so nobody can ask for someone else's data
+- **400 vs 401:** a wrong current password is not "please log in"
+- **Side effects after the commit:** a failed notice must not undo or hide a saved change
+- **Reuse by a callback:** one code service, and each caller says what happens after the right code

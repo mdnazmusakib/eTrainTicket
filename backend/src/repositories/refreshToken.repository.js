@@ -53,4 +53,22 @@ function revokeAllTokens(db, userId, now) {
   });
 }
 
-module.exports = { findToken, insertToken, revokeAllTokens, revokeToken };
+/**
+ * Forgets all logins of a user. WHY not revokeAllTokens: a revoked token that
+ * is used again starts the alarm for stolen tokens. After a password change,
+ * the other devices still have their old tokens, and that is normal.
+ *
+ * @param {Db} db
+ * @param {number} userId
+ */
+function deleteAllTokens(db, userId) {
+  return db.refreshToken.deleteMany({ where: { userId } });
+}
+
+module.exports = {
+  deleteAllTokens,
+  findToken,
+  insertToken,
+  revokeAllTokens,
+  revokeToken,
+};

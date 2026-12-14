@@ -6,9 +6,9 @@ const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
 const {
+  codeSchema,
   loginSchema,
   registerSchema,
-  verifyEmailSchema,
 } = require('../validators/auth.validator');
 
 /**
@@ -45,7 +45,7 @@ function createAuthRoutes({ authService, verificationService, rateLimiter }) {
   router.post(
     '/verify-email',
     auth,
-    validate(verifyEmailSchema),
+    validate(codeSchema),
     controller.verifyEmail,
   );
   router.post('/verify-email/resend', auth, controller.resendCode);
