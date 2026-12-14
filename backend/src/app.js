@@ -2,6 +2,7 @@ const cookieParser = require('cookie-parser');
 const express = require('express');
 const helmet = require('helmet');
 
+const { createCache } = require('./lib/cache');
 const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
 const { createRateLimiter } = require('./lib/rateLimiter');
 const { createSmsSender } = require('./lib/smsSender');
@@ -10,10 +11,13 @@ const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
+const { createTravelRoutes } = require('./routes/travel.routes');
 const { createAdminService } = require('./services/admin.service');
 const { createAuthService } = require('./services/auth.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
+const { createTrainInfoService } = require('./services/trainInfo.service');
+const { createTripSearchService } = require('./services/tripSearch.service');
 const {
   createVerificationService,
 } = require('./services/verification.service');
@@ -29,6 +33,7 @@ const {
  * @param {string} needs.jwtSecret
  * @param {import('./lib/mailer').Mailer} needs.mailer
  * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
+ * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
  * @param {() => Date} [needs.now]
  * @returns {import('express').Express}
  */
@@ -37,6 +42,7 @@ function createApp({
   jwtSecret,
   mailer,
   windowStore,
+  cacheStore,
   now = () => new Date(),
 }) {
   const app = express();
@@ -72,6 +78,14 @@ function createApp({
     authService,
   });
   const adminService = createAdminService({ prisma });
+  const cache = createCache({ store: cacheStore });
+  const trainInfoService = createTrainInfoService({ prisma, cache });
+  const tripSearchService = createTripSearchService({
+    prisma,
+    cache,
+    trainInfoService,
+    now,
+  });
 
   // Adds headers that switch on protections in the browser.
   app.use(helmet());
@@ -87,6 +101,10 @@ function createApp({
   );
   app.use('/api/admin', createAdminRoutes({ authService, adminService }));
   app.use('/api', createProfileRoutes({ authService, profileService }));
+  app.use(
+    '/api',
+    createTravelRoutes({ trainInfoService, tripSearchService, rateLimiter }),
+  );
 
   // Must be last: it handles the errors of everything above.
   app.use(errorHandler);

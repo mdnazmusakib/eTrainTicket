@@ -3,7 +3,7 @@ const { spawnSync } = require('node:child_process');
 const { loadEnv } = require('../../src/config/loadEnv');
 
 /**
- * "npm run test:redis": runs the window store tests on the Redis in REDIS_URL.
+ * "npm run test:redis": runs the tests of the rate limits and the cache on the Redis in REDIS_URL.
  * It uses its own key names and deletes only those.
  */
 loadEnv();
@@ -22,6 +22,7 @@ const { status } = spawnSync(
     'integration',
     '--runInBand',
     'tests/integration/windowStore',
+    'tests/integration/redisCacheStore',
   ],
   {
     env: { ...process.env, REDIS_URL_TEST: process.env.REDIS_URL },

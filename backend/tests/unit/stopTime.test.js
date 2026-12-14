@@ -1,4 +1,4 @@
-const { parseStopTime } = require('../../src/domain/stopTime');
+const { formatStopTime, parseStopTime } = require('../../src/domain/stopTime');
 
 describe('parseStopTime', () => {
   it.each([
@@ -22,5 +22,20 @@ describe('parseStopTime', () => {
     'noon',
   ])('refuses "%s"', (text) => {
     expect(() => parseStopTime(text)).toThrow('Invalid stop time');
+  });
+});
+
+describe('formatStopTime', () => {
+  it.each(['00:00', '07:05', '23:59', '00:00+1', '00:28+1'])(
+    'writes %s the same way as the timetable',
+    (text) => {
+      const { minutes, dayOffset } = parseStopTime(text);
+
+      expect(formatStopTime(minutes, dayOffset)).toBe(text);
+    },
+  );
+
+  it('has no time for the arrival at the origin', () => {
+    expect(formatStopTime(null, null)).toBeNull();
   });
 });

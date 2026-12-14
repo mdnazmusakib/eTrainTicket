@@ -4,7 +4,7 @@ const { runsAsNightTrain } = require('../domain/nightTrain');
 const {
   addDays,
   runsOnDate,
-  toDepartureMoment,
+  toMoment,
   toServiceDate,
 } = require('../domain/serviceDate');
 const trainRepository = require('../repositories/train.repository');
@@ -34,7 +34,7 @@ async function generateDay(prisma, serviceDate, trains) {
       runningTrains.map((train) => ({
         trainId: train.id,
         serviceDate,
-        departureAt: toDepartureMoment(serviceDate, train.departMin),
+        departureAt: toMoment(serviceDate, train.departMin),
       })),
     );
     const coachCount = await tripRepository.insertCoaches(

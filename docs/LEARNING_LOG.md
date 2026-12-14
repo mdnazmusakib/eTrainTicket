@@ -172,3 +172,14 @@ Full explanation: [docs/learn/13-account-pages/explanation.md](learn/13-account-
 - **`undefined` in a Prisma filter:** it means "no condition", so check the value first
 - **Two-step change:** the old value counts until the code is right
 - **`key` in React:** a new key gives a fresh component
+
+## Task 14 (2026-12-15): search, fares and train info, backend (P3 subtask 1)
+
+Full explanation: [docs/learn/14-search-and-fares/explanation.md](learn/14-search-and-fares/explanation.md)
+
+- **Money without decimals:** 180 × 1.35 is 243.00000000000003 for a computer, so rounding up gives 244. Use whole paisa
+- **Pure function:** the same input always gives the same output. No database, no clock, so it is easy to test
+- **Limits to the millisecond:** test 1 ms before and exactly at the limit
+- **N+1 queries:** one query per train is slow. One query for all trains was about 10 times faster
+- **Cache with an end time (TTL):** save what rarely changes, and calculate what depends on the time
+- **Cache as a helper, not a need:** every Redis problem means "ask the database"

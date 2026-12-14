@@ -21,4 +21,15 @@ async function upsertStations(db, stations) {
   return idByCode;
 }
 
-module.exports = { upsertStations };
+/**
+ * @param {import('@prisma/client').PrismaClient} db
+ * @returns {Promise<{ code: string, nameEn: string, nameBn: string }[]>} sorted by English name
+ */
+function findStations(db) {
+  return db.station.findMany({
+    orderBy: { nameEn: 'asc' },
+    omit: { id: true },
+  });
+}
+
+module.exports = { findStations, upsertStations };

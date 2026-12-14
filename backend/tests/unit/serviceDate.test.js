@@ -1,7 +1,7 @@
 const {
   addDays,
   runsOnDate,
-  toDepartureMoment,
+  toMoment,
   toServiceDate,
 } = require('../../src/domain/serviceDate');
 
@@ -48,7 +48,7 @@ describe('runsOnDate (R2.2)', () => {
   });
 });
 
-describe('toDepartureMoment', () => {
+describe('toMoment', () => {
   it.each([
     [420, '2026-12-14T01:00:00Z', '07:00 in Dhaka is 01:00 UTC'],
     [
@@ -58,8 +58,6 @@ describe('toDepartureMoment', () => {
     ],
     [1439, '2026-12-14T17:59:00Z', '23:59 in Dhaka'],
   ])('minute %i of 14 December is %s (%s)', (departMin, expected) => {
-    expect(toDepartureMoment(date('2026-12-14'), departMin)).toEqual(
-      new Date(expected),
-    );
+    expect(toMoment(date('2026-12-14'), departMin)).toEqual(new Date(expected));
   });
 });

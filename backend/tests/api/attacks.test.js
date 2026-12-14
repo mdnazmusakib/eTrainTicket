@@ -3,6 +3,7 @@ const request = require('supertest');
 
 const { createApp } = require('../../src/app');
 const { hashPassword } = require('../../src/lib/password');
+const { NO_CACHE } = require('../helpers/cacheStores');
 const { JWT_SECRET, createTestApp } = require('../helpers/testApp');
 const { createTestClient } = require('../helpers/testDatabase');
 const { PEOPLE, insertUser } = require('../helpers/testUsers');
@@ -168,6 +169,7 @@ describe('attacks that must fail', () => {
         throw new Error('max requests limit exceeded');
       };
       const appWithoutRedis = createApp({
+        cacheStore: NO_CACHE,
         prisma,
         jwtSecret: JWT_SECRET,
         mailer: { send: async () => {} },

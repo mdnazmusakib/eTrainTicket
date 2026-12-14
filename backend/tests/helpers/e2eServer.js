@@ -3,6 +3,7 @@ const express = require('express');
 const { createApp } = require('../../src/app');
 const { loadEnv } = require('../../src/config/loadEnv');
 const { seedAdmin } = require('../../src/services/seedAdmin.service');
+const { NO_CACHE } = require('./cacheStores');
 const migrateTestDatabase = require('./migrateTestDatabase');
 const { JWT_SECRET } = require('./testApp');
 const { createTestClient } = require('./testDatabase');
@@ -50,6 +51,7 @@ async function startE2eServer() {
       jwtSecret: JWT_SECRET,
       mailer: { send: async (mail) => mails.push(mail) },
       windowStore: NO_LIMITS,
+      cacheStore: NO_CACHE,
     }),
   );
 

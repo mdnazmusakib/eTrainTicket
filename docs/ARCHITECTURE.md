@@ -330,7 +330,7 @@ Note: R5.2 in REQUIREMENTS_TRACE.md was updated on 2026-12-11 to include `PENDIN
 
 ### 8.5 Quotas and the sales window (R7)
 
-- `domain/salesWindow.js`: sales open = origin departure − 10 days; open pool = origin departure − 48 h (BR-17).
+- `domain/salesWindow.js`: sales open = origin departure − 10 days; open pool = origin departure − 48 h; online sales close 30 minutes before the train leaves the boarding station (BR-17).
 - `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**, stored in `QuotaAllocation` when the trip is generated.
 - Advance window: only journeys ending at the terminal are allowed, and each takes from its boarding station's quota. Open pool: quotas are ignored and any valid pair can book (BR-20). Because advance-window journeys always end at the terminal, the BR-20 rule "segment reuse only after the open pool" falls out naturally.
 - Extra coaches (R25) increase the class's quota totals using the same formula; totals never go below `used`.
@@ -352,7 +352,7 @@ Confirmation always locks the booking first:
 ### 8.8 Reading availability (no locks, never cached)
 
 - **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → booked (orange), HELD/PENDING_PAYMENT of others → in progress (green), none → available. Seat maps are never cached (BR-30).
-- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. Search results may be cached for about 30 s (BR-30); a stale count is harmless because the hold itself always checks the database (R14.2).
+- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. The trains of a search are cached for 30 s (BR-30, AD-32); a stale count is harmless because the hold itself always checks the database (R14.2).
 - **Search date** (R2.8): the date is the departure date **from the boarding station**. With `+1` stop times, a trip of day D−1 can leave a later station on day D, so search looks at trips of D−1 and D and filters by the real boarding time.
 
 ## 9. Authentication and authorization
@@ -456,7 +456,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 
 ## 15. Performance strategy
 
-- **Cache only read-heavy data** (BR-30), cache-aside helper `getOrSet(key, ttlSeconds, loader)`: stations (long TTL), train info and timetable (long TTL), search results (about 30 s), train rating (deleted on each new rating). Seat maps are never cached. If Redis is down, read from the DB (R14.3).
+- **Cache only read-heavy data** (BR-30), cache-aside helper `getOrLoad(key, seconds, load)` in `lib/cache.js`: stations, train info and timetable (1 hour), search results (30 s), train rating (deleted on each new rating). Seat maps are never cached. If Redis is down, read from the DB (R14.3).
 - **Indexes** for every hot query (section 7.5). Check slow queries with `EXPLAIN ANALYZE` in lessons.
 - **Short transactions:** all calculations happen **before** the transaction; inside it only locks and writes. Locks are per coach, so different coaches and trips never wait for each other.
 - **No N+1 queries:** Prisma `select` / `include` with only the needed fields; one query for a whole seat map.
@@ -529,6 +529,9 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-29 | Browser tests start their own servers on ports 3100 and 5174 with the test database and a fake mailbox (`backend/tests/helpers/e2eServer.js`). The mailbox is not in `src/`, so it can never go online (2026-12-15) | 12 |
 | AD-30 | Each login has a `sessionId` in its refresh tokens and access tokens. The auth check needs an open row with it, so a logout ends all tokens of this login at once. The check is part of the user query, so it costs no extra query. Refresh and logout lock the rows of the login first (`SELECT ... FOR UPDATE`), so a logout never misses a new token (Sakib, 2026-12-15) | 9 |
 | AD-31 | Open tabs tell each other about login and logout with `BroadcastChannel`. It is only for comfort; AD-30 is the protection. No replacement for old browsers (2026-12-15) | 6, 9 |
+| AD-32 | The search cache holds only data that does not depend on the time: trains, times, seat totals. Fares and free seats are calculated for each request, so a saved search still closes at the right moment (2026-12-15) | 8.8, 15 |
+| AD-33 | The search shows every train that runs, with 0 free seats when it cannot be booked. Only departed trains are hidden (Sakib, 2026-12-14) | 8.8 |
+| AD-34 | The search asks for all trains with both stations in one query, and compares the order of the stops in JavaScript. Alternative: raw SQL that joins the stops twice. Not needed: about 40 ms with all 122 trains (2026-12-15) | 8.8 |
 
 ## 18. Open points
 

@@ -94,4 +94,51 @@ async function findRegularTrains(db) {
   }));
 }
 
-module.exports = { findRegularTrains, findStops, replaceStops, upsertTrain };
+/**
+ * @param {import('@prisma/client').PrismaClient} db
+ * @returns {Promise<{ number: number, nameEn: string, nameBn: string }[]>} sorted by number
+ */
+function findTrains(db) {
+  return db.train.findMany({
+    orderBy: { number: 'asc' },
+    select: { number: true, nameEn: true, nameBn: true },
+  });
+}
+
+/**
+ * Finds one train with its stops in route order.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number} number
+ */
+function findTimetable(db, number) {
+  return db.train.findUnique({
+    where: { number },
+    select: {
+      number: true,
+      nameEn: true,
+      nameBn: true,
+      offDay: true,
+      stops: {
+        orderBy: { stopIndex: 'asc' },
+        select: {
+          km: true,
+          arriveMin: true,
+          arriveDayOffset: true,
+          departMin: true,
+          departDayOffset: true,
+          station: { select: { code: true, nameEn: true, nameBn: true } },
+        },
+      },
+    },
+  });
+}
+
+module.exports = {
+  findRegularTrains,
+  findStops,
+  findTimetable,
+  findTrains,
+  replaceStops,
+  upsertTrain,
+};
