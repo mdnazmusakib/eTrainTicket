@@ -65,7 +65,8 @@ Set up the database:
 
 1. In PostgreSQL, create a user that may create databases, and two databases it owns: `etrain_dev` and `etrain_test`.
 2. Copy `backend/.env.example` to `backend/.env` and put your own password in both addresses. Git ignores `.env`.
-3. Create the tables, load the stations and trains, and create the trips for the next days:
+3. In the same file, fill in `JWT_SECRET` and `ADMIN_PASSWORD`. `.env.example` explains both. The server does not start without `JWT_SECRET`.
+4. Create the tables, load the stations, trains and the admin, and create the trips for the next days:
 
 ```bash
 cd backend

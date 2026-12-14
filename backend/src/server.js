@@ -1,15 +1,19 @@
-const app = require('./app');
+const { createApp } = require('./app');
+const { readServerSettings } = require('./config/env');
+const { loadEnv } = require('./config/loadEnv');
+const { createPrismaClient } = require('./lib/prisma');
 
-// WHY read PORT from the environment: hosting services choose the port for us.
-// Number() is needed because environment values are always text.
-const PORT = Number(process.env.PORT) || 3000;
+loadEnv();
+const { port, databaseUrl, jwtSecret } = readServerSettings(process.env);
 
-app.listen(PORT, (error) => {
+const app = createApp({ prisma: createPrismaClient(databaseUrl), jwtSecret });
+
+app.listen(port, (error) => {
   // WHY this check: Express 5 also calls this function when listening FAILS
   // (for example, the port is already in use). Without it we would log a false success.
   if (error) {
     throw error;
   }
 
-  console.log(`Server is running at http://localhost:${PORT}`);
+  console.log(`Server is running at http://localhost:${port}`);
 });

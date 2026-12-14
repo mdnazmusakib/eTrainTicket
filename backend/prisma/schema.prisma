@@ -120,3 +120,45 @@ model Coach {
   @@unique([tripId, code])
   @@unique([tripId, position])
 }
+
+/// Every user has exactly one role (BR-05).
+enum UserRole {
+  USER
+  ORGANIZER
+  COUNTER_STAFF
+  TTE
+  ADMIN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  /// Always lower case, so A@x.com and a@x.com cannot be two accounts.
+  email        String   @unique
+  phone        String   @unique
+  /// Text, not a number: an NID can start with 0 and is never calculated with.
+  nid          String   @unique
+  /// A bcrypt hash. The password itself is never stored.
+  passwordHash String
+  role         UserRole @default(USER)
+  isVerified   Boolean  @default(false)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  refreshTokens RefreshToken[]
+}
+
+/// One login on one device. Every refresh replaces the row's token with a new row.
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  /// Only a hash, so a stolen copy of this table cannot be used to log in.
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  /// null = still valid
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "Revoke all logins of this user"
+  @@index([userId])
+}

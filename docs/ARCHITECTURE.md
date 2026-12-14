@@ -125,7 +125,7 @@ Database    commits all or nothing
 ## 5. Backend architecture
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
-- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03).
+- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03). Today there is one such service, so `createApp()` in `app.js` wires it; `container.js` comes when there are more.
 - **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 15`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
@@ -361,12 +361,12 @@ Confirmation always locks the booking first:
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
 - **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`, shown in a dev-only inbox page). OTPs are stored **hashed**, expire, and count attempts. Unverified users can log in and search; `requireVerified` blocks booking.
-- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `role`) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
+- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`; the role is not inside, AD-21) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
 - **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's tokens are revoked (stolen-token detection). Changing the password revokes all tokens (R21.2).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
 - **Authorization (R1.6–R1.8, BR-05):**
   - `auth` middleware: verifies the JWT → 401 if missing, invalid or expired.
-  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. Every role can also do USER actions (one role per user).
+  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It reads the current role from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
 - **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
@@ -518,6 +518,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
 | AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
+| AD-21 | The role is not in the JWT. `requireRole` reads it from the database: one more query, but never an old role (Sakib, 2026-12-14) | 9 |
 
 ## 18. Open points
 
@@ -526,7 +527,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
-- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cors`, `cookie-parser` (P0/P2), `helmet` (P2, secure headers), the Redis client library (P3), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). Still open: the Redis client library (P2, for the rate limits), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

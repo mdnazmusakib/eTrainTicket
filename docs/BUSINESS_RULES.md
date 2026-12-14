@@ -165,7 +165,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. | Matches the screenshots' flow. |
 | BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code + QR containing it; only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
-| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development and tests; **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
+| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
 | BR-29 | Real-time seat map (R13) | Socket.IO. | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | Docker locally + Upstash for the demo; our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | Learning value; DB stays the guard. |
@@ -253,6 +253,22 @@ Row counts, totals and empty places of BR-45 did not change. Because S_CHAIR and
 | How are extra coaches named (R25, built in P8)? | Sakib's own rule | Prefix `XTRA-`, for example `XTRA-KA` | Extra coaches are easy to recognise. |
 
 Trips that already exist are never changed by a new run. A changed night setting (BR-16) only affects trips created later.
+
+### Accounts and login: BR-03, BR-04, BR-05, BR-28, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| How long does a login last without using the app? | **7 days.** Every use starts the 7 days again. The other options were 1 and 30 days. | Comfortable, but a stolen cookie does not work for long. |
+| When does a changed role count? | **At once.** Staff routes read the role from the database. The other option was to wait up to 15 minutes. | A removed staff member loses access immediately. |
+| The built-in admin's email, phone and NID? | **Fictional values in `.env`.** The admin is already verified. | No exception to "every user has all three". |
+| Does a 409 name the field that is already used? | **Yes** | Easy to correct the form. The cost: a stranger can find out that a number is registered. |
+| Longest password? | **72 bytes.** Longer ones are refused with a message. | bcrypt ignores everything after that. |
+| Email code or link (BR-01)? | **6-digit code, 10 minutes, 5 wrong tries** | Simple to type and to test. |
+| Must the phone be verified at registration? | **No, only the email.** The simulated SMS code is used when the phone number changes (BR-36). | R1.3 asks for one of the two. |
+| Limit for register (BR-32)? | **10 per hour per IP** | Stops mass registration. |
+| Emails in automated tests? | **A fake sender.** This changes BR-28: Ethereal is for trying by hand, not for automated tests. | CI then needs no internet. |
+| Can the admin's role change, or can there be a second admin? | **No** to both | The admin cannot lock themselves out. |
+| Forgot password? | **Not in P2** | No requirement asks for it. |
 
 ### Still open
 

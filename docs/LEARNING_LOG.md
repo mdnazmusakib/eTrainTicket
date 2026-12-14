@@ -93,3 +93,18 @@ Full explanation: [docs/learn/07-trips-and-coaches/explanation.md](learn/07-trip
 - **Deadlock:** avoid it by always using the same order
 - **`??` vs `||`:** `??` keeps `false` and `0`
 - **Passing `now` in:** tests can choose the date
+
+## Task 8 (2026-12-14): accounts and login (P2 subtask 1)
+
+Full explanation: [docs/learn/08-accounts-and-login/explanation.md](learn/08-accounts-and-login/explanation.md)
+
+- **Authentication vs authorization:** who are you, and what may you do (401 vs 403)
+- **Password hash:** bcrypt, salt, cost, the 72-byte limit
+- **JWT:** everyone can read it, only the secret can sign it
+- **Access and refresh token:** short and not stored vs long and cancellable
+- **Cookie protection:** `HttpOnly`, `Secure`, `SameSite`, `Path`
+- **Token rotation:** each refresh token works once; reuse ends all logins
+- **Middleware:** checks before the controller; one error handler at the end
+- **Query injection:** never pass an unchecked object into a database query
+- **Dependency injection:** pass the database, secret and clock in
+- **Fail fast:** check the settings at the start

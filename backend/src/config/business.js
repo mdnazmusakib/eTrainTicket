@@ -45,4 +45,16 @@ const COACH_CODES = Object.freeze([
   'LA',
 ]);
 
-module.exports = { COACH_CODES, DEFAULT_COACHES, TRIP_DAYS };
+/** How long an access token works (BR-04). */
+const ACCESS_TOKEN_MINUTES = 15;
+
+/** A login ends after this many days without using the app (BR-04). */
+const REFRESH_TOKEN_DAYS = 7;
+
+module.exports = {
+  ACCESS_TOKEN_MINUTES,
+  COACH_CODES,
+  DEFAULT_COACHES,
+  REFRESH_TOKEN_DAYS,
+  TRIP_DAYS,
+};
