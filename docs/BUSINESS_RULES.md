@@ -242,6 +242,18 @@ The old text said that all coaches are numbered right to left "as in the screens
 
 Row counts, totals and empty places of BR-45 did not change. Because S_CHAIR and SNIGDHA have 16 rows here, some of their seats have a different place than in the images.
 
+### Trips and coach codes: BR-13, BR-42, BR-46 and the off day (2026-12-14)
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Which coach codes, in which order? | A) Bangla letter order. B) Sakib's own list. | **A:** KA, KHA, GA, GHA, UMA, CHA, SCHA, JA, JHA, NEO, TA, THA, DA, DHA, PA, PHA, BA, BHA, MA, RA, LA | 21 different codes, enough for a night train. Letters whose English spelling repeats are left out. |
+| Which class gets which code? | A) Grouped by class, the same on every train. B) As in the screenshots. | **A:** SHOVAN 6, S_CHAIR 4, F_SEAT 2, F_CHAIR 2, SNIGDHA 3, AC_S 2, then AC_B and F_BERTH on night trains | Coaches of one class stay together, and a class has the same codes on every train. |
+| What does the off day mean for a train that crosses midnight? | A) It does not leave its origin on that date. B) It does not run at all on that date. | **A.** The service date is the Asia/Dhaka date of departure from the origin. | Fits BR-17. A train that left the evening before may still arrive on its off day. |
+| Do the "next 11 days" of BR-13 include today? | A) Yes, today + 10. B) No, from tomorrow. | **A** | Sales open 10 days before departure, so today + 10 is the last day on sale. |
+| How are extra coaches named (R25, built in P8)? | Sakib's own rule | Prefix `XTRA-`, for example `XTRA-KA` | Extra coaches are easy to recognise. |
+
+Trips that already exist are never changed by a new run. A changed night setting (BR-16) only affects trips created later.
+
 ### Still open
 
 None. Every business question from the audit is answered.

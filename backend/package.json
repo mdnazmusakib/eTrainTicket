@@ -16,7 +16,8 @@
     "test:unit": "jest --selectProjects unit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:trips": "node prisma/generateTrips.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

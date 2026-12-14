@@ -65,4 +65,33 @@ async function replaceStops(tx, trainIds, stops) {
   await tx.trainStop.createMany({ data: stops });
 }
 
-module.exports = { findStops, replaceStops, upsertTrain };
+/**
+ * Finds what trip generation needs to know about every regular train. Special
+ * trains are left out: an organizer plans their trips (BR-10).
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @returns {Promise<{ id: number, offDay: number | null, isNightComputed: boolean, isNightOverride: boolean | null, departMin: number }[]>}
+ *   always in the same order
+ */
+async function findRegularTrains(db) {
+  const trains = await db.train.findMany({
+    where: { isSpecial: false },
+    // WHY a fixed order: two runs at the same moment then insert in the same
+    // order, so one waits for the other and they can never block each other.
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      offDay: true,
+      isNightComputed: true,
+      isNightOverride: true,
+      stops: { where: { stopIndex: 0 }, select: { departMin: true } },
+    },
+  });
+
+  return trains.map(({ stops: [origin], ...train }) => ({
+    ...train,
+    departMin: origin.departMin,
+  }));
+}
+
+module.exports = { findRegularTrains, findStops, replaceStops, upsertTrain };

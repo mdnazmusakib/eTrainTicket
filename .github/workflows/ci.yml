@@ -78,6 +78,9 @@ jobs:
       - name: Fill the tables
         run: npm run db:seed
 
+      - name: Create the trips
+        run: npm run db:trips
+
       - name: Test with coverage
         run: npm test -- --coverage
 

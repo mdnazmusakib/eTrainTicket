@@ -1,4 +1,7 @@
-const { isNightTrain } = require('../../src/domain/nightTrain');
+const {
+  isNightTrain,
+  runsAsNightTrain,
+} = require('../../src/domain/nightTrain');
 const { parseStopTime } = require('../../src/domain/stopTime');
 
 /** Builds a two-stop train from timetable times, so each test reads like the timetable. */
@@ -47,4 +50,20 @@ describe('isNightTrain (BR-16)', () => {
 
     expect(isNightTrain([origin, waitsAcrossMidnight, last])).toBe(true);
   });
+});
+
+describe('runsAsNightTrain (BR-16)', () => {
+  it.each([
+    [true, null, true],
+    [false, null, false],
+    [true, false, false],
+    [false, true, true],
+  ])(
+    'computed %s, organizer %s -> %s',
+    (isNightComputed, isNightOverride, expected) => {
+      expect(runsAsNightTrain({ isNightComputed, isNightOverride })).toBe(
+        expected,
+      );
+    },
+  );
 });

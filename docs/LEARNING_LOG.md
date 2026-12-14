@@ -80,3 +80,16 @@ Full explanation: [docs/learn/06-seat-layouts/explanation.md](learn/06-seat-layo
 - **`Object.hasOwn`:** a safe check for a key that comes from outside
 - **Table tests:** `describe.each` and `it.each`
 - **Independent expected values:** tests must not copy the code's own data
+
+## Task 7 (2026-12-14): trips and coaches (P1 subtask 3)
+
+Full explanation: [docs/learn/07-trips-and-coaches/explanation.md](learn/07-trips-and-coaches/explanation.md)
+
+- **Template vs instance:** a train is the timetable, a trip is one real journey
+- **Time zones:** store moments in UTC, decide calendar days in Asia/Dhaka
+- **Database enum:** a fixed list of allowed values
+- **Batch insert:** many rows in one command
+- **Race condition:** let a unique constraint decide, do not ask first
+- **Deadlock:** avoid it by always using the same order
+- **`??` vs `||`:** `??` keeps `false` and `0`
+- **Passing `now` in:** tests can choose the date

@@ -65,14 +65,17 @@ Set up the database:
 
 1. In PostgreSQL, create a user that may create databases, and two databases it owns: `etrain_dev` and `etrain_test`.
 2. Copy `backend/.env.example` to `backend/.env` and put your own password in both addresses. Git ignores `.env`.
-3. Create the tables and load the stations and trains:
+3. Create the tables, load the stations and trains, and create the trips for the next days:
 
 ```bash
 cd backend
 npm run db:generate
 npm run db:migrate
 npm run db:seed
+npm run db:trips
 ```
+
+Trips are created for today and the next 10 days. Run `npm run db:trips` again when you need newer days.
 
 ## Run
 

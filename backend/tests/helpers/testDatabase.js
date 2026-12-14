@@ -34,11 +34,13 @@ function createTestClient() {
 }
 
 /**
- * Empties the reference tables. Stops are removed together with their train.
+ * Empties all tables. Coaches are removed together with their trip, and stops
+ * together with their train.
  *
  * @param {import('@prisma/client').PrismaClient} prisma
  */
 async function clearReferenceData(prisma) {
+  await prisma.trip.deleteMany();
   await prisma.train.deleteMany();
   await prisma.station.deleteMany();
 }

@@ -136,7 +136,7 @@ Database    commits all or nothing
 | poll pending payments | every minute | `paymentService.pollPending()` (R10.5) |
 | send emails | every minute | `emailOutbox.sendDue()` (R11) |
 | expire upgrade offers | every minute | `upgradeService.expireOffers()` |
-| generate trips | daily 00:05 Asia/Dhaka | `tripGenerator.ensureNextDays(11)` (BR-13) |
+| generate trips | daily 00:05 Asia/Dhaka (from P4; until then `npm run db:trips`) | `generateTrips(prisma, now)` (BR-13) |
 | settle refunds (simulated) | every 5 minutes | `refundService.advanceSimulated()` (BR-41) |
 
   Each job skips a run if its previous run is still busy (a simple in-memory flag, enough for one server).
@@ -185,8 +185,8 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Reference | `Station` | `code` unique, `nameEn`, `nameBn` | 225 rows from `stations.json` |
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
 | | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
-| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent |
-| | `Coach` | `tripId`, `class`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) |
+| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. Built: the first 3 columns; the others follow (AD-20) |
+| | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `tokenHash` unique, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`/`phone`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `usedAt` | |
@@ -249,7 +249,8 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 ### 7.7 Seeding and trip generation
 
 - `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), all in one transaction, so running it twice changes nothing. It never changes `isNightOverride`, which belongs to the organizer. In P2 it will also create the built-in admin from environment variables (R1.5).
-- `tripGenerator.ensureNextDays(11)` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16), its `QuotaAllocation` rows (BR-18, BR-19) and its `StandingCount` rows (6 SHOVAN coaches × segments). Unique (`trainId`, `serviceDate`) makes a second run harmless.
+- `generateTrips(prisma, now)` in `tripGeneration.service.js` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16). It covers today and the next 10 days, with one transaction per day. Unique (`trainId`, `serviceDate`) makes a second run harmless, also when two runs start together.
+- **Added later, with the features that use them (AD-20):** the `QuotaAllocation` rows (BR-18, BR-19) and `StandingCount` rows (6 SHOVAN coaches × segments) of each trip come in P4. Trips that already exist then need these rows too.
 
 ## 8. Booking and seat inventory architecture
 
@@ -483,7 +484,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | **Repository** | keep all SQL in one place; services stay readable and testable | `repositories/` | Prisma calls inside services: mixes rules with queries (CLAUDE.md forbids it) |
 | **Adapter** | outside services have different, changing APIs; we want one stable call and a fake for tests | payment, email, SMS, refund settlement | calling SSLCommerz directly from the service: cannot test without the internet |
 | **State (table form)** | the booking has 5 states and only some moves are legal; illegal moves must be impossible | `domain/bookingStateMachine.js` + `bookingLifecycle.transition()` | `if` checks scattered in many services: easy to forget one. We use a **table**, not one class per state, because the states have no different behaviour, only allowed moves |
-| **Factory** | 8 layouts with gaps for doors/washrooms must become exact seat grids and coach sets | `seatLayouts.buildCoachGrid(class)`, `tripGenerator.buildCoaches(train)` | hand-written seat lists: 1,021 seats to type and check |
+| **Factory** | 8 layouts with gaps for doors/washrooms must become exact seat grids and coach sets | `seatLayouts.buildCoachGrid(class)`, `coachComposition.buildCoaches(isNight)` | hand-written seat lists: 1,021 seats to type and check |
 | **Observer (event bus)** | booking code should not know about Socket.IO or notifications | `events/` | calling Socket.IO inside services: mixes concerns, breaks unit tests |
 | **Outbox (simple)** | emails must be sent once, never undo a booking, survive restarts, and one must wait exactly 1 hour | `EmailOutbox` + job | sending inside the request: lost on failure or restart, duplicates on retry |
 | **Unit of Work (via Prisma)** | several repository writes must succeed or fail together | `prisma.$transaction(tx => ...)` with `tx` passed down | separate writes: half-finished bookings |
@@ -516,6 +517,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
+| AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
 
 ## 18. Open points
 

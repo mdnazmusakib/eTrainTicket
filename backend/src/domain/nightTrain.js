@@ -24,4 +24,17 @@ function isNightTrain(stops) {
   );
 }
 
-module.exports = { isNightTrain };
+/**
+ * Says whether a saved train runs as a night train. The organizer's choice wins
+ * over the calculated value (BR-16).
+ *
+ * @param {{ isNightComputed: boolean, isNightOverride: boolean | null }} train
+ * @returns {boolean}
+ */
+function runsAsNightTrain(train) {
+  // WHY ?? and not ||: false is a real choice ("not a night train"). Only null
+  // means that the organizer has not decided.
+  return train.isNightOverride ?? train.isNightComputed;
+}
+
+module.exports = { isNightTrain, runsAsNightTrain };

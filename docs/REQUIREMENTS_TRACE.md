@@ -36,11 +36,11 @@
 | ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
 |---|---|---|---|---|---|---|---|---|
 | R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | Not Started | none | none |
-| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `domain/seatLayouts.js` | `seedReferenceData.test.js`, `seatLayouts.test.js` |
+| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js` |
 | R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
 | R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | Not Started | none | none |
-| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js` | `coachClasses.test.js`, `nightTrain.test.js` |
+| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js` |
 | R7 | Quota rules: 10-day window, destination quotas, cutoff, 48-hour open pool | R7.1 to R7.8 | R2, R8, R9 | U, I, API, C | P3, P4 | Not Started | none | none |
 | R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | Not Started | none | none |
 | R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | Not Started | none | none |
@@ -58,7 +58,7 @@
 | R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | Not Started | none | none |
 | R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
 | R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
-| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | In Progress | `domain/nightTrain.js` | `nightTrain.test.js` |
+| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | In Progress | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
 | R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
 | R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | In Progress | `domain/seatLayouts.js` | `seatLayouts.test.js` |
@@ -98,9 +98,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R2.1 | Seed reference trains | All 225 stations and 122 trains from `data/` are loaded by an idempotent seed. Each train keeps its ordered stops with arrive/depart times and km. Times with a `+1` suffix (29 trains) are stored as next-day times. **Confirmed by Sakib (2026-12-14):** built and tested (`seedReferenceData.service.js`, `seedReferenceData.test.js`). | U, I | Done |
-| R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). | U, I | Not Started |
+| R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). **Note (2026-12-14):** built and tested: one trip per train per day, off days, 11 days with today included (`tripGeneration.service.js`, `npm run db:trips`). Still missing: the daily job, which comes in P4 (BR-37). | U, I | In Progress |
 | R2.3 | Organizer schedules a new train | ORGANIZER can create a train with an ordered list of stops (at least 2, no duplicate station, km strictly increasing), departure/arrival date-time and coach categories. Invalid input returns 400. Seeded templates create daily trips automatically; organizer-created trains are one-off special trains (BR-10). | U, API, E2E | Not Started |
-| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Note (2026-12-14):** the seat set per class is built (`seatLayouts.js`); the coaches of a trip come in P1 subtask 3. | U, I | In Progress |
+| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Note (2026-12-14):** built and tested: the seat set per class (`seatLayouts.js`) and the coaches of every trip (`coachComposition.js`); waiting for Sakib's confirmation. | U, I | In Progress |
 | R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. | U, I | Not Started |
 | R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. | U, I, API, L | Not Started |
 | R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. | I, API, E2E | Not Started |
@@ -108,7 +108,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 - **FE:** search form (from, to, class, date), results list, organizer train-creation form.
 - **BE:** trip generator, search service (segment matching), organizer train service.
-- **DB:** `Station`, `Train`, `TrainStop` (order, arrive, depart, dayOffset, km), `Trip` (train + date, status), `Coach` (trip, class, coach code, isExtra), `Seat`. Indexes for search by station and date.
+- **DB:** `Station`, `Train`, `TrainStop` (order, arrive, depart, dayOffset, km), `Trip` (train + date, status), `Coach` (trip, class, coach code, isExtra); no `Seat` table (AD-05). Indexes for search by station and date.
 
 ### R3. Seat selection with temporary hold
 
@@ -155,7 +155,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. **Note (2026-12-14):** built and tested (`coachClasses.js`); waiting for Sakib's confirmation. | U | In Progress |
-| R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). **Note (2026-12-14):** the night flag is stored for all 122 trains; coaches come in P1 subtask 3. | U, I | In Progress |
+| R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). **Note (2026-12-14):** generated trips follow this rule (tested). Still missing: the 400 answer, which needs the organizer API (P8). | U, I | In Progress |
 | R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. | E2E | Not Started |
 
 - **FE:** class picker, class labels.
@@ -288,7 +288,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R16.1 | Unit tests (Jest) | Pure logic (fare, quota, segment math, state machine, refund slabs, hold expiry) has unit tests. **Note (2026-12-14):** unit tests exist for the night-train rule, stop times, the data checks and the test-database guard (`backend/tests/unit/`); fare, quota, segments and refunds come with their features. | U | In Progress |
-| R16.2 | Integration tests | Services are tested against a separate test database. **Note (2026-12-14):** the seed is tested against `etrain_test` (`backend/tests/integration/`); other services come with their features. | I | In Progress |
+| R16.2 | Integration tests | Services are tested against a separate test database. **Note (2026-12-14):** the seed and trip generation are tested against `etrain_test` (`backend/tests/integration/`); other services come with their features. | I | In Progress |
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
@@ -366,9 +366,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. | U, I | Not Started |
-| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). **Note (2026-12-14):** the night flag is stored for all 122 trains; coaches come in P1 subtask 3. | U | In Progress |
-| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. | U | Not Started |
+| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U, I | In Progress |
+| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
+| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
 
 ### R25. Extra coaches on special occasions
 
