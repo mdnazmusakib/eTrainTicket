@@ -1,0 +1,46 @@
+const { createPrismaClient } = require('../../src/lib/prisma');
+
+/**
+ * Returns the test database address, or refuses.
+ *
+ * WHY the name check: integration tests delete rows. If someone pastes the
+ * development address here by mistake, the tests must stop, not empty it.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {string}
+ */
+function getTestDatabaseUrl(env) {
+  const url = env.DATABASE_URL_TEST;
+
+  if (!url) {
+    throw new Error(
+      'DATABASE_URL_TEST is missing. Add it to backend/.env (see .env.example).',
+    );
+  }
+
+  // The message never includes the address, because it contains a password.
+  if (!new URL(url).pathname.endsWith('_test')) {
+    throw new Error(
+      'DATABASE_URL_TEST must point to a database whose name ends in _test.',
+    );
+  }
+
+  return url;
+}
+
+/** @returns {import('@prisma/client').PrismaClient} a client for the test database only */
+function createTestClient() {
+  return createPrismaClient(getTestDatabaseUrl(process.env));
+}
+
+/**
+ * Empties the reference tables. Stops are removed together with their train.
+ *
+ * @param {import('@prisma/client').PrismaClient} prisma
+ */
+async function clearReferenceData(prisma) {
+  await prisma.train.deleteMany();
+  await prisma.station.deleteMany();
+}
+
+module.exports = { clearReferenceData, createTestClient, getTestDatabaseUrl };
