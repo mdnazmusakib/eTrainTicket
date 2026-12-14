@@ -2,8 +2,8 @@ const crypto = require('node:crypto');
 const { once } = require('node:events');
 
 const { connectRedis } = require('../../src/lib/redis');
+const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 const { createRedisWindowStore } = require('../../src/lib/redisWindowStore');
-const { createMemoryWindowStore } = require('../helpers/memoryWindowStore');
 
 // CI sets this to its own Redis. "npm run test:redis" sets it to yours.
 const redisUrl = process.env.REDIS_URL_TEST;
@@ -71,6 +71,15 @@ function describeStore(getStore) {
     expect(await hit(0, { key: `${key}-other` })).toBe(0);
   });
 
+  it('forgets a key after clear', async () => {
+    await hit(0);
+    await hit(0);
+
+    await getStore().clear(key);
+
+    expect(await hit(0)).toBe(0);
+  });
+
   it('allows exactly 5 of 20 requests that arrive together', async () => {
     const answers = await Promise.all(
       Array.from({ length: 20 }, () => hit(0, { limit: 5 })),
@@ -84,6 +93,19 @@ describe('window store in memory', () => {
   const store = createMemoryWindowStore();
 
   describeStore(() => store);
+
+  it('keeps only the newest keys, so nobody can fill the memory', async () => {
+    const smallStore = createMemoryWindowStore({ maxKeys: 2 });
+    const hit = (key) =>
+      smallStore.hit({ key, limit: 1, windowMs: WINDOW, now: START });
+
+    await hit('a');
+    await hit('b');
+    await hit('c');
+
+    expect(await hit('c')).toBeGreaterThan(0);
+    expect(await hit('a')).toBe(0);
+  });
 });
 
 const describeRedis = redisUrl ? describe : describe.skip;

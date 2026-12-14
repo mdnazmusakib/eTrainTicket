@@ -1,13 +1,11 @@
 const express = require('express');
 const request = require('supertest');
 
+const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 const { createRateLimiter } = require('../../src/lib/rateLimiter');
 const { errorHandler } = require('../../src/middleware/errorHandler');
 const { createRateLimit } = require('../../src/middleware/rateLimit');
-const {
-  createRequireVerified,
-} = require('../../src/middleware/requireVerified');
-const { createMemoryWindowStore } = require('../helpers/memoryWindowStore');
+const { requireVerified } = require('../../src/middleware/requireVerified');
 const { createTestApp } = require('../helpers/testApp');
 const { createTestClient } = require('../helpers/testDatabase');
 
@@ -142,13 +140,12 @@ describe('rate limits (R15)', () => {
       [false, 403],
       [true, 200],
     ])('verified %s -> %i', async (isVerified, status) => {
-      const authService = { getUser: async () => ({ isVerified }) };
       const app = express();
       app.use((req, res, next) => {
-        req.user = { id: 1 };
+        req.user = { id: 1, isVerified };
         next();
       });
-      app.get('/', createRequireVerified(authService), (req, res) => res.end());
+      app.get('/', requireVerified, (req, res) => res.end());
       app.use(errorHandler);
 
       expect((await request(app).get('/')).status).toBe(status);

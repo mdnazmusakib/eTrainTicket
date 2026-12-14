@@ -23,11 +23,17 @@ describe('profile API', () => {
   const wait = (ms) => {
     currentTime = new Date(currentTime.getTime() + ms);
   };
-  const call = (method, path, body, caller = rahim) =>
+  /** A request with a valid login, also after a password change. */
+  const call = async (method, path, body, caller = rahim) => {
+    const { tokenVersion } = await prisma.user.findUnique({
+      where: { id: caller.id },
+    });
+
     // prettier-ignore
-    request(app)[method](`/api${path}`)
-      .set('Authorization', bearer(caller.id, currentTime))
+    return request(app)[method](`/api${path}`)
+      .set('Authorization', bearer(caller.id, currentTime, tokenVersion))
       .send(body);
+  };
   const saved = () => prisma.user.findUnique({ where: { id: rahim.id } });
   const codeIn = ({ text }) => text.match(/\b\d{6}\b/)[0];
   const mailsTo = (address) => mails.filter(({ to }) => to === address);

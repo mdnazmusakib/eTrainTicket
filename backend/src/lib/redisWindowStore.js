@@ -45,6 +45,10 @@ function createRedisWindowStore(client, prefix) {
         ],
       });
     },
+
+    clear(key) {
+      return client.del(`${prefix}${key}`);
+    },
   };
 }
 

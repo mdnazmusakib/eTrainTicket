@@ -1,4 +1,4 @@
-const { REFRESH_TOKEN_DAYS } = require('../config/business');
+const { RATE_LIMITS, REFRESH_TOKEN_DAYS } = require('../config/business');
 const { UnauthorizedError } = require('../lib/errors');
 const { hashPassword, isCorrectPassword } = require('../lib/password');
 const {
@@ -20,14 +20,29 @@ const REFRESH_TOKEN_MS = REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {string} needs.jwtSecret
  * @param {() => Date} needs.now passed in, so that tests can move the clock
+ * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} needs.rateLimiter
  * @param {ReturnType<import('./verification.service').createVerificationService>} needs.verificationService
  */
-function createAuthService({ prisma, jwtSecret, now, verificationService }) {
-  /** Saves a new refresh token and returns the real one, which is not stored. */
-  async function issueRefreshToken(db, userId) {
+function createAuthService({
+  prisma,
+  jwtSecret,
+  now,
+  rateLimiter,
+  verificationService,
+}) {
+  /**
+   * Saves a new refresh token and returns the real one, which is not stored.
+   *
+   * @param {object} db
+   * @param {{ id: number, tokenVersion: number }} user with the version from the
+   *   moment when the password was checked. So a login that is still running
+   *   during a password change is invalid from the start.
+   */
+  async function issueRefreshToken(db, { id, tokenVersion }) {
     const refreshToken = createRefreshToken();
     await refreshTokenRepository.insertToken(db, {
-      userId,
+      userId: id,
+      tokenVersion,
       tokenHash: hashRefreshToken(refreshToken),
       expiresAt: new Date(now().getTime() + REFRESH_TOKEN_MS),
     });
@@ -36,11 +51,11 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
   }
 
   /** What the app needs after a login or a refresh. */
-  async function toSession(userId, refreshToken) {
+  async function toSession(user, refreshToken) {
     return {
-      accessToken: createAccessToken(userId, jwtSecret, now()),
+      accessToken: createAccessToken(user, jwtSecret, now()),
       refreshToken,
-      user: await getUser(userId),
+      user: await getUser(user.id),
     };
   }
 
@@ -73,18 +88,24 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
   /**
    * @param {{ phone: string, password: string }} input
    * @throws {UnauthorizedError} the same error for an unknown phone and a wrong password (R1.4)
+   * @throws {import('../lib/errors').TooManyRequestsError} after 10 wrong logins for this phone (BR-32)
    */
   async function login({ phone, password }) {
+    // WHY count before the check: many guesses can arrive together.
+    await rateLimiter.hit(RATE_LIMITS.WRONG_LOGIN, `phone:${phone}`);
     const user = await userRepository.findLoginByPhone(prisma, phone);
 
-    if (!user || !(await isCorrectPassword(password, user.passwordHash))) {
+    if (!(await isCorrectPassword(password, user?.passwordHash))) {
       throw new UnauthorizedError(
         'WRONG_LOGIN',
         'The phone number or the password is wrong.',
       );
     }
 
-    return toSession(user.id, await issueRefreshToken(prisma, user.id));
+    // Only wrong logins count.
+    await rateLimiter.reset(RATE_LIMITS.WRONG_LOGIN, `phone:${phone}`);
+
+    return toSession(user, await issueRefreshToken(prisma, user));
   }
 
   /**
@@ -103,6 +124,11 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
     if (!saved || saved.expiresAt <= now()) {
       throw new UnauthorizedError();
     }
+    // The password has changed since this login.
+    if (saved.tokenVersion !== saved.user.tokenVersion) {
+      throw new UnauthorizedError();
+    }
+    const user = { id: saved.userId, tokenVersion: saved.tokenVersion };
 
     // WHY a transaction: if saving the new token fails, the old one still works.
     const newToken = await prisma.$transaction(async (tx) => {
@@ -112,18 +138,30 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
         now(),
       );
 
-      return isFirstUse ? issueRefreshToken(tx, saved.userId) : null;
+      return isFirstUse ? issueRefreshToken(tx, user) : null;
     });
 
     if (!newToken) {
       // Two people have this token, and we cannot know who is the thief. So
       // everyone must log in again. WHY outside the transaction: the error
       // below would undo it.
-      await refreshTokenRepository.revokeAllTokens(prisma, saved.userId, now());
+      await endAllLogins(prisma, user.id);
       throw new UnauthorizedError();
     }
 
-    return toSession(saved.userId, newToken);
+    return toSession(user, newToken);
+  }
+
+  /**
+   * Ends every login on every device, at once.
+   *
+   * @returns {Promise<number>} the version for new tokens
+   */
+  async function endAllLogins(db, userId) {
+    const tokenVersion = await userRepository.raiseTokenVersion(db, userId);
+    await refreshTokenRepository.deleteAllTokens(db, userId);
+
+    return tokenVersion;
   }
 
   /**
@@ -143,17 +181,21 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
 
   /**
    * @param {string} [accessToken]
-   * @returns {number} the user id
-   * @throws {UnauthorizedError}
+   * @returns {Promise<{ id: number, role: string, isVerified: boolean }>}
+   * @throws {UnauthorizedError} also when the password has changed since the login
    */
-  function identify(accessToken) {
-    const userId =
-      accessToken && readAccessToken(accessToken, jwtSecret, now());
-    if (!userId) {
+  async function identify(accessToken) {
+    const token = accessToken && readAccessToken(accessToken, jwtSecret, now());
+    if (!token) {
       throw new UnauthorizedError();
     }
 
-    return userId;
+    const user = await userRepository.findTokenOwner(prisma, token.userId);
+    if (!user || user.tokenVersion !== token.tokenVersion) {
+      throw new UnauthorizedError();
+    }
+
+    return { id: user.id, role: user.role, isVerified: user.isVerified };
   }
 
   /**
@@ -195,16 +237,17 @@ function createAuthService({ prisma, jwtSecret, now, verificationService }) {
     const passwordHash = await hashPassword(newPassword);
 
     // WHY a transaction: never a new password with the old logins still open.
-    const refreshToken = await prisma.$transaction(async (tx) => {
+    const session = await prisma.$transaction(async (tx) => {
       await userRepository.updateUser(tx, userId, { passwordHash });
-      await refreshTokenRepository.deleteAllTokens(tx, userId);
+      const tokenVersion = await endAllLogins(tx, userId);
       // Someone who knew the old password may have started a change.
       await otpRepository.deleteChangeCodes(tx, userId);
 
-      return issueRefreshToken(tx, userId);
+      const user = { id: userId, tokenVersion };
+      return { user, refreshToken: await issueRefreshToken(tx, user) };
     });
 
-    return toSession(userId, refreshToken);
+    return toSession(session.user, session.refreshToken);
   }
 
   return {

@@ -12,13 +12,22 @@ function hashPassword(password) {
   return bcrypt.hash(password, COST);
 }
 
+/** The hash of a random text that nobody knows. It protects nothing. */
+const FAKE_HASH =
+  '$2b$12$4se7SUFd1jzySAptvxFfuOqf8a04AnBqevxFue8NfLk1/j3y14vmG';
+
 /**
+ * WHY a fake hash when there is no user: the slow check must always run.
+ * Otherwise a fast answer tells that the phone number is not registered.
+ *
  * @param {string} password
- * @param {string} passwordHash
- * @returns {Promise<boolean>}
+ * @param {string} [passwordHash]
+ * @returns {Promise<boolean>} always false without a hash
  */
-function isCorrectPassword(password, passwordHash) {
-  return bcrypt.compare(password, passwordHash);
+async function isCorrectPassword(password, passwordHash) {
+  const isEqual = await bcrypt.compare(password, passwordHash ?? FAKE_HASH);
+
+  return isEqual && passwordHash !== undefined;
 }
 
 module.exports = { hashPassword, isCorrectPassword };

@@ -14,6 +14,7 @@ const { TooManyRequestsError } = require('./errors');
  * @typedef {object} WindowStore
  * @property {(request: { key: string, limit: number, windowMs: number, now: number }) => Promise<number>} hit
  *   returns 0 when the request is allowed, or else how many milliseconds to wait
+ * @property {(key: string) => Promise<unknown>} clear forgets all requests of one key
  */
 
 /** Rejects when the work takes too long. */
@@ -35,10 +36,29 @@ async function withTimeout(work, ms) {
  *
  * @param {object} needs
  * @param {WindowStore} needs.store
+ * @param {WindowStore} needs.fallbackStore counts while the first store does not answer
  * @param {() => Date} needs.now
  * @param {number} [needs.timeoutMs] how long to wait for the store
  */
-function createRateLimiter({ store, now, timeoutMs = 1_000 }) {
+function createRateLimiter({ store, fallbackStore, now, timeoutMs = 1_000 }) {
+  /**
+   * WHY a second store and not "let everyone in": an attacker could break Redis
+   * on purpose, for example by using up the free quota. People can still log in
+   * and book (BR-31), but the limits stay.
+   *
+   * @template T
+   * @param {(store: WindowStore) => Promise<T>} work
+   * @returns {Promise<T>}
+   */
+  async function withFallback(work) {
+    try {
+      return await withTimeout(work(store), timeoutMs);
+    } catch (error) {
+      console.warn(`Rate limits use the memory store: ${error.message}`);
+      return work(fallbackStore);
+    }
+  }
+
   /**
    * Counts one request.
    *
@@ -47,31 +67,30 @@ function createRateLimiter({ store, now, timeoutMs = 1_000 }) {
    * @throws {TooManyRequestsError} when the limit is reached
    */
   async function hit({ name, limit, windowMs }, who) {
-    let waitMs;
-
-    try {
-      waitMs = await withTimeout(
-        store.hit({
-          key: `${name}:${who}`,
-          limit,
-          windowMs,
-          now: now().getTime(),
-        }),
-        timeoutMs,
-      );
-    } catch (error) {
-      // WHY let it pass: when Redis is down, people must still be able to log
-      // in and book (BR-31). The limits only slow down attackers.
-      console.warn(`Rate limit "${name}" was not checked: ${error.message}`);
-      return;
-    }
+    const request = {
+      key: `${name}:${who}`,
+      limit,
+      windowMs,
+      now: now().getTime(),
+    };
+    const waitMs = await withFallback((target) => target.hit(request));
 
     if (waitMs > 0) {
       throw new TooManyRequestsError(Math.ceil(waitMs / 1000));
     }
   }
 
-  return { hit };
+  /**
+   * Forgets the counted requests, for example after a correct password.
+   *
+   * @param {Rule} rule
+   * @param {string} who
+   */
+  async function reset({ name }, who) {
+    await withFallback((target) => target.clear(`${name}:${who}`));
+  }
+
+  return { hit, reset };
 }
 
 module.exports = { createRateLimiter };

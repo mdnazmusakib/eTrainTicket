@@ -4,7 +4,7 @@
 
 /**
  * @param {Db} db
- * @param {{ userId: number, tokenHash: string, expiresAt: Date }} data
+ * @param {{ userId: number, tokenHash: string, tokenVersion: number, expiresAt: Date }} data
  */
 function insertToken(db, data) {
   return db.refreshToken.create({ data });
@@ -15,7 +15,10 @@ function insertToken(db, data) {
  * @param {string} tokenHash
  */
 function findToken(db, tokenHash) {
-  return db.refreshToken.findUnique({ where: { tokenHash } });
+  return db.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: { select: { tokenVersion: true } } },
+  });
 }
 
 /**
@@ -40,23 +43,7 @@ async function revokeToken(db, tokenHash, now) {
 }
 
 /**
- * Ends all logins of a user, on every device.
- *
- * @param {Db} db
- * @param {number} userId
- * @param {Date} now
- */
-function revokeAllTokens(db, userId, now) {
-  return db.refreshToken.updateMany({
-    where: { userId, revokedAt: null },
-    data: { revokedAt: now },
-  });
-}
-
-/**
- * Forgets all logins of a user. WHY not revokeAllTokens: a revoked token that
- * is used again starts the alarm for stolen tokens. After a password change,
- * the other devices still have their old tokens, and that is normal.
+ * Cleans up after raiseTokenVersion, which has already made these tokens invalid.
  *
  * @param {Db} db
  * @param {number} userId
@@ -65,10 +52,4 @@ function deleteAllTokens(db, userId) {
   return db.refreshToken.deleteMany({ where: { userId } });
 }
 
-module.exports = {
-  deleteAllTokens,
-  findToken,
-  insertToken,
-  revokeAllTokens,
-  revokeToken,
-};
+module.exports = { deleteAllTokens, findToken, insertToken, revokeToken };

@@ -4,7 +4,7 @@ const request = require('supertest');
 const { createAccessToken } = require('../../src/lib/tokens');
 const { createAuth } = require('../../src/middleware/auth');
 const { errorHandler } = require('../../src/middleware/errorHandler');
-const { createRequireRole } = require('../../src/middleware/requireRole');
+const { requireRole } = require('../../src/middleware/requireRole');
 const { createAuthService } = require('../../src/services/auth.service');
 const { createTestClient } = require('../helpers/testDatabase');
 
@@ -31,7 +31,6 @@ describe('a staff route (R1.7)', () => {
       jwtSecret: JWT_SECRET,
       now: () => new Date(),
     });
-    const requireRole = createRequireRole(authService);
 
     app = express();
     app.get(
@@ -79,13 +78,13 @@ describe('a staff route (R1.7)', () => {
     ['TTE', 200],
   ])('answers the role %s with %i', async (role, status) => {
     await setRole(role);
-    const token = createAccessToken(user.id, JWT_SECRET, new Date());
+    const token = createAccessToken(user, JWT_SECRET, new Date());
 
     expect((await openStaffPage(token)).status).toBe(status);
   });
 
   it('follows a role change at once, with the same token', async () => {
-    const token = createAccessToken(user.id, JWT_SECRET, new Date());
+    const token = createAccessToken(user, JWT_SECRET, new Date());
 
     await setRole('TTE');
     expect((await openStaffPage(token)).status).toBe(200);

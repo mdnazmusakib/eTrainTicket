@@ -2,7 +2,7 @@ const express = require('express');
 
 const { createAdminController } = require('../controllers/admin.controller');
 const { createAuth } = require('../middleware/auth');
-const { createRequireRole } = require('../middleware/requireRole');
+const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
 const {
   roleSchema,
@@ -24,7 +24,7 @@ function createAdminRoutes({ authService, adminService }) {
 
   // WHY here and not on each route: a new admin route is then protected, even
   // when someone forgets to think about it.
-  router.use(createAuth(authService), createRequireRole(authService)('ADMIN'));
+  router.use(createAuth(authService), requireRole('ADMIN'));
 
   router.get('/users', validate(searchSchema, 'query'), controller.findUser);
   router.patch(

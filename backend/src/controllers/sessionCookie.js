@@ -28,9 +28,15 @@ function sendSession(res, { refreshToken, ...session }) {
   res.status(200).json(session);
 }
 
-/** @param {import('express').Request} req */
+/**
+ * @param {import('express').Request} req
+ * @returns {string | undefined}
+ */
 function readRefreshToken(req) {
-  return req.cookies[COOKIE_NAME];
+  const value = req.cookies[COOKIE_NAME];
+
+  // cookie-parser turns a value that starts with "j:" into an object.
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** @param {import('express').Response} res */

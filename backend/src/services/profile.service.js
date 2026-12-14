@@ -88,13 +88,13 @@ function createProfileService({
   async function requestEmailChange(userId, { email, currentPassword }) {
     await checkPassword(userId, currentPassword);
     await refuseUsedValue('email', email);
-    const { name } = await authService.getUser(userId);
 
     await oneTimeCodeService.send({
       userId,
       purpose: 'CHANGE_EMAIL',
       newValue: email,
-      deliver: (code) => sendCodeEmail(mailer, { to: email, name, code }),
+      email,
+      deliver: (code) => sendCodeEmail(mailer, { to: email, code }),
     });
   }
 

@@ -30,9 +30,15 @@ function insertUser(prisma, data) {
   });
 }
 
-/** The header of a logged-in user. */
-function bearer(userId, now) {
-  return `Bearer ${createAccessToken(userId, JWT_SECRET, now)}`;
+/**
+ * The header of a logged-in user.
+ *
+ * @param {number} id
+ * @param {Date} now
+ * @param {number} [tokenVersion] 0 is the version of a new user
+ */
+function bearer(id, now, tokenVersion = 0) {
+  return `Bearer ${createAccessToken({ id, tokenVersion }, JWT_SECRET, now)}`;
 }
 
 module.exports = { PEOPLE, bearer, insertUser };

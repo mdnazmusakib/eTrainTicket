@@ -39,11 +39,15 @@ function createOneTimeCodeService({ prisma, secret, now, rateLimiter }) {
    * @param {number} request.userId
    * @param {OtpPurpose} request.purpose
    * @param {string} [request.newValue] the new email or phone
+   * @param {string} [request.email] where the code goes, when it is an email
    * @param {(code: string) => Promise<void>} request.deliver sends the code
-   * @throws {import('../lib/errors').TooManyRequestsError} after 3 codes in 10 minutes (BR-32)
+   * @throws {import('../lib/errors').TooManyRequestsError} after 3 codes in 10 minutes for this user, or 5 in an hour to this address (BR-32)
    */
-  async function send({ userId, purpose, newValue = null, deliver }) {
+  async function send({ userId, purpose, newValue = null, email, deliver }) {
     await rateLimiter.hit(RATE_LIMITS.CODE, `user:${userId}`);
+    if (email) {
+      await rateLimiter.hit(RATE_LIMITS.CODE_ADDRESS, `email:${email}`);
+    }
 
     // WHY randomInt: Math.random() can be predicted.
     const code = String(crypto.randomInt(1_000_000)).padStart(6, '0');

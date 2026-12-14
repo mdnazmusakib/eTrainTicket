@@ -2,6 +2,7 @@ const cookieParser = require('cookie-parser');
 const express = require('express');
 const helmet = require('helmet');
 
+const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
 const { createRateLimiter } = require('./lib/rateLimiter');
 const { createSmsSender } = require('./lib/smsSender');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -39,7 +40,11 @@ function createApp({
   now = () => new Date(),
 }) {
   const app = express();
-  const rateLimiter = createRateLimiter({ store: windowStore, now });
+  const rateLimiter = createRateLimiter({
+    store: windowStore,
+    fallbackStore: createMemoryWindowStore(),
+    now,
+  });
   const oneTimeCodeService = createOneTimeCodeService({
     prisma,
     secret: jwtSecret,
@@ -55,6 +60,7 @@ function createApp({
     prisma,
     jwtSecret,
     now,
+    rateLimiter,
     verificationService,
   });
   const profileService = createProfileService({

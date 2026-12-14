@@ -1,25 +1,20 @@
 const { ForbiddenError } = require('../lib/errors');
 
 /**
- * Creates the check "is the email verified?" (BR-02). Booking uses it from
- * phase P4. Use it after the auth check.
+ * The check "is the email verified?" (BR-02). Booking uses it from phase P4.
+ * Use it after the auth check.
  *
- * @param {ReturnType<import('../services/auth.service').createAuthService>} authService
- * @returns {import('express').RequestHandler}
+ * @type {import('express').RequestHandler}
  */
-function createRequireVerified(authService) {
-  return async (req, res, next) => {
-    const { isVerified } = await authService.getUser(req.user.id);
+function requireVerified(req, res, next) {
+  if (!req.user.isVerified) {
+    throw new ForbiddenError(
+      'EMAIL_NOT_VERIFIED',
+      'Please verify your email first.',
+    );
+  }
 
-    if (!isVerified) {
-      throw new ForbiddenError(
-        'EMAIL_NOT_VERIFIED',
-        'Please verify your email first.',
-      );
-    }
-
-    next();
-  };
+  next();
 }
 
-module.exports = { createRequireVerified };
+module.exports = { requireVerified };

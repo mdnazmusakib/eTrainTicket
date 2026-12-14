@@ -85,12 +85,12 @@ function updateUser(db, id, data) {
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {string} phone
- * @returns {Promise<{ id: number, passwordHash: string } | null>}
+ * @returns {Promise<{ id: number, passwordHash: string, tokenVersion: number } | null>}
  */
 function findLoginByPhone(db, phone) {
   return db.user.findUnique({
     where: { phone },
-    select: { id: true, passwordHash: true },
+    select: { id: true, passwordHash: true, tokenVersion: true },
   });
 }
 
@@ -127,6 +127,36 @@ async function findPasswordHash(db, id) {
 }
 
 /**
+ * What the auth check needs on every request.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number} id
+ */
+function findTokenOwner(db, id) {
+  return db.user.findUnique({
+    where: { id },
+    select: { id: true, role: true, isVerified: true, tokenVersion: true },
+  });
+}
+
+/**
+ * Makes every token of a user invalid.
+ *
+ * @param {import('@prisma/client').PrismaClient | import('@prisma/client').Prisma.TransactionClient} db
+ * @param {number} id
+ * @returns {Promise<number>} the new version
+ */
+async function raiseTokenVersion(db, id) {
+  const { tokenVersion } = await db.user.update({
+    where: { id },
+    data: { tokenVersion: { increment: 1 } },
+    select: { tokenVersion: true },
+  });
+
+  return tokenVersion;
+}
+
+/**
  * @param {import('@prisma/client').PrismaClient} db
  * @param {'email' | 'phone'} field
  * @param {string} value
@@ -148,9 +178,11 @@ module.exports = {
   createUser,
   findLoginByPhone,
   findPasswordHash,
+  findTokenOwner,
   findUser,
   findUserByPhone,
   hasAdmin,
   isValueUsed,
+  raiseTokenVersion,
   updateUser,
 };

@@ -62,9 +62,13 @@ const MINUTE_MS = 60 * 1000;
 /** At most "limit" requests in any period of "windowMs" (BR-32). */
 const RATE_LIMITS = Object.freeze({
   LOGIN: { name: 'login', limit: 5, windowMs: MINUTE_MS },
+  // Wrong logins for one phone number, from all IP addresses together.
+  WRONG_LOGIN: { name: 'wrong-login', limit: 10, windowMs: 15 * MINUTE_MS },
   REGISTER: { name: 'register', limit: 10, windowMs: 60 * MINUTE_MS },
   // Email and SMS codes together.
   CODE: { name: 'code', limit: 3, windowMs: 10 * MINUTE_MS },
+  // Code emails to one address, from all accounts together.
+  CODE_ADDRESS: { name: 'code-address', limit: 5, windowMs: 60 * MINUTE_MS },
   // Tries of the current password by a logged-in user.
   PASSWORD: { name: 'password', limit: 5, windowMs: MINUTE_MS },
 });

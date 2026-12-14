@@ -144,7 +144,7 @@ Both versions ran the same tests. The beginner version failed 8 of them.
 
 - **The pages** (admin, profile, SMS inbox) come in subtask 4.
 - **Another device can work for up to 15 minutes** after a password change, until its access token ends.
-- **A very small gap:** if someone logs in or refreshes in the same moment as the password change, that login can survive. Closing it needs a lock on the user row for each login and refresh.
+- **A gap, closed in the next task:** a login in the same moment as the password change could survive. I first called it very small, but in a test it happened in 1 of 10 tries. See [11-security-fixes](../11-security-fixes/explanation.md).
 - **The admin cannot see a list of all staff.** They can only search by phone number.
 - **The simulated SMS shows codes in plain text.** That is only acceptable because it is a simulation.
 - **Counter portal (R1.8):** only the check exists. The portal comes in P8.

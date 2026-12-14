@@ -40,12 +40,13 @@ function createVerificationService({ prisma, mailer, oneTimeCodeService }) {
    * @throws {EmailNotSentError}
    */
   async function sendCode(userId) {
-    const { name, email } = await findUnverifiedUser(userId);
+    const { email } = await findUnverifiedUser(userId);
 
     await oneTimeCodeService.send({
       userId,
       purpose: PURPOSE,
-      deliver: (code) => sendCodeEmail(mailer, { to: email, name, code }),
+      email,
+      deliver: (code) => sendCodeEmail(mailer, { to: email, code }),
     });
   }
 
@@ -67,12 +68,12 @@ function createVerificationService({ prisma, mailer, oneTimeCodeService }) {
 
 /**
  * @param {import('../lib/mailer').Mailer} mailer
- * @param {{ to: string, name: string, code: string }} mail
+ * @param {{ to: string, code: string }} mail
  * @throws {EmailNotSentError}
  */
-async function sendCodeEmail(mailer, { to, name, code }) {
+async function sendCodeEmail(mailer, { to, code }) {
   try {
-    await mailer.send({ to, ...codeEmail({ name, code }) });
+    await mailer.send({ to, ...codeEmail({ code }) });
   } catch (error) {
     console.error('A code email was not sent:', error.message);
     throw new EmailNotSentError();

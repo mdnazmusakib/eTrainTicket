@@ -169,7 +169,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-29 | Real-time seat map (R13) | Socket.IO. | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | Last 5 searches; `localStorage` for guests + database for logged-in users. | Works on every device when logged in. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -296,6 +296,20 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | May an unverified user change a mistyped email? | **Yes.** The right code for the new email also verifies the account. | Otherwise the account would be lost. |
 | How many codes and password tries? | **3 codes per 10 minutes, email and SMS together, and 5 tries of the current password per minute**, for each user. | One simple rule; stops guessing. |
 | Does the owner hear about changes? | **Yes.** The old email address gets a short notice when the email, phone or password changes. | The owner notices a thief. |
+
+### Security and login pages: BR-01, BR-03, BR-04, BR-31, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| When does an old access token stop after a password change? | **At once**, with a version number in each token. The token itself still works 15 minutes. Other options: accept 15 minutes, or shorter tokens. | A thief is out immediately. The cost is one small query per request. |
+| Limit for guessing the password of one account? | **10 wrong logins per 15 minutes for each phone number**, in addition to 5 per minute per IP | An attacker can have many IP addresses. The cost: a stranger can block the login of a phone number for up to 15 minutes. |
+| How many code emails can one address get? | **5 per hour, from all accounts together** | Nobody can flood a stranger with our emails. |
+| Which names are allowed? | **Letters of every language, spaces and `. ' -`** | Bangla names work, but links and messages do not fit. |
+| What happens to the limits when Redis is down? | **They are counted in the memory of the server.** Everything else still works (BR-31). | Breaking Redis must not switch off the protection. |
+| What if a page refreshes the login twice at the same moment? | **The cookie that was just replaced works 10 more seconds** (built with the login pages) | Otherwise two open tabs would look like a thief. |
+| What does a new user see after registering? | **They are logged in and see the page for the email code** | One step less. |
+| What do organizer, counter staff and TTE see until their portals exist? | **A simple protected "coming later" page** | The role check is visible now. |
+| Someone registers with the phone number or NID of another person? | **Accepted risk** | We have no real SMS or NID service (BR-01, BR-03). |
 
 ### Still open
 

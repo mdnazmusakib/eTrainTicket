@@ -16,7 +16,21 @@ const fitsInBcrypt = [
   `is too long: at most ${MAX_PASSWORD_BYTES} bytes are allowed`,
 ];
 
-const name = text().trim().min(1, 'is required').max(100, 'is too long');
+// WHY so strict: names appear in emails and later on tickets. Without this rule,
+// someone could write a whole message or a link into the name.
+// \p{L} and \p{M} are letters and their signs in every language, also Bangla.
+// \u200C and \u200D are invisible signs that some Bangla letters need.
+const NAME_SIGNS = /^(?:[\p{L}\p{M} .'-]|\u200C|\u200D)*$/u;
+const ANY_LETTER = /\p{L}/u;
+
+const name = text()
+  .trim()
+  .min(1, 'is required')
+  .max(100, 'is too long')
+  // WHY two simple patterns: one pattern for both would be very slow on a long
+  // text, and an attacker could stop the server with it.
+  .regex(NAME_SIGNS, "may have only letters, spaces and . ' -")
+  .regex(ANY_LETTER, 'must have a letter');
 
 const email = text()
   .trim()

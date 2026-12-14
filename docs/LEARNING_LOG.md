@@ -134,3 +134,16 @@ Full explanation: [docs/learn/10-roles-and-profile/explanation.md](learn/10-role
 - **400 vs 401:** a wrong current password is not "please log in"
 - **Side effects after the commit:** a failed notice must not undo or hide a saved change
 - **Reuse by a callback:** one code service, and each caller says what happens after the right code
+
+## Task 11 (2026-12-14): security fixes (P2 subtask 4, part 1)
+
+Full explanation: [docs/learn/11-security-fixes/explanation.md](learn/11-security-fixes/explanation.md)
+
+- **Token version:** one number ends all old tokens at once
+- **Attack tests:** repeat the attack first (red), then fix it (green)
+- **Limit per account, not only per IP:** an attacker can have many addresses
+- **Count first, then check:** guesses that arrive together cannot pass
+- **Fallback store:** breaking Redis does not switch off the limits
+- **Timing attack:** the same slow check for known and unknown phones
+- **ReDoS:** one complicated text pattern can block the server; use simple ones
+- **Never send text from strangers:** no user-written name in code emails

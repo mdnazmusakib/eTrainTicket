@@ -1,5 +1,5 @@
 const { createApp } = require('../../src/app');
-const { createMemoryWindowStore } = require('./memoryWindowStore');
+const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 
 const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
 

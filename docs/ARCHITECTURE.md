@@ -361,12 +361,12 @@ Confirmation always locks the booking first:
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
 - **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`; each user reads only their own messages, AD-25). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
-- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`; the role is not inside, AD-21) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
-- **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's tokens are revoked (stolen-token detection). Changing the password revokes all tokens (R21.2).
+- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub` and `version`; the role is not inside, AD-21, AD-26) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
+- **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's logins end (stolen-token detection). Changing the password also ends all other logins (R21.2). Both raise `User.tokenVersion`, so old access tokens stop at once (AD-26).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
 - **Authorization (R1.6–R1.8, BR-05):**
-  - `auth` middleware: verifies the JWT → 401 if missing, invalid or expired.
-  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It reads the current role from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
+  - `auth` middleware: verifies the JWT and reads the user → 401 if the token is missing, invalid, expired or has an old version, or the user is deleted.
+  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It uses the role that `auth` has just read from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
 - **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
@@ -440,8 +440,8 @@ flowchart LR
 
 | Threat | Defence |
 |---|---|
-| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP (BR-32) |
-| Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; revoke on password change |
+| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP and 10 wrong logins per 15 min per phone (BR-32); the same answer time for unknown phones |
+| Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; token version: all old tokens stop on a password change (AD-26) |
 | CSRF on the cookie | cookie only sent to `/api/auth`, `SameSite=Lax`, same-origin via rewrite; all other APIs use the `Authorization` header, which browsers never add automatically |
 | Bad input | Zod on every body, query and param; Prisma parameterised queries; `$queryRaw` only as a tagged template, never `$queryRawUnsafe` |
 | Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random ticket codes |
@@ -452,7 +452,7 @@ flowchart LR
 | Browser attacks | CORS allowlist (only our frontend), secure HTTP headers, React escapes output by default (no `dangerouslySetInnerHTML`) |
 | Vulnerable packages | `npm audit` in CI; few dependencies |
 
-If Redis is down, or does not answer within 1 second, the rate limiter **lets requests through and logs a warning** (fail open), because bookings must keep working (BR-31). The database guards still protect correctness.
+If Redis is down, or does not answer within 1 second, the rate limiter **counts in the memory of the server and logs a warning** (AD-27). Bookings keep working (BR-31), and breaking Redis does not switch off the limits. The database guards still protect correctness.
 
 ## 15. Performance strategy
 
@@ -518,11 +518,13 @@ If Redis is down, or does not answer within 1 second, the rate limiter **lets re
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
 | AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
-| AD-21 | The role is not in the JWT. `requireRole` reads it from the database: one more query, but never an old role (Sakib, 2026-12-14) | 9 |
+| AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
 | AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
 | AD-24 | A password change deletes the other refresh tokens, it does not revoke them. A revoked token that comes back starts the stolen-token alarm and would also log out the current device (2026-12-14) | 9 |
 | AD-25 | The simulated SMS are readable by the user who caused them, also in the demo. A real SMS service would never show codes in the app (Sakib, 2026-12-14) | 9, 11 |
+| AD-26 | `User.tokenVersion` is inside every access token and refresh token row. Raising it ends all logins at once. Alternatives: shorter tokens, or a block list in Redis. Cost: one read by id per logged-in request (Sakib, 2026-12-14) | 9 |
+| AD-27 | Rate limits fall back to a small store in memory while Redis is down, instead of no limits. With several servers, each one counts alone during that time (Sakib, 2026-12-14) | 14 |
 
 ## 18. Open points
 

@@ -12,37 +12,38 @@ const toSeconds = (date) => Math.floor(date.getTime() / 1000);
  * Creates the short-lived token that proves who the user is. Everyone can read
  * it, but only someone with the secret can make one.
  *
- * WHY the role is not inside: it could be 15 minutes old. requireRole reads the
- * current role from the database.
+ * WHY the role is not inside: it could be 15 minutes old. The auth check reads
+ * the current role from the database.
  *
- * @param {number} userId
+ * @param {{ id: number, tokenVersion: number }} user
  * @param {string} secret
  * @param {Date} now
  * @returns {string}
  */
-function createAccessToken(userId, secret, now) {
-  return jwt.sign({ sub: String(userId), iat: toSeconds(now) }, secret, {
-    algorithm: ALGORITHM,
-    expiresIn: ACCESS_TOKEN_MINUTES * 60,
-  });
+function createAccessToken({ id, tokenVersion }, secret, now) {
+  return jwt.sign(
+    { sub: String(id), version: tokenVersion, iat: toSeconds(now) },
+    secret,
+    { algorithm: ALGORITHM, expiresIn: ACCESS_TOKEN_MINUTES * 60 },
+  );
 }
 
 /**
  * @param {string} token
  * @param {string} secret
  * @param {Date} now
- * @returns {number | null} the user id, or null when the token is changed, expired or not a token
+ * @returns {{ userId: number, tokenVersion: number } | null} null when the token is changed, expired or not a token
  */
 function readAccessToken(token, secret, now) {
   try {
-    const { sub } = jwt.verify(token, secret, {
+    const { sub, version } = jwt.verify(token, secret, {
       // WHY fixed: the token itself says which algorithm it uses, and an
       // attacker writes the token.
       algorithms: [ALGORITHM],
       clockTimestamp: toSeconds(now),
     });
 
-    return Number(sub);
+    return { userId: Number(sub), tokenVersion: version };
   } catch {
     return null;
   }

@@ -3,12 +3,17 @@ const { CODE_MINUTES } = require('../config/business');
 const FOOTER =
   'This is a learning project, not an official Bangladesh Railway service.';
 
-/** @param {{ name: string, code: string }} input */
-function codeEmail({ name, code }) {
+/**
+ * WHY without the name of the user: anyone can type any address into our forms.
+ * A stranger must never get a text that someone else wrote.
+ *
+ * @param {{ code: string }} input
+ */
+function codeEmail({ code }) {
   return {
     subject: 'Your verification code',
     text: [
-      `Hello ${name},`,
+      'Hello,',
       `Your code is ${code}. It works for ${CODE_MINUTES} minutes.`,
       'If you did not ask for it, you can ignore this email.',
       FOOTER,
