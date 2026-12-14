@@ -1,13 +1,26 @@
 /** Thrown when the backend answers with an error status such as 404 or 500. */
 export class ApiError extends Error {
   /**
-   * @param {string} message
    * @param {number} status - HTTP status code, so callers can react to it.
+   * @param {{ message?: string, code?: string, details?: Record<string, string> }} [error] - What the backend says about it.
    */
-  constructor(message, status) {
-    super(message);
+  constructor(status, { message, code, details = {} } = {}) {
+    super(message ?? 'Something went wrong. Please try again.');
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
+    /** Field name -> what is wrong with it. */
+    this.details = details;
+  }
+}
+
+/** Reads the error from our backend. Other servers may answer without JSON. */
+async function readError(response) {
+  try {
+    const { error } = await response.json();
+    return error;
+  } catch {
+    return undefined;
   }
 }
 
@@ -18,20 +31,27 @@ export class ApiError extends Error {
  * without one shared check, each caller could forget it.
  *
  * @param {string} path - Path after /api, for example '/health'.
- * @param {RequestInit} [options] - Normal fetch options, such as signal.
- * @returns {Promise<any>} The parsed JSON body.
+ * @param {Omit<RequestInit, 'body'> & { body?: object, token?: string }} [options]
+ *   Normal fetch options. body is sent as JSON. token is the access token.
+ * @returns {Promise<any>} The parsed JSON body, or null for an empty answer (204).
  * @throws {ApiError} When the status is not 2xx.
  * @throws {Error} When the network fails or the body is not valid JSON.
  */
-export async function apiRequest(path, options) {
-  const response = await fetch(`/api${path}`, options);
-
-  if (!response.ok) {
-    throw new ApiError(
-      `Request to ${path} failed with status ${response.status}`,
-      response.status,
-    );
+export async function apiRequest(path, { body, token, ...options } = {}) {
+  const request = { ...options };
+  if (body) {
+    request.body = JSON.stringify(body);
+    request.headers = { 'Content-Type': 'application/json' };
+  }
+  if (token) {
+    request.headers = { ...request.headers, Authorization: `Bearer ${token}` };
   }
 
-  return response.json();
+  const response = await fetch(`/api${path}`, request);
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readError(response));
+  }
+
+  return response.status === 204 ? null : response.json();
 }

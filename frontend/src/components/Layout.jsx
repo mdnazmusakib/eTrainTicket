@@ -1,14 +1,17 @@
 import { Link, Outlet } from 'react-router';
 
+import UserMenu from './UserMenu';
+
 /** Header and footer shared by every page. The current page appears at <Outlet />. */
 export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <header className="bg-emerald-800 text-white">
-        <div className="mx-auto max-w-4xl px-4 py-4">
-          <Link to="/" className="text-xl font-bold">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4">
+          <Link to="/" className="mr-auto text-xl font-bold">
             eTrainTicket
           </Link>
+          <UserMenu />
         </div>
       </header>
 

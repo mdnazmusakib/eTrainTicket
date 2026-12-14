@@ -23,7 +23,7 @@ flowchart LR
   end
 
   DB[("PostgreSQL on Supabase<br/>source of truth")]
-  REDIS[("Redis: Docker / Upstash<br/>cache, rate limits, first-gate lock")]
+  REDIS[("Redis: Upstash<br/>cache, rate limits, first-gate lock")]
   PAY["SSLCommerz sandbox"]
   MAIL["SMTP: Ethereal (dev) / Brevo (demo)"]
 

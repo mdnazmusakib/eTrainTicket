@@ -19,7 +19,7 @@
 | P0 | Project foundation | R16 (setup), R28.5, R29, R30 | BR-48, BR-49 | none | Backend + frontend skeletons run; lint, Prettier, Jest, RTL, Playwright run with one sample test each; CI runs lint + build + tests + coverage on push/PR; `docs/learn/` excluded; README, ARCHITECTURE, LEARNING_LOG skeletons exist (BUSINESS_RULES already exists). |
 | P1 | Database and reference data | R2.1, R2.2, R2.4, R6, R24, R27 | BR-10, BR-13, BR-16, BR-42, BR-45, BR-46 | none (U6 answered: door/washroom gaps at both ends) | Prisma schema + migrations for stations, trains, stops, trips, coaches, seats; idempotent, Zod-validated seed of 225 stations + 122 trains; night-train flag per BR-16; seat-layout config for all 8 classes with unit tests proving the totals (18, 22, 33, 33, 54, 60, 56, 55) and the document's row counts (S_CHAIR and SNIGDHA 16 rows); trip generation gives the BR-42 composition (night 21 coaches / 1,021 seats, day 19 / 981). |
 | P2 | Users, authentication, roles | R1.1 to R1.8, R15 (auth endpoints), R21.1, R21.2 | BR-01 to BR-05, BR-28 (Ethereal), BR-32, BR-36 | none | Register, verify (email real, SMS simulated), login with 15-min JWT + refresh cookie, built-in admin, one role per user, protected API and React routes, profile and password change; API tests for 400/401/403/409/429. |
-| P3 | Trips, search, train info, fares | R2.5 to R2.8, R7 (rules as pure functions), R9, R14 (first caches), R18, R20 | BR-12, BR-17 to BR-19, BR-23, BR-24, BR-30, BR-35 | none (U2 answered) | Search A → B with intermediate matching and segment fares; previous/next day, modify search, last 5 recent searches; train timetable page; fare calculator unit-tested with the exact BR-23 rates (for example train 701 CGP → DAC SHOVAN = 371 BDT) and the 50% standing price taken before the service charge (same journey standing = 196 BDT); quota calculator unit-tested with a fake clock. |
+| P3 | Trips, search, train info, fares | R2.5 to R2.8, R6.3, R7 (rules as pure functions), R9, R14 (first caches), R18, R20 | BR-12, BR-17 to BR-19, BR-23, BR-24, BR-30, BR-35 | none (U2 answered) | Search A → B with intermediate matching and segment fares; previous/next day, modify search, last 5 recent searches; train timetable page; fare calculator unit-tested with the exact BR-23 rates (for example train 701 CGP → DAC SHOVAN = 371 BDT) and the 50% standing price taken before the service charge (same journey standing = 196 BDT); quota calculator unit-tested with a fake clock. |
 | P4 | Seat map, hold, booking lifecycle, concurrency | R3, R4, R5, R7 (enforced in booking), R8.1 to R8.3, R13, R26 | BR-08, BR-09, BR-11, BR-20, BR-25, BR-29, BR-31, BR-37, BR-44 | none (U1 answered: purchase date) | Seat map with 4 colours and live updates (Socket.IO); 15-minute hold with expiry; **4 tickets per user per purchase day across all trains, shared with counter tickets by NID**, counting HELD + PENDING_PAYMENT + CONFIRMED + standing, proven by a concurrency test across two different trains; state machine; DB constraint on trip + seat + segment; concurrency tests prove exactly one winner. |
 | P5 | Payment | R10, R5 (payment transitions) | BR-09, BR-15 | none | SSLCommerz sandbox payment; idempotency keys; validated webhook + polling; expired holds auto-released; late-success and fail/cancel rules of BR-15; tests for duplicate/replayed callbacks. |
 | P6 | Tickets, verification, emails, ratings | R11, R19, R21.3 | BR-26, BR-27, BR-28, BR-37 | none | Ticket code/QR, verification for logged-in roles with masked data; purchase email; feedback email exactly 1 hour after the passenger's scheduled arrival (fake-clock test); feedback form; ADMIN feedback view; public per-train rating (1–5 stars) showing average + number of ratings on search results and train info pages, updating after each new rating; purchase history (upcoming/past). |
@@ -69,15 +69,15 @@ The choices below were approved with the business rules on 2026-12-11. Each one 
 
 | Technology | Needed for | Phase | Status |
 |---|---|---|---|
-| Nodemailer + Ethereal (dev/tests); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo |
+| Nodemailer + Ethereal (dev; tests use a fake sender); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo. P9 also sets up Gmail for real delivery, see BUSINESS_RULES section 4 |
 | Socket.IO | R13, R8.6 | P4 | Approved (BR-29) |
 | node-cron | R3.4, R10.5, R11.2 | P4 | Approved (BR-37) |
-| Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P3/P4 | Approved (BR-31); exact client library still needs approval |
+| Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P2 | Approved (BR-31): `redis`, added 2026-12-14 for the rate limits |
 | SSLCommerz SDK or plain HTTP calls | R10 | P5 | Still needs approval |
 | QR code library | R19 | P6 | QR approved (BR-26); library still needs approval |
 | k6 | R16.5 | P9 | Approved (BR-33) |
 | Vercel, Render, Supabase, Upstash | R28.6 | P9 | Approved (BR-47) |
-| Docker (local Redis; local Postgres test DB if wanted) | R16.2, R14 | P0/P1 | Approved for Redis (BR-31) |
+| Docker (only the PostgreSQL and Redis containers in CI) | R16.2, R15 | P1/P2 | Not on the PC: Redis is on Upstash (BR-31, 2026-12-14) |
 | Graphify | R17 | P9 | Selected (BR-34): `safishamsi/graphify`; install still needs approval in its task |
 
 ## What is needed from Sakib now

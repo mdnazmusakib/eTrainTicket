@@ -93,3 +93,82 @@ Full explanation: [docs/learn/07-trips-and-coaches/explanation.md](learn/07-trip
 - **Deadlock:** avoid it by always using the same order
 - **`??` vs `||`:** `??` keeps `false` and `0`
 - **Passing `now` in:** tests can choose the date
+
+## Task 8 (2026-12-14): accounts and login (P2 subtask 1)
+
+Full explanation: [docs/learn/08-accounts-and-login/explanation.md](learn/08-accounts-and-login/explanation.md)
+
+- **Authentication vs authorization:** who are you, and what may you do (401 vs 403)
+- **Password hash:** bcrypt, salt, cost, the 72-byte limit
+- **JWT:** everyone can read it, only the secret can sign it
+- **Access and refresh token:** short and not stored vs long and cancellable
+- **Cookie protection:** `HttpOnly`, `Secure`, `SameSite`, `Path`
+- **Token rotation:** each refresh token works once; reuse ends all logins
+- **Middleware:** checks before the controller; one error handler at the end
+- **Query injection:** never pass an unchecked object into a database query
+- **Dependency injection:** pass the database, secret and clock in
+- **Fail fast:** check the settings at the start
+
+## Task 9 (2026-12-14): email codes and rate limits (P2 subtask 2)
+
+Full explanation: [docs/learn/09-verification-and-rate-limits/explanation.md](learn/09-verification-and-rate-limits/explanation.md)
+
+- **One-time code (OTP):** proves that an email address belongs to the user
+- **HMAC:** a hash with a secret key, for values that are easy to guess
+- **Count first, then compare:** the database gives out only 5 tries
+- **Sliding window:** at most N requests in *any* 60 seconds
+- **Redis and Lua:** a fast memory store; a script runs as one step
+- **429 and `Retry-After`:** "too many requests", and how long to wait
+- **Fail open:** if the helper is down, let people in and write a warning
+- **Adapter:** one `send` function for the real and the fake mailer
+- **Contract test:** the same tests for two versions of one thing
+
+## Task 10 (2026-12-14): roles, profile and password (P2 subtask 3)
+
+Full explanation: [docs/learn/10-roles-and-profile/explanation.md](learn/10-roles-and-profile/explanation.md)
+
+- **Re-authentication:** ask for the password again before a sensitive change
+- **Pending change:** keep the new value until the code proves it
+- **Protect the whole router:** new admin routes are safe by default
+- **No id in the URL:** the user id comes from the token, so nobody can ask for someone else's data
+- **400 vs 401:** a wrong current password is not "please log in"
+- **Side effects after the commit:** a failed notice must not undo or hide a saved change
+- **Reuse by a callback:** one code service, and each caller says what happens after the right code
+
+## Task 11 (2026-12-14): security fixes (P2 subtask 4, part 1)
+
+Full explanation: [docs/learn/11-security-fixes/explanation.md](learn/11-security-fixes/explanation.md)
+
+- **Token version:** one number ends all old tokens at once
+- **Attack tests:** repeat the attack first (red), then fix it (green)
+- **Limit per account, not only per IP:** an attacker can have many addresses
+- **Count first, then check:** guesses that arrive together cannot pass
+- **Fallback store:** breaking Redis does not switch off the limits
+- **Timing attack:** the same slow check for known and unknown phones
+- **ReDoS:** one complicated text pattern can block the server; use simple ones
+- **Never send text from strangers:** no user-written name in code emails
+
+## Task 12 (2026-12-15): database rules and login pages (P2 subtask 4, part 2)
+
+Full explanation: [docs/learn/12-login-pages/explanation.md](learn/12-login-pages/explanation.md)
+
+- **CHECK constraint:** the database refuses a wrong value, even when our code has a bug
+- **Partial unique index:** "only one admin", but many users with other roles
+- **React context:** the whole app knows who is logged in
+- **Three states:** loading, guest, logged in
+- **Guard routes:** comfortable for the user, but the real check is in the backend
+- **Single flight:** requests that fail together share one refresh
+- **Grace period:** an old refresh token works 10 more seconds, for two tabs
+- **Fake mailbox:** the browser test reads the email code without a real email
+
+## Task 13 (2026-12-15): logout in all tabs and account pages (P2 subtask 4, part 3)
+
+Full explanation: [docs/learn/13-account-pages/explanation.md](learn/13-account-pages/explanation.md)
+
+- **Session id:** one random number connects all tokens of one login, so a logout ends them all
+- **`BroadcastChannel`:** tabs of one website send each other messages, free and built in
+- **Comfort or protection:** the message is comfort, the check on the server is the protection
+- **Race between logout and refresh:** change the row first, then delete, so nothing appears afterwards
+- **`undefined` in a Prisma filter:** it means "no condition", so check the value first
+- **Two-step change:** the old value counts until the code is right
+- **`key` in React:** a new key gives a fresh component

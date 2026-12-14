@@ -120,3 +120,98 @@ model Coach {
   @@unique([tripId, code])
   @@unique([tripId, position])
 }
+
+/// Every user has exactly one role (BR-05).
+enum UserRole {
+  USER
+  ORGANIZER
+  COUNTER_STAFF
+  TTE
+  ADMIN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  /// Always lower case, so A@x.com and a@x.com cannot be two accounts.
+  email        String   @unique
+  phone        String   @unique
+  /// Text, not a number: an NID can start with 0 and is never calculated with.
+  nid          String   @unique
+  /// A bcrypt hash. The password itself is never stored.
+  passwordHash String
+  role         UserRole @default(USER)
+  isVerified   Boolean  @default(false)
+  /// Every token contains this number. Adding 1 ends all logins at once.
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  refreshTokens RefreshToken[]
+  otpCodes      OtpCode[]
+  smsLogs       SmsLog[]
+}
+
+/// Every refresh adds a new row. The rows of one login share the sessionId.
+model RefreshToken {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  /// One login on one device. The access token contains it too, so a logout can
+  /// end both kinds of tokens at once.
+  sessionId    String    @db.Uuid
+  /// Only a hash, so a stolen copy of this table cannot be used to log in.
+  tokenHash    String    @unique
+  expiresAt    DateTime  @db.Timestamptz(3)
+  /// The user's tokenVersion at the login. An older number = no longer valid.
+  tokenVersion Int       @default(0)
+  /// null = still valid
+  revokedAt    DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "Revoke all logins of this user"
+  @@index([userId])
+  // "Is this login still open?", asked on every request
+  @@index([sessionId])
+}
+
+/// What a one-time code is for.
+enum OtpPurpose {
+  VERIFY_EMAIL
+  CHANGE_EMAIL
+  CHANGE_PHONE
+}
+
+/// The newest one-time code of a user. A new code replaces the row, and a used
+/// code is deleted, so an old code can never work.
+model OtpCode {
+  id        Int        @id @default(autoincrement())
+  userId    Int
+  purpose   OtpPurpose
+  /// A hash with a secret key. There are only 1,000,000 codes, so a hash
+  /// without a key could be solved in seconds.
+  codeHash  String
+  expiresAt DateTime   @db.Timestamptz(3)
+  /// How often someone tried to enter it, right or wrong.
+  attempts  Int        @default(0)
+  /// The new email or phone. It counts only after the right code.
+  newValue  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+}
+
+/// A simulated SMS (BR-01). Nothing is sent: the user reads it in the app.
+model SmsLog {
+  id        Int      @id @default(autoincrement())
+  /// Who caused the message. Only this user may read it.
+  userId    Int
+  phone     String
+  text      String
+  createdAt DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "The newest messages of this user"
+  @@index([userId, id])
+}

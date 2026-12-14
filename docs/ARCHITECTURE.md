@@ -21,9 +21,9 @@ eTrainTicket is **two apps and four outside services**:
 | Frontend | React (Vite), JavaScript, Tailwind, React Router | Vercel | Screens: search, seat map, checkout, tickets, staff portals |
 | Backend API | Node.js (CommonJS), Express, Prisma, Zod, JWT, bcrypt | Render | All business rules, all data access, jobs, real-time pushes |
 | Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
-| Cache / limits / locks | Redis | Docker (local), Upstash (demo) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
+| Cache / limits / locks | Redis | Upstash (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
 | Payment | SSLCommerz **sandbox** | external | Card / mobile payment page |
-| Email | Nodemailer: Ethereal (dev, tests), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
+| Email | Nodemailer: Ethereal (dev), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
 
 ```mermaid
 flowchart LR
@@ -125,7 +125,7 @@ Database    commits all or nothing
 ## 5. Backend architecture
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
-- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03).
+- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03). Today there is one such service, so `createApp()` in `app.js` wires it; `container.js` comes when there are more.
 - **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 15`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
@@ -153,15 +153,15 @@ frontend/src/
 ├─ context/AuthContext.jsx    # current user + access token (in memory only)
 ├─ hooks/                     # useSearch, useSeatMap, useHoldCountdown, useSocketRoom
 ├─ features/                  # one folder per area: auth, search, trainInfo, seatMap, checkout, tickets, profile,
-│                             #   feedback, verifyTicket, admin, organizer, counter, tte, devInbox
+│                             #   feedback, verifyTicket, admin, organizer, counter, tte, sms
 ├─ components/                # shared UI: Button, Input, Modal, Badge, SeatLegend, ErrorMessage
 └─ utils/                     # money formatting (paisa → "371 BDT"), dates in Asia/Dhaka, masking
 ```
 
 - **Routing.** React Router with three kinds of routes: public (search, train info, login), logged in (`ProtectedRoute`: checkout, tickets, profile), and role pages (`RoleRoute roles={['ADMIN']}` and so on, R1.7). The backend still checks every request; frontend guards are only for a good user experience.
 - **Server data.** Plain `fetch` through `apiClient.js` plus small custom hooks with `loading / error / data` state. No extra data library now (TanStack Query would be a later, approved addition if caching on the client becomes painful).
-- **API client.** Adds `Authorization: Bearer <accessToken>`, sends `credentials: 'include'` so the refresh cookie travels, and on a 401 calls `/api/auth/refresh` **once**, then repeats the original request. If refresh fails, the user is logged out.
-- **Local development.** `npm run dev` uses a Vite proxy that passes `/api` to `http://localhost:3000`. It is the local version of the Vercel rewrite (AD-11), so the backend needs no CORS setup for `/api`.
+- **API client.** Adds `Authorization: Bearer <accessToken>`, sends `credentials: 'include'` so the refresh cookie travels, and on a 401 calls `/api/auth/refresh` **once**, then repeats the original request. Requests that fail together share one refresh (`api/session.js`). If the refresh gets a 401, the user is logged out; a network error does not log out.
+- **Local development.** `npm run dev` uses a Vite proxy that passes `/api` to `http://localhost:3000` (the browser tests set another address with `BACKEND_URL`). It is the local version of the Vercel rewrite (AD-11), so the backend needs no CORS setup for `/api`.
 - **Seat map.** The backend sends the coach layout as a grid of cells (`SEAT`, `BERTH`, `EMPTY` for door/washroom, BR-45) plus each seat's state for the user's segment. The `SeatMap` component only draws what it receives; it never decides availability. Colours (R26, BR-44): available = white, selected by me = dark, in progress (held by others) = green, booked = orange, each with a text label or icon too for accessibility. Tailwind theme tokens `seat-available`, `seat-selected`, `seat-held`, `seat-booked` keep colours in one place.
 - **Live updates.** `useSocketRoom(tripId, class)` joins the room. On a `seats.changed` message, the hook re-fetches the seat map for the user's own segment. Re-fetching (instead of patching colours from the message) is simpler and always shows the server's truth; it also handles reconnects (R13.2).
 - **Recent searches (BR-35).** Guests: `localStorage`, last 5. Logged in: API, last 5.
@@ -188,8 +188,8 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. Built: the first 3 columns; the others follow (AD-20) |
 | | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
-| | `RefreshToken` | `userId`, `tokenHash` unique, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
-| | `OtpCode` | `userId`/`phone`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `usedAt` | |
+| | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
+| | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
 | Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25) |
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
 | Inventory | `SeatReservation` | `tripId`, `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **UNIQUE (`tripId`, `coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard |
@@ -223,7 +223,7 @@ The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma s
 
 ### 7.4 Constraints that Prisma cannot write
 
-Prisma's schema supports unique constraints and indexes, but **not CHECK constraints**. We add them by creating the migration with `prisma migrate dev --create-only`, adding the `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` lines to the generated SQL, then applying it. Each such line gets a comment and a test that proves the database refuses a bad value. (Prisma's documentation calls this "unsupported database features"; we use it for 4 CHECKs only.)
+Prisma's schema supports unique constraints and indexes, but **not CHECK constraints**. We add them by creating the migration with `prisma migrate dev --create-only`, adding the `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` lines to the generated SQL, then applying it. Each such line gets a comment and a test that proves the database refuses a bad value. (Prisma's documentation calls this "unsupported database features"; we use it only for rules that Prisma cannot write.) The first ones are in the migration `add_user_rules`: five CHECKs on `User` and a partial unique index that allows one admin.
 
 ### 7.5 Indexes (each with the query it speeds up)
 
@@ -360,13 +360,13 @@ Confirmation always locks the booking first:
 **Authentication = who are you. Authorization = what may you do.**
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
-- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`, shown in a dev-only inbox page). OTPs are stored **hashed**, expire, and count attempts. Unverified users can log in and search; `requireVerified` blocks booking.
-- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `role`) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
-- **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. If a revoked token is ever used again, all of that user's tokens are revoked (stolen-token detection). Changing the password revokes all tokens (R21.2).
+- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`; each user reads only their own messages, AD-25). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
+- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `sid` and `version`; the role is not inside, AD-21, AD-26) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
+- **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. The old one works 10 more seconds, for two tabs or a lost answer (AD-28). If it is used after that, all of that user's logins end (stolen-token detection). Changing the password also ends all other logins (R21.2). Both raise `User.tokenVersion`, so old access tokens stop at once (AD-26).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
 - **Authorization (R1.6–R1.8, BR-05):**
-  - `auth` middleware: verifies the JWT → 401 if missing, invalid or expired.
-  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. Every role can also do USER actions (one role per user).
+  - `auth` middleware: verifies the JWT and reads the user → 401 if the token is missing, invalid, expired or has an old version, or this login has ended (AD-30), or the user is deleted.
+  - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It uses the role that `auth` has just read from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
 - **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
@@ -394,9 +394,9 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
-   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev and tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
+   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
    This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
-3. **SMS (simulated, BR-01).** `smsAdapter.send()` writes to `SmsLog`; a dev-only page shows the messages (OTP, upgrade offers).
+3. **SMS (simulated, BR-01).** `smsSender.send()` writes to `SmsLog`. Each logged-in user reads their own messages with `GET /api/sms`, also in the demo (AD-25).
 
 **Ratings (BR-27):** saving feedback with stars and updating `TrainRating.ratingSum / ratingCount` happen in one transaction; then the cached rating for that train is deleted, so the next request shows the new average (R11.6).
 
@@ -440,8 +440,8 @@ flowchart LR
 
 | Threat | Defence |
 |---|---|
-| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP (BR-32) |
-| Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; revoke on password change |
+| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP and 10 wrong logins per 15 min per phone (BR-32); the same answer time for unknown phones |
+| Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; token version: all old tokens stop on a password change (AD-26) |
 | CSRF on the cookie | cookie only sent to `/api/auth`, `SameSite=Lax`, same-origin via rewrite; all other APIs use the `Authorization` header, which browsers never add automatically |
 | Bad input | Zod on every body, query and param; Prisma parameterised queries; `$queryRaw` only as a tagged template, never `$queryRawUnsafe` |
 | Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random ticket codes |
@@ -452,7 +452,7 @@ flowchart LR
 | Browser attacks | CORS allowlist (only our frontend), secure HTTP headers, React escapes output by default (no `dangerouslySetInnerHTML`) |
 | Vulnerable packages | `npm audit` in CI; few dependencies |
 
-If Redis is down, the rate limiter **lets requests through and logs a warning** (fail open), because bookings must keep working (BR-31). The database guards still protect correctness.
+If Redis is down, or does not answer within 1 second, the rate limiter **counts in the memory of the server and logs a warning** (AD-27). Bookings keep working (BR-31), and breaking Redis does not switch off the limits. The database guards still protect correctness.
 
 ## 15. Performance strategy
 
@@ -518,6 +518,17 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
 | AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
+| AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
+| AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
+| AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
+| AD-24 | A password change deletes the other refresh tokens, it does not revoke them. A revoked token that comes back starts the stolen-token alarm and would also log out the current device (2026-12-14) | 9 |
+| AD-25 | The simulated SMS are readable by the user who caused them, also in the demo. A real SMS service would never show codes in the app (Sakib, 2026-12-14) | 9, 11 |
+| AD-26 | `User.tokenVersion` is inside every access token and refresh token row. Raising it ends all logins at once. Alternatives: shorter tokens, or a block list in Redis. Cost: one read by id per logged-in request (Sakib, 2026-12-14) | 9 |
+| AD-27 | Rate limits fall back to a small store in memory while Redis is down, instead of no limits. With several servers, each one counts alone during that time (Sakib, 2026-12-14) | 14 |
+| AD-28 | A replaced refresh token works 10 more seconds. Cost: a thief is not noticed in these 10 seconds. The logout deletes its token, so it cannot come back (Sakib, 2026-12-14) | 9 |
+| AD-29 | Browser tests start their own servers on ports 3100 and 5174 with the test database and a fake mailbox (`backend/tests/helpers/e2eServer.js`). The mailbox is not in `src/`, so it can never go online (2026-12-15) | 12 |
+| AD-30 | Each login has a `sessionId` in its refresh tokens and access tokens. The auth check needs an open row with it, so a logout ends all tokens of this login at once. The check is part of the user query, so it costs no extra query. Refresh and logout lock the rows of the login first (`SELECT ... FOR UPDATE`), so a logout never misses a new token (Sakib, 2026-12-15) | 9 |
+| AD-31 | Open tabs tell each other about login and logout with `BroadcastChannel`. It is only for comfort; AD-30 is the protection. No replacement for old browsers (2026-12-15) | 6, 9 |
 
 ## 18. Open points
 
@@ -526,7 +537,7 @@ If Redis is down, the rate limiter **lets requests through and logs a warning** 
 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
-- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cors`, `cookie-parser` (P0/P2), `helmet` (P2, secure headers), the Redis client library (P3), a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. Still open: a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

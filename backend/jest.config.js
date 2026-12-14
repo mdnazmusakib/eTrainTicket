@@ -9,21 +9,21 @@ const shared = {
 
 /** @type {import('jest').Config} */
 module.exports = {
-  // WHY two projects: only the integration tests need a database. Fast tests
+  // WHY two projects: only integration and API tests need a database. Fast tests
   // still run on a computer without one: npm run test:unit.
   projects: [
     {
       ...shared,
       displayName: 'unit',
-      testMatch: [
-        '<rootDir>/tests/unit/**/*.test.js',
-        '<rootDir>/tests/api/**/*.test.js',
-      ],
+      testMatch: ['<rootDir>/tests/unit/**/*.test.js'],
     },
     {
       ...shared,
       displayName: 'integration',
-      testMatch: ['<rootDir>/tests/integration/**/*.test.js'],
+      testMatch: [
+        '<rootDir>/tests/integration/**/*.test.js',
+        '<rootDir>/tests/api/**/*.test.js',
+      ],
       globalSetup: '<rootDir>/tests/helpers/migrateTestDatabase.js',
     },
   ],

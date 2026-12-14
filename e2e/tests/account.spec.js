@@ -1,0 +1,60 @@
+const { expect, test } = require('@playwright/test');
+
+const { PASSWORD, createPerson, register, verifyEmail } = require('../helpers');
+
+// One long test on purpose: it is the way of a real new user, from start to end.
+test('a new user registers, verifies the email, logs out and logs in', async ({
+  page,
+  request,
+}) => {
+  const person = createPerson();
+  const header = page.getByRole('banner');
+
+  await test.step('register', async () => {
+    await page.goto('/');
+    await expect(header.getByRole('link', { name: 'Register' })).toBeVisible();
+    await register(page, person);
+  });
+
+  await test.step('a wrong code does not work, the right one does', async () => {
+    await page.getByLabel('Code').fill('000000');
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByRole('alert')).toContainText('The code is wrong');
+
+    await verifyEmail(page, request, person.email);
+  });
+
+  await test.step('stay logged in after a reload', async () => {
+    await page.reload();
+    await expect(header).toContainText(person.name);
+  });
+
+  await test.step('a normal user cannot open a staff page', async () => {
+    await page.goto('/counter');
+    await expect(
+      page.getByRole('heading', { name: 'No access' }),
+    ).toBeVisible();
+  });
+
+  await test.step('log out', async () => {
+    await header.getByRole('button', { name: 'Log out' }).click();
+    await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+    // The cookie is gone too, not only the name on the page.
+    await page.reload();
+    await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+  });
+
+  await test.step('log in again and come back to the wanted page', async () => {
+    await page.goto('/verify-email');
+    await page.getByLabel('Mobile number').fill(person.phone);
+    await page.getByLabel('Password').fill('wrong-password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(page.getByRole('alert')).toContainText('is wrong');
+
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Your email is verified' }),
+    ).toBeVisible();
+  });
+});

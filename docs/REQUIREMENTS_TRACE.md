@@ -35,12 +35,12 @@
 
 | ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
 |---|---|---|---|---|---|---|---|---|
-| R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | Not Started | none | none |
+| R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | In Progress | `auth.service.js`, `seedAdmin.service.js`, `middleware/`, `frontend/src/features/auth/`, `guards.jsx` | `auth.test.js`, `authMiddleware.test.js`, `seedAdmin.test.js`, `auth.test.jsx`, `account.spec.js` |
 | R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js` |
 | R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
 | R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | Not Started | none | none |
-| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js` |
+| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1, P3 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js` |
 | R7 | Quota rules: 10-day window, destination quotas, cutoff, 48-hour open pool | R7.1 to R7.8 | R2, R8, R9 | U, I, API, C | P3, P4 | Not Started | none | none |
 | R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | Not Started | none | none |
 | R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | Not Started | none | none |
@@ -49,19 +49,19 @@
 | R12 | Standing tickets only in SHOVAN, max 5 per coach | R12.1 to R12.3 | R6, R8, R24 | U, I, C | P8 | Not Started | none | none |
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Not Started | none | none |
-| R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | Not Started | none | none |
+| R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | In Progress | `rateLimiter.js`, `redisWindowStore.js` | `rateLimit.test.js`, `windowStore.test.js` |
 | R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Not Started | none | none |
 | R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
 | R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | Not Started | none | none |
-| R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | Not Started | none | none |
+| R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | In Progress | `profile.service.js`, `frontend/src/features/profile/` | `profile.test.js`, `ProfilePage.test.jsx`, `profile.spec.js` |
 | R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
 | R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
-| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | In Progress | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
+| R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | Done | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
 | R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
-| R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | In Progress | `domain/seatLayouts.js` | `seatLayouts.test.js` |
+| R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Done | `domain/seatLayouts.js` | `seatLayouts.test.js` |
 | R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes`, `.github/workflows/ci.yml` | `backend/tests/api/health.test.js` |
 | R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | In Progress | `README.md`, `CLAUDE.md`, `.github/workflows/ci.yml` | none |
 | R30 | Tools and technologies list | R30.1 | none | M | P0 | In Progress | `backend/package.json`, `frontend/package.json` | none |
@@ -76,14 +76,14 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R1.1 | Register with unique email, NID and phone | Registration with a new email + NID + phone + password returns 201 and creates one user with role `USER`. A second registration that reuses any one of email, NID or phone returns 409 and creates no row. Invalid formats (BR-03: phone `^01[3-9]\d{8}$`, NID 10/13/17 digits, password at least 8 characters) return 400 with the bad field named. | U, API, I | Not Started |
-| R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. | I, C | Not Started |
-| R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). | U, API | Not Started |
-| R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. | U, API | Not Started |
-| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). | I | Not Started |
-| R1.6 | Admin assigns roles | Only ADMIN can change a user's role to ORGANIZER, COUNTER_STAFF or TTE (or back to USER). Any other role gets 403. A user must exist (registered) before promotion. A user has exactly one role; every role can also do normal USER actions (BR-05). | API | Not Started |
-| R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. | API, E2E | Not Started |
-| R1.8 | Counter portal: access | Only COUNTER_STAFF can open the counter portal and its APIs (BR-05: one role per user). | API, E2E | Not Started |
+| R1.1 | Register with unique email, NID and phone | Registration with a new email + NID + phone + password returns 201 and creates one user with role `USER`. A second registration that reuses any one of email, NID or phone returns 409 and creates no row. Invalid formats (BR-03: phone `^01[3-9]\d{8}$`, NID 10/13/17 digits, password at least 8 characters) return 400 with the bad field named. **Confirmed by Sakib (2026-12-14):** built and tested (`auth.service.js`). Registration also asks for the name, because a ticket shows it (BR-14). | U, API, I | Done |
+| R1.2 | Uniqueness enforced by the database | The DB has unique constraints on email, NID and phone. Two simultaneous registrations with the same NID: exactly one succeeds, the other gets 409. **Confirmed by Sakib (2026-12-14):** built and tested with two registrations at the same moment. | I, C | Done |
+| R1.3 | Account verification (email OTP/link or mobile OTP) | A new account is `UNVERIFIED`. After a correct email OTP/link it becomes `VERIFIED` (BR-01; SMS OTP is simulated). A wrong or expired OTP is rejected. An unverified user can log in and search but cannot book (BR-02). **Confirmed by Sakib (2026-12-14):** built in P2 subtask 2: 6-digit email code (10 minutes, 5 wrong tries), new code on request, `requireVerified` (used by booking in P4). Code: `verification.service.js`. Tests: `verification.test.js`, `rateLimit.test.js`. | U, API | Done |
+| R1.4 | Login with mobile number + password | Correct phone + password returns a 15-minute access JWT and a refresh token in an httpOnly cookie (BR-04). A wrong password returns 401 with a generic message that does not say which field was wrong. The password is stored only as a bcrypt hash. **Confirmed by Sakib (2026-12-14):** built and tested (`auth.service.js`). **Note (2026-12-14):** also 10 wrong logins per 15 minutes per phone number, and the same answer time for unknown phones (`attacks.test.js`). **Note (2026-12-15):** a logout ends the access tokens of this login at once, in all tabs (`auth.test.js`, `tabs.spec.js`). | U, API | Done |
+| R1.5 | Built-in admin | One admin account exists after seeding, created from environment variables (never hard-coded). The seed is idempotent (running it twice still gives one admin). **Confirmed by Sakib (2026-12-14):** built and tested (`seedAdmin.service.js`). **Note (2026-12-15):** the database refuses a second admin (`userRules.test.js`). | I | Done |
+| R1.6 | Admin assigns roles | Only ADMIN can change a user's role to ORGANIZER, COUNTER_STAFF or TTE (or back to USER). Any other role gets 403. A user must exist (registered) before promotion. A user has exactly one role; every role can also do normal USER actions (BR-05). **Note (2026-12-14):** the API is built in P2 subtask 3: the admin's own role is fixed, there is no second admin, and a staff role needs a verified email. Code: `admin.service.js`. Tests: `admin.test.js`. **Note (2026-12-15):** the admin page is built (`AdminPage.jsx`, `AdminPage.test.jsx`, `profile.spec.js`). Waiting for Sakib to confirm. | API | In Progress |
+| R1.7 | Route protection with middleware | Every protected API route checks the JWT (401 if missing, invalid or expired) and the role (403 if wrong). FE routes for admin, organizer, staff and TTE dashboards redirect unauthorized users and never render their content. **Note (2026-12-14):** the API checks are built and tested (`auth.js`, `requireRole.js`). **Note (2026-12-14):** a token of a deleted user, or from before a password change, gets 401 (`attacks.test.js`). **Note (2026-12-15):** the React guards are built (`guards.jsx`, `auth.test.jsx`, `account.spec.js`). **Note (2026-12-15):** the admin page is protected too. Waiting for Sakib to confirm. | API, E2E | In Progress |
+| R1.8 | Counter portal: access | Only COUNTER_STAFF can open the counter portal and its APIs (BR-05: one role per user). **Note (2026-12-14):** the check `requireRole('COUNTER_STAFF')` exists and is tested. The portal and its API come in P8. | API, E2E | Not Started |
 | R1.9 | Counter portal: issue ticket to walk-in customer | Staff enters customer name, phone and NID, selects trip and seats, and a confirmed ticket is issued with channel `COUNTER`. Payment is recorded as cash with no gateway; no customer account is needed; the 4-per-day limit (BR-08) is applied per customer NID and is shared with that NID's online tickets (BR-06, U10 answered). Standing tickets sold at the counter cost 50% of the SHOVAN seat fare (BR-23). | I, API, E2E, C | Not Started |
 | R1.10 | TTE portal: real-time seat availability | TTE sees the live seat status of a running trip, per coach and per segment. | API, E2E | Not Started |
 | R1.11 | TTE portal: verify passenger details | TTE can look up a ticket and see passenger name, seat, segment and status, with NID and phone masked (BR-26). | API, E2E | Not Started |
@@ -100,7 +100,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R2.1 | Seed reference trains | All 225 stations and 122 trains from `data/` are loaded by an idempotent seed. Each train keeps its ordered stops with arrive/depart times and km. Times with a `+1` suffix (29 trains) are stored as next-day times. **Confirmed by Sakib (2026-12-14):** built and tested (`seedReferenceData.service.js`, `seedReferenceData.test.js`). | U, I | Done |
 | R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). **Note (2026-12-14):** built and tested: one trip per train per day, off days, 11 days with today included (`tripGeneration.service.js`, `npm run db:trips`). Still missing: the daily job, which comes in P4 (BR-37). | U, I | In Progress |
 | R2.3 | Organizer schedules a new train | ORGANIZER can create a train with an ordered list of stops (at least 2, no duplicate station, km strictly increasing), departure/arrival date-time and coach categories. Invalid input returns 400. Seeded templates create daily trips automatically; organizer-created trains are one-off special trains (BR-10). | U, API, E2E | Not Started |
-| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Note (2026-12-14):** built and tested: the seat set per class (`seatLayouts.js`) and the coaches of every trip (`coachComposition.js`); waiting for Sakib's confirmation. | U, I | In Progress |
+| R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Confirmed by Sakib (2026-12-14):** built and tested: the seat set per class (`seatLayouts.js`) and the coaches of every trip (`coachComposition.js`). | U, I | Done |
 | R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. | U, I | Not Started |
 | R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. | U, I, API, L | Not Started |
 | R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. | I, API, E2E | Not Started |
@@ -154,9 +154,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. **Note (2026-12-14):** built and tested (`coachClasses.js`); waiting for Sakib's confirmation. | U | In Progress |
+| R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. **Confirmed by Sakib (2026-12-14):** built and tested (`coachClasses.js`). | U | Done |
 | R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). **Note (2026-12-14):** generated trips follow this rule (tested). Still missing: the 400 answer, which needs the organizer API (P8). | U, I | In Progress |
-| R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. | E2E | Not Started |
+| R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. **Phase (Sakib, 2026-12-14):** P3, with the search page. | E2E | Not Started |
 
 - **FE:** class picker, class labels.
 - **BE:** coach-class config.
@@ -237,7 +237,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R11.6 | Rating updates | After a new rating is saved, the next request for that train shows the new average and count (no stale cache, BR-30). | I, API | Not Started |
 
 - **FE:** feedback form page, rating display on search results and train info pages so users see it before purchase, ADMIN feedback list.
-- **BE:** email adapter (Nodemailer + Ethereal in dev/tests, Brevo for the deployed demo: BR-28, U7 answered), node-cron job to find journeys that arrived 1 hour ago (BR-37), rating aggregation service.
+- **BE:** email adapter (Nodemailer + Ethereal in dev, a fake sender in tests, Brevo for the deployed demo: BR-28, U7 answered), node-cron job to find journeys that arrived 1 hour ago (BR-37), rating aggregation service.
 - **DB:** `EmailLog` (type, booking, sent_at), `Feedback` (ticket, rating, review, complaint), per-train rating sum + count or an aggregate query (BR-27).
 
 ### R12. Standing tickets (SHOVAN only)
@@ -279,9 +279,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R15.1 | Algorithm | A sliding-window limiter backed by Redis (BR-32). | U | Not Started |
-| R15.2 | Protected endpoints | Limits (BR-32): login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP; register and payment get limits when their tasks are planned. Exceeding the limit returns 429 with a `Retry-After` header. | API | Not Started |
-| R15.3 | Fair keys | Limits are keyed by user id when logged in, otherwise by IP. | U | Not Started |
+| R15.1 | Algorithm | A sliding-window limiter backed by Redis (BR-32). **Confirmed by Sakib (2026-12-14):** built in P2 subtask 2. Code: `rateLimiter.js`, `redisWindowStore.js`. Tests: `windowStore.test.js` (real Redis in CI), `rateLimiter.test.js`. | U | Done |
+| R15.2 | Protected endpoints | Limits (BR-32): login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP; register and payment get limits when their tasks are planned. Exceeding the limit returns 429 with a `Retry-After` header. **Note (2026-12-14):** built in P2 subtask 2 for login, register (10/hour per IP) and code emails. The hold limit comes in P4, the search limit in P3. **P9:** set Express `trust proxy` correctly for Vercel and Render, or all users share one IP address. Also since P2 subtask 4: 10 wrong logins per 15 min per phone, 5 code emails per hour per address, and limits in memory while Redis is down (`attacks.test.js`). | API | In Progress |
+| R15.3 | Fair keys | Limits are keyed by user id when logged in, otherwise by IP. **Confirmed by Sakib (2026-12-14):** built in P2 subtask 2. Code: `rateLimit.js`. Tests: `rateLimit.test.js`. | U | Done |
 
 ### R16. Testing
 
@@ -292,7 +292,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. | C | Not Started |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
-| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. | E2E | In Progress |
+| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. **Note (2026-12-15):** register, email code, login and logout are tested in a real browser (`account.spec.js`). Also the profile, the admin page and two tabs (`profile.spec.js`, `tabs.spec.js`). | E2E | In Progress |
 
 ### R17. "Use grapify for graph representation of work"
 
@@ -329,8 +329,8 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R21.1 | View / edit profile | The user can see their profile. Name is editable; email and phone only with a new OTP; NID is not editable (BR-36). | API, E2E | Not Started |
-| R21.2 | Change password | Requires the current password; the new one is hashed with bcrypt; refresh tokens are revoked (BR-04). | U, API | Not Started |
+| R21.1 | View / edit profile | The user can see their profile. Name is editable; email and phone only with a new OTP; NID is not editable (BR-36). **Note (2026-12-14):** the API is built in P2 subtask 3. Code: `profile.service.js`. Tests: `profile.test.js`. **Note (2026-12-15):** the page is built (`ProfilePage.jsx`, `SmsPage.jsx`, `ProfilePage.test.jsx`, `profile.spec.js`). Waiting for Sakib to confirm. | API, E2E | In Progress |
+| R21.2 | Change password | Requires the current password; the new one is hashed with bcrypt; refresh tokens are revoked (BR-04). **Note (2026-12-14):** the API is built in P2 subtask 3: only the current device stays logged in. Code: `profile.service.js`, `auth.service.js`. Tests: `profile.test.js`. Since subtask 4 part 1, old access tokens also stop at once (`attacks.test.js`). **Note (2026-12-15):** the page is built (`ProfilePage.jsx`, `profile.spec.js`). Waiting for Sakib to confirm. | U, API | In Progress |
 | R21.3 | Purchase history | Two lists: upcoming and past tickets, newest first, with status. | API, E2E | Not Started |
 | R21.4 | Cancel from history | Upcoming tickets have a cancel button that starts the R22 flow. The button is hidden or disabled when cancellation is not allowed. | E2E | Not Started |
 
@@ -366,9 +366,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U, I | In Progress |
-| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
-| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | U | In Progress |
+| R24.1 | All standard classes on every train | Every trip gets coaches of all classes except berths. **Confirmed by Sakib (2026-12-14):** built and tested. | U, I | Done |
+| R24.2 | Berths on night trains only | AC_B and F_BERTH are added only to night trains (BR-16). **Confirmed by Sakib (2026-12-14):** built and tested. | U | Done |
+| R24.3 | Coach counts | Every train uses the same default (BR-42): AC_B 1, F_BERTH 1, AC_S 2, SNIGDHA 3, F_SEAT 2, F_CHAIR 2, S_CHAIR 4, SHOVAN 6, with berths only on night trains. Night trip = 21 coaches / 1,021 seats; day trip = 19 coaches / 981 seats. SHOVAN has the most coaches; S_CHAIR + SHOVAN hold most capacity. **Confirmed by Sakib (2026-12-14):** built and tested. | U | Done |
 
 ### R25. Extra coaches on special occasions
 
@@ -390,14 +390,14 @@ Checked against the 8 images in `docs/seat-layouts/` (2026-12-11). All 8 images 
 
 | ID | Category | Image file | Total (doc) | Total (image) | Rows × columns (doc) | What the image shows | Status |
 |---|---|---|---|---|---|---|---|
-| R27.1 | AC_B | `AC_B.png` | 18 | 18 | 9 × 2 | 2 berths per row. Groups of 2 (single cabin) and 4 (double cabin): 1–2, 3–6, 7–8, 9–10, 11–12, 13–16, 17–18. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.2 | F_BERTH | `F_BERTH.png` (renamed by Sakib, U9 answered) | 22 | 22 | 11 × 2 | 2 berths per row, labels look like "LO-n" (lower) and "UP-n" (upper). Groups: 1–4, 5–8, 9–10, 11–12, 13–14, 15–18, 19–22. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.3 | AC_S | `AC_S.png` | 33 | 33 | 11 × 3 | 3 seats per row, numbered right to left. 6-seat facing groups (1–6, 7–12, 22–27, 28–33) and single rows (13–15, 16–18, 19–21). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.4 | F_SEAT | `F_SEAT.png` | 33 | 33 | 11 × 3 | Same arrangement as AC_S. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.5 | F_CHAIR | `F_CHAIR.png` | 54 | 54 | 14 × 4 | 2 + aisle + 2. First and last rows have 3 seats (2 left, 1 right). **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.6 | S_CHAIR | `S_CHAIR.png` | 60 | 60 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections with an entry gap. **Decision BR-45: use the document's 16 rows and 60 seats** (the image appears to show 17 rows). Empty places: rows 1–2 left window and rows 15–16 right window (door/washroom ends, BR-45 grid). Acceptance: the generated S_CHAIR coach has 16 rows, 60 seats, 4 non-seat cells at those positions. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.7 | SHOVAN | `SHOVAN.png` | 56 | 56 | 17 × 4 | 2 + aisle + 2, two sections. 2 single seats top-left, 2 single seats bottom-right. Matches the document. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
-| R27.8 | SNIGDHA | `SNIGDHA.png` | 55 | 55 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections. **Decision BR-45: use the document's 16 rows and 55 seats** (the image appears to show 15 rows). Empty places: row 1 has only the left-window seat; rows 15–16 have only the right-window seat (door/washroom ends, BR-45 grid). Acceptance: the generated SNIGDHA coach has 16 rows, 55 seats, 9 non-seat cells at those positions. **Note (2026-12-14):** built and tested; waiting for Sakib's confirmation. | In Progress |
+| R27.1 | AC_B | `AC_B.png` | 18 | 18 | 9 × 2 | 2 berths per row. Groups of 2 (single cabin) and 4 (double cabin): 1–2, 3–6, 7–8, 9–10, 11–12, 13–16, 17–18. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.2 | F_BERTH | `F_BERTH.png` (renamed by Sakib, U9 answered) | 22 | 22 | 11 × 2 | 2 berths per row, labels look like "LO-n" (lower) and "UP-n" (upper). Groups: 1–4, 5–8, 9–10, 11–12, 13–14, 15–18, 19–22. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.3 | AC_S | `AC_S.png` | 33 | 33 | 11 × 3 | 3 seats per row, numbered right to left. 6-seat facing groups (1–6, 7–12, 22–27, 28–33) and single rows (13–15, 16–18, 19–21). **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.4 | F_SEAT | `F_SEAT.png` | 33 | 33 | 11 × 3 | Same arrangement as AC_S. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.5 | F_CHAIR | `F_CHAIR.png` | 54 | 54 | 14 × 4 | 2 + aisle + 2. First and last rows have 3 seats (2 left, 1 right). **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.6 | S_CHAIR | `S_CHAIR.png` | 60 | 60 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections with an entry gap. **Decision BR-45: use the document's 16 rows and 60 seats** (the image appears to show 17 rows). Empty places: rows 1–2 left window and rows 15–16 right window (door/washroom ends, BR-45 grid). Acceptance: the generated S_CHAIR coach has 16 rows, 60 seats, 4 non-seat cells at those positions. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.7 | SHOVAN | `SHOVAN.png` | 56 | 56 | 17 × 4 | 2 + aisle + 2, two sections. 2 single seats top-left, 2 single seats bottom-right. Matches the document. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
+| R27.8 | SNIGDHA | `SNIGDHA.png` | 55 | 55 | **16 × 4 (BR-45)** | 2 + aisle + 2, two sections. **Decision BR-45: use the document's 16 rows and 55 seats** (the image appears to show 15 rows). Empty places: row 1 has only the left-window seat; rows 15–16 have only the right-window seat (door/washroom ends, BR-45 grid). Acceptance: the generated SNIGDHA coach has 16 rows, 55 seats, 9 non-seat cells at those positions. **Confirmed by Sakib (2026-12-14):** built and tested. | Done |
 
 Notes:
 - The images are small (about 200 to 300 pixels wide), so individual seat labels are hard to read. Seat totals were counted from the images; seat-number order was read where possible. Row counts follow the document (BR-45). The empty places in the 16-row S_CHAIR and SNIGDHA grids are the door/washroom areas at both ends of the coach; the exact grids are in BUSINESS_RULES.md BR-45 (U6). Seats are numbered front to back; inside a row, left to right in SHOVAN, F_CHAIR, AC_B and F_BERTH, and right to left in AC_S, F_SEAT, S_CHAIR and SNIGDHA (BR-45, corrected 2026-12-14).
@@ -429,7 +429,21 @@ Notes:
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Docker locally + Upstash for the demo, own `SET NX PX` lock (BR-31). | M | In Progress |
+| R30.1 | Required tools are used | The project uses: JWT, bcrypt, Zod (the document says "zod/joi"; CLAUDE.md picks Zod), Redis, a Redis lock, TTL, row locks, rate limiting, Supabase PostgreSQL, Node, Express, JavaScript, React, Tailwind CSS, CI/CD and the tests in R16. Any extra tool needs approval first (CLAUDE.md section 2). Redis: Upstash for development and the demo, a container in CI, own `SET NX PX` lock (BR-31). | M | In Progress |
+
+### DB. Database security (added 2026-12-15, not in the feature document)
+
+From the database check of 2026-12-14. Sakib asked to do these later, because they cost nothing: each one uses only PostgreSQL, Supabase settings or our own code.
+
+| ID | Sub-requirement | Acceptance criteria | Phase | Tests | Status |
+|---|---|---|---|---|---|
+| DB1 | The database refuses wrong user data | A wrong phone, NID, email, name or password hash, and a second admin, are refused by the database itself. Code: migration `add_user_rules`. Tests: `userRules.test.js`. | P2 | I | In Progress |
+| DB2 | Two database users | The migrations use one user, and the running app another one that can only read and write rows. A test shows that the app user cannot drop a table. | P9 | I, M | Not Started |
+| DB3 | No open door in Supabase | The Data API of Supabase is switched off, or row security is on for every table. A request with the public key returns no data. | P9 | M | Not Started |
+| DB4 | Encrypted connection | The app connects only with SSL and checks the certificate. A connection without SSL fails. | P9 | M | Not Started |
+| DB5 | Personal data is masked | NID, phone and email are masked on staff screens and never appear in full in logs. | P8, P9 | API, M | Not Started |
+| DB6 | Backups | A `pg_dump` backup runs on a plan, and restoring one into an empty database was tried successfully. | P9 | M | Not Started |
+| DB7 | Current PostgreSQL | The local PostgreSQL 16.3 is updated to the newest 16.x (Sakib installs it, after a backup). | soon | M | Not Started |
 
 ---
 

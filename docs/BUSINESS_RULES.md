@@ -165,11 +165,11 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. | Matches the screenshots' flow. |
 | BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code + QR containing it; only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
-| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development and tests; **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
+| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
 | BR-29 | Real-time seat map (R13) | Socket.IO. | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
-| BR-31 | Redis (R14, R30) | Docker locally + Upstash for the demo; our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | Learning value; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
+| BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | Last 5 searches; `localStorage` for guests + database for logged-in users. | Works on every device when logged in. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -253,6 +253,78 @@ Row counts, totals and empty places of BR-45 did not change. Because S_CHAIR and
 | How are extra coaches named (R25, built in P8)? | Sakib's own rule | Prefix `XTRA-`, for example `XTRA-KA` | Extra coaches are easy to recognise. |
 
 Trips that already exist are never changed by a new run. A changed night setting (BR-16) only affects trips created later.
+
+### Accounts and login: BR-03, BR-04, BR-05, BR-28, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| How long does a login last without using the app? | **7 days.** Every use starts the 7 days again. The other options were 1 and 30 days. | Comfortable, but a stolen cookie does not work for long. |
+| When does a changed role count? | **At once.** Staff routes read the role from the database. The other option was to wait up to 15 minutes. | A removed staff member loses access immediately. |
+| The built-in admin's email, phone and NID? | **Fictional values in `.env`.** The admin is already verified. | No exception to "every user has all three". |
+| Does a 409 name the field that is already used? | **Yes** | Easy to correct the form. The cost: a stranger can find out that a number is registered. |
+| Longest password? | **72 bytes.** Longer ones are refused with a message. | bcrypt ignores everything after that. |
+| Email code or link (BR-01)? | **6-digit code, 10 minutes, 5 wrong tries** | Simple to type and to test. |
+| Must the phone be verified at registration? | **No, only the email.** The simulated SMS code is used when the phone number changes (BR-36). | R1.3 asks for one of the two. |
+| Limit for register (BR-32)? | **10 per hour per IP** | Stops mass registration. |
+| Emails in automated tests? | **A fake sender.** This changes BR-28: Ethereal is for trying by hand, not for automated tests. | CI then needs no internet. |
+| Can the admin's role change, or can there be a second admin? | **No** to both | The admin cannot lock themselves out. |
+| Forgot password? | **Not in P2** | No requirement asks for it. |
+
+### Email codes, rate limits and Redis: BR-01, BR-02, BR-31, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| Where does Redis run? | **Upstash** for development and the demo, a **container in CI**. Other options: Docker or WSL on the PC. | Nothing to install on a PC with little memory. |
+| Which Redis do the tests use? | **A small one in memory** on the PC, the real one in CI. `npm run test:redis` runs the same limiter tests on Upstash. | Tests need no internet, but the real script is still tested. |
+| Does the code sent at registration count in the limit of 3 per 10 minutes? | **Yes** | One simple rule for all code emails. |
+| What happens to accounts that are never verified? | **They stay.** The user can ask for a new code at any time. | No cleanup job needed. The cost: the phone, email and NID stay used. |
+| When do the simulated SMS and the dev inbox come? | `SmsLog` and its endpoint in subtask 3, the page in subtask 4 | SMS is first needed when a phone number changes (BR-36). |
+| Redis library? | **`redis`** (the official one) | Maintained by Redis itself. |
+
+### Real emails: BR-28 (2026-12-14)
+
+Development stays with Ethereal. Real delivery through Gmail, with an account only for this project, is set up **before the deployment in P9** (Sakib, 2026-12-14). Render's free plan blocks the email ports 25, 465 and 587, so P9 also checks an email service with an HTTPS API.
+
+### Roles, profile and simulated SMS: BR-01, BR-04, BR-05, BR-32, BR-36 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| Who can read the simulated SMS? | **Each logged-in user, but only their own messages**, also in the online demo. | Otherwise nobody could change a phone number in the demo. |
+| Is the current password needed to change the email or phone? | **Yes** | Someone with an open browser cannot take over the account. |
+| Who stays logged in after a password change? | **Only this device.** All other logins end. | Comfortable, and a thief is out. |
+| Can an unverified user get a staff role? | **No.** The email must be verified first. | Staff must be reachable. |
+| May an unverified user change a mistyped email? | **Yes.** The right code for the new email also verifies the account. | Otherwise the account would be lost. |
+| How many codes and password tries? | **3 codes per 10 minutes, email and SMS together, and 5 tries of the current password per minute**, for each user. | One simple rule; stops guessing. |
+| Does the owner hear about changes? | **Yes.** The old email address gets a short notice when the email, phone or password changes. | The owner notices a thief. |
+
+### Security and login pages: BR-01, BR-03, BR-04, BR-31, BR-32 (2026-12-14)
+
+| Question | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|
+| When does an old access token stop after a password change? | **At once**, with a version number in each token. The token itself still works 15 minutes. Other options: accept 15 minutes, or shorter tokens. | A thief is out immediately. The cost is one small query per request. |
+| Limit for guessing the password of one account? | **10 wrong logins per 15 minutes for each phone number**, in addition to 5 per minute per IP | An attacker can have many IP addresses. The cost: a stranger can block the login of a phone number for up to 15 minutes. |
+| How many code emails can one address get? | **5 per hour, from all accounts together** | Nobody can flood a stranger with our emails. |
+| Which names are allowed? | **Letters of every language, spaces and `. ' -`** | Bangla names work, but links and messages do not fit. |
+| What happens to the limits when Redis is down? | **They are counted in the memory of the server.** Everything else still works (BR-31). | Breaking Redis must not switch off the protection. |
+| What if a page refreshes the login twice at the same moment? | **The cookie that was just replaced works 10 more seconds** (built with the login pages) | Otherwise two open tabs would look like a thief. |
+| What does a new user see after registering? | **They are logged in and see the page for the email code** | One step less. |
+| What do organizer, counter staff and TTE see until their portals exist? | **A simple protected "coming later" page** | The role check is visible now. |
+| Someone registers with the phone number or NID of another person? | **Accepted risk** | We have no real SMS or NID service (BR-01, BR-03). |
+
+### Database rules and the admin: R1.5, BR-49 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Does the database check user data too? | **Yes**: name, email, phone, NID and "this is a bcrypt hash" | A bug in our code cannot store wrong data. |
+| How many admins? | **One.** The database refuses a second one. | Fits the fixed admin role. |
+| Can the demo admin become a real one later? | **Yes.** In the app: name, email, phone and password can change (the pages come in part 3). For a new online database: put the real values into the server's settings before the first seed. The NID stays fictional. | Real values never go into Git or the README (BR-49). |
+| When are the other database tasks done? | **In P8 and P9.** They are free: DB2 to DB6 in `REQUIREMENTS_TRACE.md`. | They matter only online. |
+
+### Logout in all tabs: BR-04 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| What happens to other open tabs after a logout? | **They are logged out at once.** The server refuses the old access token, and the tabs tell each other. Other devices stay logged in. BR-04 itself does not change. | Before, another tab could work up to 15 more minutes. |
 
 ### Still open
 

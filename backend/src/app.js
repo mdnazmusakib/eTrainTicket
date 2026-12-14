@@ -1,19 +1,97 @@
+const cookieParser = require('cookie-parser');
 const express = require('express');
+const helmet = require('helmet');
 
+const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
+const { createRateLimiter } = require('./lib/rateLimiter');
+const { createSmsSender } = require('./lib/smsSender');
+const { errorHandler } = require('./middleware/errorHandler');
+const { createAdminRoutes } = require('./routes/admin.routes');
+const { createAuthRoutes } = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
+const { createProfileRoutes } = require('./routes/profile.routes');
+const { createAdminService } = require('./services/admin.service');
+const { createAuthService } = require('./services/auth.service');
+const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
+const { createProfileService } = require('./services/profile.service');
+const {
+  createVerificationService,
+} = require('./services/verification.service');
 
 /**
- * The configured Express application.
+ * Builds the Express application.
  *
- * WHY it never calls listen(): tests can import the app without opening a
- * fixed port. Starting the server is the job of server.js.
+ * WHY a function: the server and the tests pass their own database, secret,
+ * mailer and clock. It never calls listen(), so tests need no fixed port.
  *
- * @type {import('express').Express}
+ * @param {object} needs
+ * @param {import('@prisma/client').PrismaClient} needs.prisma
+ * @param {string} needs.jwtSecret
+ * @param {import('./lib/mailer').Mailer} needs.mailer
+ * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
+ * @param {() => Date} [needs.now]
+ * @returns {import('express').Express}
  */
-const app = express();
+function createApp({
+  prisma,
+  jwtSecret,
+  mailer,
+  windowStore,
+  now = () => new Date(),
+}) {
+  const app = express();
+  const rateLimiter = createRateLimiter({
+    store: windowStore,
+    fallbackStore: createMemoryWindowStore(),
+    now,
+  });
+  const oneTimeCodeService = createOneTimeCodeService({
+    prisma,
+    secret: jwtSecret,
+    now,
+    rateLimiter,
+  });
+  const verificationService = createVerificationService({
+    prisma,
+    mailer,
+    oneTimeCodeService,
+  });
+  const authService = createAuthService({
+    prisma,
+    jwtSecret,
+    now,
+    rateLimiter,
+    verificationService,
+  });
+  const profileService = createProfileService({
+    prisma,
+    mailer,
+    smsSender: createSmsSender({ prisma, now }),
+    rateLimiter,
+    oneTimeCodeService,
+    authService,
+  });
+  const adminService = createAdminService({ prisma });
 
-// WHY one shared prefix: every backend URL starts with /api, so it can never
-// clash with a frontend page URL.
-app.use('/api', healthRoutes);
+  // Adds headers that switch on protections in the browser.
+  app.use(helmet());
+  app.use(express.json());
+  app.use(cookieParser());
 
-module.exports = app;
+  // WHY one shared prefix: every backend URL starts with /api, so it can never
+  // clash with a frontend page URL.
+  app.use('/api', healthRoutes);
+  app.use(
+    '/api/auth',
+    createAuthRoutes({ authService, verificationService, rateLimiter }),
+  );
+  app.use('/api/admin', createAdminRoutes({ authService, adminService }));
+  app.use('/api', createProfileRoutes({ authService, profileService }));
+
+  // Must be last: it handles the errors of everything above.
+  app.use(errorHandler);
+
+  return app;
+}
+
+module.exports = { createApp };

@@ -26,4 +26,10 @@ export default [
     files: ['**/*.test.{js,jsx}', 'tests/**/*.js'],
     languageOptions: { globals: { ...globals.jest, ...globals.node } },
   },
+
+  // Node runs this file, not the browser.
+  {
+    files: ['vite.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ];

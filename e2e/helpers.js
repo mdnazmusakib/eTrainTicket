@@ -1,0 +1,73 @@
+const { randomInt } = require('node:crypto');
+
+const { expect } = require('@playwright/test');
+
+const PASSWORD = 'river-boat-42';
+
+/** Created by backend/tests/helpers/e2eServer.js, only in the test database. */
+const ADMIN = { phone: '01900000000', password: 'only-for-browser-tests' };
+
+/** Every test needs new values, because each of them may be used only once. */
+function createPerson() {
+  const digits = randomInt(10_000_000, 100_000_000);
+
+  return {
+    name: 'Rahim Uddin',
+    email: `rahim${digits}@example.com`,
+    phone: `017${digits}`,
+    nid: `12${digits}`,
+  };
+}
+
+/** Reads the newest code from the fake mailbox of the e2e server. */
+async function readCode(request, email) {
+  const response = await request.get('http://127.0.0.1:3100/test/last-mail', {
+    params: { to: email },
+  });
+  const { text } = await response.json();
+
+  return text.match(/\d{6}/)[0];
+}
+
+async function register(page, person) {
+  await page.goto('/register');
+  await page.getByLabel('Full name').fill(person.name);
+  await page.getByLabel('Email').fill(person.email);
+  await page.getByLabel('Mobile number').fill(person.phone);
+  await page.getByLabel('NID number').fill(person.nid);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Verify your email' }),
+  ).toBeVisible();
+}
+
+async function verifyEmail(page, request, email) {
+  await page.getByLabel('Code').fill(await readCode(request, email));
+  await page.getByRole('button', { name: 'Verify' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Your email is verified' }),
+  ).toBeVisible();
+}
+
+/** Opens the login page and logs in. */
+async function logIn(page, { phone, password = PASSWORD }) {
+  await page.goto('/login');
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+}
+
+module.exports = {
+  ADMIN,
+  PASSWORD,
+  createPerson,
+  logIn,
+  readCode,
+  register,
+  verifyEmail,
+};

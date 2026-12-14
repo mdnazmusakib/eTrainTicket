@@ -1,5 +1,10 @@
 const { defineConfig, devices } = require('@playwright/test');
 
+// WHY own ports: your normal servers use 3000 and 5173 with your development
+// database. These tests must never touch them.
+const BACKEND_URL = 'http://127.0.0.1:3100';
+const FRONTEND_URL = 'http://localhost:5174';
+
 // GitHub Actions sets CI=true. On your own PC it is not set.
 const isCI = Boolean(process.env.CI);
 
@@ -18,7 +23,7 @@ module.exports = defineConfig({
 
   use: {
     // Lets tests write page.goto('/') instead of the full address.
-    baseURL: 'http://localhost:5173',
+    baseURL: FRONTEND_URL,
     // Records every step when a failed test is tried again, to see what went wrong.
     trace: 'on-first-retry',
   },
@@ -28,17 +33,20 @@ module.exports = defineConfig({
   // Playwright starts both servers, waits until each URL answers, and stops them at the end.
   webServer: [
     {
-      command: 'npm start',
+      // The real app with the test database and a fake mailbox.
+      command: 'node tests/helpers/e2eServer.js',
       cwd: '../backend',
-      url: 'http://localhost:3000/api/health',
-      // On your PC, use a server that is already running. CI always starts a fresh one.
-      reuseExistingServer: !isCI,
+      url: `${BACKEND_URL}/api/health`,
+      reuseExistingServer: false,
     },
     {
-      command: 'npm run dev',
+      // The built website, like online. A second "npm run dev" in the same
+      // folder is not allowed while yours is running.
+      command: 'npm run build && npm run preview -- --port 5174 --strictPort',
       cwd: '../frontend',
-      url: 'http://localhost:5173',
-      reuseExistingServer: !isCI,
+      env: { BACKEND_URL },
+      url: FRONTEND_URL,
+      reuseExistingServer: false,
     },
   ],
 });
