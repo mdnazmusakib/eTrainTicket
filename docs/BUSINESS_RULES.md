@@ -281,6 +281,10 @@ Trips that already exist are never changed by a new run. A changed night setting
 | When do the simulated SMS and the dev inbox come? | `SmsLog` and its endpoint in subtask 3, the page in subtask 4 | SMS is first needed when a phone number changes (BR-36). |
 | Redis library? | **`redis`** (the official one) | Maintained by Redis itself. |
 
+### Real emails: BR-28 (2026-12-14)
+
+Development stays with Ethereal. Real delivery through Gmail, with an account only for this project, is set up **before the deployment in P9** (Sakib, 2026-12-14). Render's free plan blocks the email ports 25, 465 and 587, so P9 also checks an email service with an HTTPS API.
+
 ### Still open
 
 None. Every business question from the audit is answered.

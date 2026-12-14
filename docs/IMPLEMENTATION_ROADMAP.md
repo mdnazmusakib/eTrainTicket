@@ -69,7 +69,7 @@ The choices below were approved with the business rules on 2026-12-11. Each one 
 
 | Technology | Needed for | Phase | Status |
 |---|---|---|---|
-| Nodemailer + Ethereal (dev; tests use a fake sender); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo |
+| Nodemailer + Ethereal (dev; tests use a fake sender); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo. P9 also sets up Gmail for real delivery, see BUSINESS_RULES section 4 |
 | Socket.IO | R13, R8.6 | P4 | Approved (BR-29) |
 | node-cron | R3.4, R10.5, R11.2 | P4 | Approved (BR-37) |
 | Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P2 | Approved (BR-31): `redis`, added 2026-12-14 for the rate limits |

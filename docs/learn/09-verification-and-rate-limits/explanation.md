@@ -1,6 +1,6 @@
 # P2 subtask 2: Email codes and rate limits (backend)
 
-**Date:** 2026-12-14 · **Branch:** `feature/user-authentication` · **Requirements:** R1.3, R15.1, R15.3 and the login, register and code part of R15.2 (BR-01, BR-02, BR-31, BR-32); all "In Progress"
+**Date:** 2026-12-14 · **Branch:** `feature/user-authentication` · **Requirements:** R1.3, R15.1, R15.3 and the login, register and code part of R15.2 (BR-01, BR-02, BR-31, BR-32). R1.3, R15.1 and R15.3 are Done (confirmed 2026-12-14)
 
 **Two versions:** [beginner/verification.beginner.js](beginner/verification.beginner.js) and [beginner/rateLimiter.beginner.js](beginner/rateLimiter.beginner.js). They have known security bugs, so use them only for reading.
 
