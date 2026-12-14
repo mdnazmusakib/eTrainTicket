@@ -111,7 +111,7 @@ const DEFAULT_COACH_COUNTS = {
 - **Decision:** Q-45 option B. Follow the feature document's row counts, not the apparent rows in the images.
 - S_CHAIR: **16 rows**, **60 seats**. SNIGDHA: **16 rows**, **55 seats**. Totals must not change.
 - All other layouts follow the document (and the images agree): AC_B 9 × 2 = 18, F_BERTH 11 × 2 = 22, AC_S 11 × 3 = 33, F_SEAT 11 × 3 = 33, F_CHAIR 14 rows = 54, SHOVAN 17 rows = 56.
-- **Grid layouts (U6, answered 2026-12-11).** Sakib explained that the empty places at both ends of a coach are where the **doors** are (each coach has doors at both ends) and each end also has a **washroom**. So all empty places are at the two ends of the coach, never in the middle. Legend: `■` seat, `·` door/washroom area (no seat). Columns: left window, left aisle | right aisle, right window. Seats are numbered front to back, right to left, as in the screenshots (for example `KA-1` is front-right).
+- **Grid layouts (U6, answered 2026-12-11).** Sakib explained that the empty places at both ends of a coach are where the **doors** are (each coach has doors at both ends) and each end also has a **washroom**. So all empty places are at the two ends of the coach, never in the middle. Legend: `■` seat, `·` door/washroom area (no seat). Columns: left window, left aisle | right aisle, right window. Seats are numbered front to back, and inside a row in the direction of that class's screenshot (corrected 2026-12-14, see section 4): **left to right** in SHOVAN, F_CHAIR, AC_B and F_BERTH (for example SHOVAN `KA-1` is front-left); **right to left** in AC_S, F_SEAT, S_CHAIR and SNIGDHA.
 
 ```
 S_CHAIR (16 rows, 60 seats, 4 empty)
@@ -231,6 +231,16 @@ Rounding up happens once, on the fare before the service charge (BR-24).
 | Is a train that departs at exactly 05:00 a night train? | A) No, night ends when 05:00 starts. B) Yes, 05:00 is included. | **A: not a night train.** | It affects only trains 730 and 732, which depart at exactly 05:00 and have no next-day time. Claude recommended A and Sakib accepted it. |
 
 The other edge was already clear: 20:00 itself counts as night, because the approved answer (Q-16) counted 27 trains departing between 20:00 and 05:00, and only that reading gives 27. Result: **32 night trains**, 90 day trains. No rule changed.
+
+### Correction of BR-45: direction of the seat numbers (2026-12-14)
+
+The old text said that all coaches are numbered right to left "as in the screenshots", with `KA-1` front-right. Enlarged, the screenshots show the opposite for SHOVAN, F_CHAIR, AC_B and F_BERTH.
+
+| Question | Options | Choice (Sakib, 2026-12-14) | Reason |
+|---|---|---|---|
+| Which way do the numbers run inside a row? | A) Per class, as in its screenshot. B) Right to left in every coach. | **A: "Follow the screenshots class by class."** | It matches the screenshots. The cost is one setting per layout. |
+
+Row counts, totals and empty places of BR-45 did not change. Because S_CHAIR and SNIGDHA have 16 rows here, some of their seats have a different place than in the images.
 
 ### Still open
 

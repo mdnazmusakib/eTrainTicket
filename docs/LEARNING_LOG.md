@@ -69,3 +69,14 @@ Full explanation: [docs/learn/05-database-reference-data/explanation.md](learn/0
 - **Integration tests:** a real, separate test database; Jest projects and `globalSetup`
 - **CI service container:** a temporary PostgreSQL for one job
 - **`overrides`:** force a fixed version of a package that another package brings
+
+## Task 6 (2026-12-14): seat layouts (P1 subtask 2)
+
+Full explanation: [docs/learn/06-seat-layouts/explanation.md](learn/06-seat-layouts/explanation.md)
+
+- **Data-driven code:** differences live in data (pictures), not in `if` statements
+- **Factory pattern:** one function builds every coach grid
+- **`Object.freeze`:** protect shared settings from changes
+- **`Object.hasOwn`:** a safe check for a key that comes from outside
+- **Table tests:** `describe.each` and `it.each`
+- **Independent expected values:** tests must not copy the code's own data

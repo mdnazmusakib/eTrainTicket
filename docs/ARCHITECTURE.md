@@ -67,7 +67,7 @@ eTrainTicket/
 │  │  ├─ controllers/           # read req, call one service, send res
 │  │  ├─ services/              # business rules and transactions
 │  │  ├─ repositories/          # all Prisma / SQL
-│  │  ├─ domain/                # PURE functions: fare, segments, quota, refundPolicy, bookingStateMachine, seatLayouts, nightTrain, salesWindow
+│  │  ├─ domain/                # PURE functions: fare, segments, quota, refundPolicy, bookingStateMachine, coachClasses, seatLayouts, nightTrain, salesWindow
 │  │  ├─ adapters/              # payment (sslcommerz, fake), email (nodemailer), sms (simulated), refundSettlement (simulated)
 │  │  ├─ middleware/            # auth, requireRole, requireVerified, validate(zod), rateLimit, idempotency, errorHandler
 │  │  ├─ validators/            # Zod request schemas
