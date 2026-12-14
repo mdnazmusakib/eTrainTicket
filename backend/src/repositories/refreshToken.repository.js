@@ -22,6 +22,25 @@ function findToken(db, tokenHash) {
 }
 
 /**
+ * Lets only one transaction at a time work with the tokens of this login. The
+ * others wait here until it ends.
+ *
+ * WHY raw SQL: Prisma has no command for "FOR UPDATE". WHY "ORDER BY": two
+ * transactions that lock the same rows in another order could wait for each
+ * other forever.
+ *
+ * @param {Db} db must be a transaction, because the lock ends with it
+ * @param {string} sessionId
+ */
+function lockSession(db, sessionId) {
+  return db.$queryRaw`
+    SELECT id FROM "RefreshToken"
+    WHERE "sessionId" = ${sessionId}::uuid
+    ORDER BY id
+    FOR UPDATE`;
+}
+
+/**
  * Marks a token as replaced by a new one.
  *
  * WHY the condition "revokedAt: null" is inside the update: when several
@@ -83,6 +102,7 @@ module.exports = {
   deleteSession,
   findToken,
   insertToken,
+  lockSession,
   revokeToken,
   wasReplacedSince,
 };

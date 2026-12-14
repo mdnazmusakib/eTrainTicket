@@ -1,3 +1,5 @@
+const { setTimeout: sleep } = require('node:timers/promises');
+
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
@@ -44,6 +46,23 @@ describe('/api/auth', () => {
   const cookieLine = (response) => response.headers['set-cookie'][0];
   const refreshTokenOf = (response) =>
     cookieLine(response).match(/^refreshToken=([^;]*)/)[1];
+
+  /** Supertest sends a request only when someone waits for it. This sends it now. */
+  const send = (pending) => pending.then((response) => response);
+
+  /** Waits until a request is waiting for a locked row. */
+  async function waitUntilBlocked(tx) {
+    const countBlocked = async () => {
+      const [{ count }] = await tx.$queryRaw`
+        SELECT count(*)::int AS count FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+
+      return count;
+    };
+    while ((await countBlocked()) === 0) {
+      await sleep(20);
+    }
+  }
 
   beforeAll(() => {
     prisma = createTestClient();
@@ -444,31 +463,34 @@ describe('/api/auth', () => {
       expect((await refresh(refreshTokenOf(laptop))).status).toBe(200);
     });
 
-    it('also ends a login that another tab is refreshing right now', async () => {
+    it.each([
+      ['for the first time', false],
+      ['again, seconds after another tab', true],
+    ])('waits for a tab that uses the token %s', async (_, isUsed) => {
       await register(RAHIM);
-      const cookie = `refreshToken=${refreshTokenOf(await login(RAHIM))}`;
-      const oldRow = await prisma.refreshToken.findFirst();
-      let logout;
+      const token = refreshTokenOf(await login(RAHIM));
+      if (isUsed) {
+        await refresh(token);
+      }
+      let refreshing;
+      let loggingOut;
 
-      // Plays the refresh of the other tab, step by step. The logout arrives
-      // in the middle, after the old row is locked and before the new one exists.
+      // While the user row is locked, no new token of this user can be saved. So
+      // the refresh stops in the middle, and the logout arrives exactly then.
       await prisma.$transaction(async (tx) => {
-        await tx.refreshToken.update({
-          where: { id: oldRow.id },
-          data: { revokedAt: currentTime },
-        });
-        // then() sends the request now, and not only at the await below.
-        logout = post('/logout')
-          .set('Cookie', cookie)
-          .then((response) => response);
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        await tx.refreshToken.create({
-          data: { ...oldRow, id: undefined, tokenHash: 'f'.repeat(64) },
-        });
+        await tx.$queryRaw`SELECT id FROM "User" FOR UPDATE`;
+        refreshing = send(refresh(token));
+        await waitUntilBlocked(tx);
+        loggingOut = send(
+          post('/logout').set('Cookie', `refreshToken=${token}`),
+        );
+        await sleep(500);
       });
 
-      expect((await logout).status).toBe(204);
-      expect(await prisma.refreshToken.count()).toBe(0);
+      const { status, body } = await refreshing;
+      expect(status).toBe(200);
+      expect((await loggingOut).status).toBe(204);
+      expect((await me(body.accessToken)).status).toBe(401);
     });
 
     it('answers 204 even when nobody is logged in', async () => {

@@ -60,7 +60,9 @@ No new packages.
 
 ### A refresh and a logout at the same moment
 
-A second tab may refresh in the same moment as the logout. Its new row could appear just after the delete, and the login would be back. So `logout` first changes the old row, and then deletes. The database lets only one request change a row, so the logout waits until the refresh is finished, and then deletes the new row too.
+A second tab may refresh in the same moment as the logout. Its new row could appear just after the delete, and the login would be back. So `refresh` and `logout` both call `lockSession` first. It locks all rows of this login (`SELECT ... FOR UPDATE`), and the other one must wait until the first is finished. If the refresh was first, the logout then also deletes the new row.
+
+**This was a bug in the first version (fixed on 2026-12-15).** There, the logout only waited when it had to change the old row. But a token that another tab used in the last 10 seconds is already changed, so the logout did not wait, and one tab could stay logged in. It happened about once in 150 tries. So the same test passed after the push and probably failed in the pull request. A test that fails only sometimes is often a real bug, so never just run it again.
 
 The other order is also possible: the logout is faster, and the refresh finds no row. Before, this looked like a stolen token, and **all** devices were logged out. Now the server checks first if the row still exists.
 
@@ -101,7 +103,7 @@ The browser tests now use the **built** website (`vite build`). Vite allows only
 | `npm test` in `e2e/` | 7 passed, also in a clean copy without `.env` |
 | 11 bugs planted on purpose | First 9 caught. I improved two tests, and then the last 2 were caught too |
 
-The two missed bugs were useful. One showed that no test looked for a wrong "saved" text next to an error. The other one was the race between logout and refresh: ten random tries did not hit the right moment. The new test plays the refresh step by step, so it hits the moment every time.
+The two missed bugs were useful. One showed that no test looked for a wrong "saved" text next to an error. The other one was the race between logout and refresh: ten random tries did not hit the right moment. The new test locks the user row, so the refresh stops in the middle and the test hits the moment every time.
 
 ## 8. What is not finished
 

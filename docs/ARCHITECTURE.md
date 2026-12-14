@@ -527,7 +527,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-27 | Rate limits fall back to a small store in memory while Redis is down, instead of no limits. With several servers, each one counts alone during that time (Sakib, 2026-12-14) | 14 |
 | AD-28 | A replaced refresh token works 10 more seconds. Cost: a thief is not noticed in these 10 seconds. The logout deletes its token, so it cannot come back (Sakib, 2026-12-14) | 9 |
 | AD-29 | Browser tests start their own servers on ports 3100 and 5174 with the test database and a fake mailbox (`backend/tests/helpers/e2eServer.js`). The mailbox is not in `src/`, so it can never go online (2026-12-15) | 12 |
-| AD-30 | Each login has a `sessionId` in its refresh tokens and access tokens. The auth check needs an open row with it, so a logout ends all tokens of this login at once. The check is part of the user query, so it costs no extra query (Sakib, 2026-12-15) | 9 |
+| AD-30 | Each login has a `sessionId` in its refresh tokens and access tokens. The auth check needs an open row with it, so a logout ends all tokens of this login at once. The check is part of the user query, so it costs no extra query. Refresh and logout lock the rows of the login first (`SELECT ... FOR UPDATE`), so a logout never misses a new token (Sakib, 2026-12-15) | 9 |
 | AD-31 | Open tabs tell each other about login and logout with `BroadcastChannel`. It is only for comfort; AD-30 is the protection. No replacement for old browsers (2026-12-15) | 6, 9 |
 
 ## 18. Open points

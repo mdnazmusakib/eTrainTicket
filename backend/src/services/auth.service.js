@@ -145,6 +145,8 @@ function createAuthService({
 
     // WHY a transaction: if saving the new token fails, the old one still works.
     const newToken = await prisma.$transaction(async (tx) => {
+      // WHY a lock: a logout must not miss the new token that is saved below.
+      await refreshTokenRepository.lockSession(tx, sessionId);
       const graceStart = now().getTime() - REFRESH_GRACE_SECONDS * 1000;
       const isAllowed =
         (await refreshTokenRepository.revokeToken(tx, tokenHash, now())) ||
@@ -201,9 +203,9 @@ function createAuthService({
     }
 
     await prisma.$transaction(async (tx) => {
-      // WHY first: it waits for a refresh of another tab that is still running.
-      // Its new token would otherwise appear just after the delete.
-      await refreshTokenRepository.revokeToken(tx, tokenHash, now());
+      // Waits for a refresh of another tab that is still running. Its new token
+      // would otherwise appear just after the delete.
+      await refreshTokenRepository.lockSession(tx, saved.sessionId);
       await refreshTokenRepository.deleteSession(tx, saved.sessionId);
     });
   }
