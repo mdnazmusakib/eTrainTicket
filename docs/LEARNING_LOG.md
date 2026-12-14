@@ -41,3 +41,15 @@ Full explanation: [docs/learn/03-frontend-foundation/explanation.md](learn/03-fr
 - **Frontend tests:** React Testing Library, jsdom, Babel, fake `fetch`, `getBy` vs `findBy`
 - **Mutation check:** break the code on purpose to prove a test can fail
 - **`.gitattributes`:** the same line endings on every computer
+
+## Task 4 (2026-12-14): browser tests, CI, README (end of P0)
+
+Full explanation: [docs/learn/04-ci-and-e2e/explanation.md](learn/04-ci-and-e2e/explanation.md)
+
+- **End-to-end tests:** Playwright, a real browser with the real backend, `webServer`, trace
+- **CI vs CD:** check every change vs publish it
+- **GitHub Actions:** workflow, trigger, job, step, runner, artifact, `needs`, `permissions`
+- **`npm ci` vs `npm install`:** exactly the lock file vs possibly newer versions
+- **`npm audit`:** known security problems and severity levels
+- **Branch protection:** GitHub enforces pull requests and green checks
+- **Git flow:** one branch per main task, one pull request into `dev`
