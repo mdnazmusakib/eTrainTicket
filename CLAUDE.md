@@ -57,24 +57,31 @@ Also save the explanation to `docs/learn/NN-task-name/explanation.md`.
 ### Branches
 - `main`: stable branch. Only fully completed, tested and verified code. Never work on it directly.
 - `dev`: primary development branch. All ongoing development and integration happens here.
-- `feature/<feature-name>`: one branch per feature, always created from the latest `dev`. Never from `main`.
+- `feature/<feature-name>`: one branch per MAIN task, always created from the latest `dev`. Never from `main`.
+- Subtasks do NOT get their own branches. All subtask commits go onto the main task's feature branch, and that branch gets ONE pull request into `dev`.
+
+### Who does what
+- **Claude** creates the approved feature branch, changes files, and runs tests and checks.
+- **I (Sakib)** stage, commit, push, merge, and open pull requests. I also run `git pull`.
+- Claude NEVER stages, commits, pushes, force-pushes, merges or opens a pull request, even if I approved the task.
 
 ### Feature flow
-1. Check `git status` and the current branch. Switch to `dev` and update it to the latest version.
-2. Create `feature/<feature-name>` from `dev`.
-3. Build the feature in small subtasks (see section 4). Test and review each subtask before the next one.
-4. When the whole feature is complete and all required tests pass, ask for approval to merge it into `dev`.
-5. After the merge, verify the integrated feature on `dev` (run the full test suite).
-6. Only I decide when `dev` is stable enough to go to `main`. Merging `dev` into `main` and pushing `main` happen only after my explicit approval.
+1. Claude checks `git status`, the current branch, and that local `dev` matches GitHub. If it does not match, Claude asks me to run `git switch dev` and `git pull`.
+2. After I approve the main task, Claude creates `feature/<feature-name>` from `dev`.
+3. Claude builds the task on that one branch, in small subtasks (see section 4). Each subtask is tested and reviewed before the next one.
+4. When a subtask or the whole task is ready and its tests pass, Claude hands over:
+   - a Conventional Commit message
+   - the exact `git add` and `git commit` commands
+   - the exact `git push` command and the target branch
+5. I commit and push. When the whole main task is complete, I open one pull request into `dev` and merge it.
+6. After the merge, I pull `dev`, and Claude verifies the integrated feature there (full test suite).
+7. Only I decide when `dev` is stable enough to go to `main`. I merge it through a pull request.
 
 ### Hard rules
 - Never work directly on `main`.
 - Never merge a feature branch into `main`.
-- Never merge or push `dev` into `main` automatically.
-- Never merge anything without my explicit approval.
-- Never commit without my approval. Never push anything without my explicit approval.
 - Never overwrite, reset, stash away or discard my uncommitted work. If the working tree is not clean, stop and ask me.
-- Never commit secrets, `.env` files or credentials. Keep `.env.example` updated.
+- Never put secrets, `.env` files or credentials into a commit command. Keep `.env.example` updated.
 
 ### Before every Git operation
 - Run `git status` and show the current branch.
