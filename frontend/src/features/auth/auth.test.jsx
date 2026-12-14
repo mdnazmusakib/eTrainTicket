@@ -1,53 +1,23 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { screen } from '@testing-library/react';
 
-import { countCalls, fakeBackend } from '../../../tests/fakeBackend';
-import { AuthProvider } from '../../context/AuthContext';
-import AppRoutes from '../../routes/AppRoutes';
+import { countCalls } from '../../../tests/fakeBackend';
+import {
+  PASSWORD,
+  RAHIM,
+  asGuest,
+  asUser,
+  clickButton,
+  clickLink,
+  error,
+  fill,
+  heading,
+  open,
+  session,
+} from '../../../tests/openApp';
 
 const realFetch = global.fetch;
-
-const RAHIM = {
-  id: 1,
-  name: 'Rahim Uddin',
-  email: 'rahim@example.com',
-  phone: '01712345678',
-  role: 'USER',
-  isVerified: true,
-};
 const UNVERIFIED = { ...RAHIM, isVerified: false };
-const PASSWORD = 'river-boat-42';
 
-const session = (user) => [200, { accessToken: `token-${user.id}`, user }];
-const error = (status, message, details) => [
-  status,
-  { error: { code: 'TEST', message, details } },
-];
-const asGuest = { 'POST /auth/refresh': () => error(401, 'Please log in.') };
-const asUser = (user) => ({ 'POST /auth/refresh': () => session(user) });
-
-/** Opens the whole app at this URL, with a fake backend. */
-function open(url, routes) {
-  fakeBackend({ 'GET /health': () => [200, { status: 'ok' }], ...routes });
-  render(
-    <MemoryRouter initialEntries={[url]}>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </MemoryRouter>,
-  );
-}
-
-const heading = (name) => screen.findByRole('heading', { name });
-const clickButton = (name) =>
-  fireEvent.click(screen.getByRole('button', { name }));
-const clickLink = (name) => fireEvent.click(screen.getByRole('link', { name }));
-/** @param {Record<string, string>} values label -> text */
-function fill(values) {
-  for (const [label, value] of Object.entries(values)) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  }
-}
 const fillLogin = (password = PASSWORD) =>
   fill({ 'Mobile number': RAHIM.phone, Password: password });
 const fillRegister = () =>

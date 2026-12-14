@@ -153,7 +153,7 @@ frontend/src/
 ├─ context/AuthContext.jsx    # current user + access token (in memory only)
 ├─ hooks/                     # useSearch, useSeatMap, useHoldCountdown, useSocketRoom
 ├─ features/                  # one folder per area: auth, search, trainInfo, seatMap, checkout, tickets, profile,
-│                             #   feedback, verifyTicket, admin, organizer, counter, tte, devInbox
+│                             #   feedback, verifyTicket, admin, organizer, counter, tte, sms
 ├─ components/                # shared UI: Button, Input, Modal, Badge, SeatLegend, ErrorMessage
 └─ utils/                     # money formatting (paisa → "371 BDT"), dates in Asia/Dhaka, masking
 ```
@@ -188,7 +188,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. Built: the first 3 columns; the others follow (AD-20) |
 | | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
-| | `RefreshToken` | `userId`, `tokenHash` unique, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
+| | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
 | Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25) |
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
@@ -361,11 +361,11 @@ Confirmation always locks the booking first:
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
 - **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`; each user reads only their own messages, AD-25). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
-- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub` and `version`; the role is not inside, AD-21, AD-26) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
+- **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `sid` and `version`; the role is not inside, AD-21, AD-26) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
 - **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. The old one works 10 more seconds, for two tabs or a lost answer (AD-28). If it is used after that, all of that user's logins end (stolen-token detection). Changing the password also ends all other logins (R21.2). Both raise `User.tokenVersion`, so old access tokens stop at once (AD-26).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
 - **Authorization (R1.6–R1.8, BR-05):**
-  - `auth` middleware: verifies the JWT and reads the user → 401 if the token is missing, invalid, expired or has an old version, or the user is deleted.
+  - `auth` middleware: verifies the JWT and reads the user → 401 if the token is missing, invalid, expired or has an old version, or this login has ended (AD-30), or the user is deleted.
   - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It uses the role that `auth` has just read from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
@@ -527,6 +527,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-27 | Rate limits fall back to a small store in memory while Redis is down, instead of no limits. With several servers, each one counts alone during that time (Sakib, 2026-12-14) | 14 |
 | AD-28 | A replaced refresh token works 10 more seconds. Cost: a thief is not noticed in these 10 seconds. The logout deletes its token, so it cannot come back (Sakib, 2026-12-14) | 9 |
 | AD-29 | Browser tests start their own servers on ports 3100 and 5174 with the test database and a fake mailbox (`backend/tests/helpers/e2eServer.js`). The mailbox is not in `src/`, so it can never go online (2026-12-15) | 12 |
+| AD-30 | Each login has a `sessionId` in its refresh tokens and access tokens. The auth check needs an open row with it, so a logout ends all tokens of this login at once. The check is part of the user query, so it costs no extra query (Sakib, 2026-12-15) | 9 |
+| AD-31 | Open tabs tell each other about login and logout with `BroadcastChannel`. It is only for comfort; AD-30 is the protection. No replacement for old browsers (2026-12-15) | 6, 9 |
 
 ## 18. Open points
 

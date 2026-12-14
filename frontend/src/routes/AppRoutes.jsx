@@ -1,14 +1,17 @@
 import { Route, Routes } from 'react-router';
 
 import Layout from '../components/Layout';
+import AdminPage from '../features/admin/AdminPage';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
+import ProfilePage from '../features/profile/ProfilePage';
+import SmsPage from '../features/sms/SmsPage';
 import ComingSoonPage from '../features/staff/ComingSoonPage';
-import { STAFF_PORTALS } from '../features/staff/staffPortals';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
+import { ROLE_PAGES } from './rolePages';
 
 /** The route table: which page belongs to which URL, and who may open it. */
 export default function AppRoutes() {
@@ -24,9 +27,20 @@ export default function AppRoutes() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/verify-email" element={<VerifyEmailPage />} />
-          {Object.entries(STAFF_PORTALS).map(([role, { path, title }]) => (
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/sms" element={<SmsPage />} />
+          {Object.entries(ROLE_PAGES).map(([role, { path, title }]) => (
             <Route key={role} element={<RoleRoute role={role} />}>
-              <Route path={path} element={<ComingSoonPage title={title} />} />
+              <Route
+                path={path}
+                element={
+                  role === 'ADMIN' ? (
+                    <AdminPage />
+                  ) : (
+                    <ComingSoonPage title={title} />
+                  )
+                }
+              />
             </Route>
           ))}
         </Route>

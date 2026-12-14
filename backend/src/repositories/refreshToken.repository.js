@@ -4,7 +4,7 @@
 
 /**
  * @param {Db} db
- * @param {{ userId: number, tokenHash: string, tokenVersion: number, expiresAt: Date }} data
+ * @param {{ userId: number, sessionId: string, tokenHash: string, tokenVersion: number, expiresAt: Date }} data
  */
 function insertToken(db, data) {
   return db.refreshToken.create({ data });
@@ -57,14 +57,15 @@ async function wasReplacedSince(db, tokenHash, since) {
 }
 
 /**
- * Ends one login. WHY the row is deleted: a replaced token works a few more
- * seconds, but a token must not work after the logout.
+ * Ends one login: its refresh tokens and its access tokens. WHY the rows are
+ * deleted: a replaced token works a few more seconds, but nothing may work after
+ * the logout.
  *
  * @param {Db} db
- * @param {string} tokenHash
+ * @param {string} sessionId
  */
-function deleteToken(db, tokenHash) {
-  return db.refreshToken.deleteMany({ where: { tokenHash } });
+function deleteSession(db, sessionId) {
+  return db.refreshToken.deleteMany({ where: { sessionId } });
 }
 
 /**
@@ -79,7 +80,7 @@ function deleteAllTokens(db, userId) {
 
 module.exports = {
   deleteAllTokens,
-  deleteToken,
+  deleteSession,
   findToken,
   insertToken,
   revokeToken,

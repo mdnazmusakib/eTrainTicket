@@ -1,13 +1,12 @@
 const express = require('express');
 const request = require('supertest');
 
-const { createAccessToken } = require('../../src/lib/tokens');
 const { createAuth } = require('../../src/middleware/auth');
 const { errorHandler } = require('../../src/middleware/errorHandler');
 const { requireRole } = require('../../src/middleware/requireRole');
 const { createAuthService } = require('../../src/services/auth.service');
 const { createTestClient } = require('../helpers/testDatabase');
-const { PEOPLE, insertUser } = require('../helpers/testUsers');
+const { PEOPLE, bearer, insertUser } = require('../helpers/testUsers');
 
 const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
 
@@ -20,7 +19,7 @@ describe('a staff route (R1.7)', () => {
 
   const openStaffPage = (token) => {
     const call = request(app).get('/staff');
-    return token ? call.set('Authorization', `Bearer ${token}`) : call;
+    return token ? call.set('Authorization', token) : call;
   };
   const setRole = (role) =>
     prisma.user.update({ where: { id: user.id }, data: { role } });
@@ -71,13 +70,13 @@ describe('a staff route (R1.7)', () => {
     ['TTE', 200],
   ])('answers the role %s with %i', async (role, status) => {
     await setRole(role);
-    const token = createAccessToken(user, JWT_SECRET, new Date());
+    const token = bearer(user.id, new Date());
 
     expect((await openStaffPage(token)).status).toBe(status);
   });
 
   it('follows a role change at once, with the same token', async () => {
-    const token = createAccessToken(user, JWT_SECRET, new Date());
+    const token = bearer(user.id, new Date());
 
     await setRole('TTE');
     expect((await openStaffPage(token)).status).toBe(200);

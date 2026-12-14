@@ -2,12 +2,27 @@ const express = require('express');
 
 const { createApp } = require('../../src/app');
 const { loadEnv } = require('../../src/config/loadEnv');
-const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
+const { seedAdmin } = require('../../src/services/seedAdmin.service');
 const migrateTestDatabase = require('./migrateTestDatabase');
 const { JWT_SECRET } = require('./testApp');
 const { createTestClient } = require('./testDatabase');
 
 const PORT = 3100;
+
+/** Fictional. This account exists only in the test database. */
+const ADMIN = {
+  name: 'Test Admin',
+  email: 'admin@example.com',
+  phone: '01900000000',
+  nid: '1000000000',
+  password: 'only-for-browser-tests',
+};
+
+/**
+ * No limits here: all browser tests come from one IP address, so they would
+ * block each other. rateLimit.test.js checks the limits.
+ */
+const NO_LIMITS = { hit: async () => 0, clear: async () => {} };
 
 /**
  * The server for the browser tests: the real app with the test database and a
@@ -22,6 +37,7 @@ async function startE2eServer() {
 
   const prisma = createTestClient();
   await prisma.user.deleteMany();
+  await seedAdmin(prisma, ADMIN);
 
   const mails = [];
   const app = express();
@@ -33,7 +49,7 @@ async function startE2eServer() {
       prisma,
       jwtSecret: JWT_SECRET,
       mailer: { send: async (mail) => mails.push(mail) },
-      windowStore: createMemoryWindowStore(),
+      windowStore: NO_LIMITS,
     }),
   );
 

@@ -1,3 +1,5 @@
+const crypto = require('node:crypto');
+
 const {
   RATE_LIMITS,
   REFRESH_GRACE_SECONDS,
@@ -38,15 +40,14 @@ function createAuthService({
    * Saves a new refresh token and returns the real one, which is not stored.
    *
    * @param {object} db
-   * @param {{ id: number, tokenVersion: number }} user with the version from the
-   *   moment when the password was checked. So a login that is still running
-   *   during a password change is invalid from the start.
+   * @param {{ userId: number, tokenVersion: number, sessionId: string }} login with
+   *   the version from the moment when the password was checked. So a login that
+   *   is still running during a password change is invalid from the start.
    */
-  async function issueRefreshToken(db, { id, tokenVersion }) {
+  async function issueRefreshToken(db, login) {
     const refreshToken = createRefreshToken();
     await refreshTokenRepository.insertToken(db, {
-      userId: id,
-      tokenVersion,
+      ...login,
       tokenHash: hashRefreshToken(refreshToken),
       expiresAt: new Date(now().getTime() + REFRESH_TOKEN_MS),
     });
@@ -55,12 +56,17 @@ function createAuthService({
   }
 
   /** What the app needs after a login or a refresh. */
-  async function toSession(user, refreshToken) {
+  async function toSession(login, refreshToken) {
     return {
-      accessToken: createAccessToken(user, jwtSecret, now()),
+      accessToken: createAccessToken(login, jwtSecret, now()),
       refreshToken,
-      user: await getUser(user.id),
+      user: await getUser(login.userId),
     };
+  }
+
+  /** A new login on one device. */
+  function startLogin(userId, tokenVersion) {
+    return { userId, tokenVersion, sessionId: crypto.randomUUID() };
   }
 
   /**
@@ -109,7 +115,8 @@ function createAuthService({
     // Only wrong logins count.
     await rateLimiter.reset(RATE_LIMITS.WRONG_LOGIN, `phone:${phone}`);
 
-    return toSession(user, await issueRefreshToken(prisma, user));
+    const newLogin = startLogin(user.id, user.tokenVersion);
+    return toSession(newLogin, await issueRefreshToken(prisma, newLogin));
   }
 
   /**
@@ -133,7 +140,8 @@ function createAuthService({
     if (saved.tokenVersion !== saved.user.tokenVersion) {
       throw new UnauthorizedError();
     }
-    const user = { id: saved.userId, tokenVersion: saved.tokenVersion };
+    const { userId, tokenVersion, sessionId } = saved;
+    const sameLogin = { userId, tokenVersion, sessionId };
 
     // WHY a transaction: if saving the new token fails, the old one still works.
     const newToken = await prisma.$transaction(async (tx) => {
@@ -146,18 +154,25 @@ function createAuthService({
           new Date(graceStart),
         ));
 
-      return isAllowed ? issueRefreshToken(tx, user) : null;
+      return isAllowed ? issueRefreshToken(tx, sameLogin) : null;
     });
 
     if (!newToken) {
-      // Two people have this token, and we cannot know who is the thief. So
-      // everyone must log in again. WHY outside the transaction: the error
-      // below would undo it.
-      await endAllLogins(prisma, user.id);
+      // A logout in this moment deletes the token. That is not a thief.
+      const isReused = await refreshTokenRepository.findToken(
+        prisma,
+        tokenHash,
+      );
+      if (isReused) {
+        // Two people have this token, and we cannot know who is the thief. So
+        // everyone must log in again. WHY outside the transaction: the error
+        // below would undo it.
+        await endAllLogins(prisma, userId);
+      }
       throw new UnauthorizedError();
     }
 
-    return toSession(user, newToken);
+    return toSession(sameLogin, newToken);
   }
 
   /**
@@ -173,23 +188,30 @@ function createAuthService({
   }
 
   /**
-   * Ends this login. Other devices stay logged in.
+   * Ends this login in every tab, at once. Other devices stay logged in.
    *
    * @param {string} [refreshToken]
    */
   async function logout(refreshToken) {
-    if (refreshToken) {
-      await refreshTokenRepository.deleteToken(
-        prisma,
-        hashRefreshToken(refreshToken),
-      );
+    const tokenHash = refreshToken && hashRefreshToken(refreshToken);
+    const saved =
+      tokenHash && (await refreshTokenRepository.findToken(prisma, tokenHash));
+    if (!saved) {
+      return;
     }
+
+    await prisma.$transaction(async (tx) => {
+      // WHY first: it waits for a refresh of another tab that is still running.
+      // Its new token would otherwise appear just after the delete.
+      await refreshTokenRepository.revokeToken(tx, tokenHash, now());
+      await refreshTokenRepository.deleteSession(tx, saved.sessionId);
+    });
   }
 
   /**
    * @param {string} [accessToken]
    * @returns {Promise<{ id: number, role: string, isVerified: boolean }>}
-   * @throws {UnauthorizedError} also when the password has changed since the login
+   * @throws {UnauthorizedError} also after the logout, or when the password has changed
    */
   async function identify(accessToken) {
     const token = accessToken && readAccessToken(accessToken, jwtSecret, now());
@@ -197,7 +219,7 @@ function createAuthService({
       throw new UnauthorizedError();
     }
 
-    const user = await userRepository.findTokenOwner(prisma, token.userId);
+    const user = await userRepository.findTokenOwner(prisma, token);
     if (!user || user.tokenVersion !== token.tokenVersion) {
       throw new UnauthorizedError();
     }
@@ -250,11 +272,11 @@ function createAuthService({
       // Someone who knew the old password may have started a change.
       await otpRepository.deleteChangeCodes(tx, userId);
 
-      const user = { id: userId, tokenVersion };
-      return { user, refreshToken: await issueRefreshToken(tx, user) };
+      const login = startLogin(userId, tokenVersion);
+      return { login, refreshToken: await issueRefreshToken(tx, login) };
     });
 
-    return toSession(session.user, session.refreshToken);
+    return toSession(session.login, session.refreshToken);
   }
 
   return {

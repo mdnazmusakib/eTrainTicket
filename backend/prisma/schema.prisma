@@ -151,10 +151,13 @@ model User {
   smsLogs       SmsLog[]
 }
 
-/// One login on one device. Every refresh replaces the row's token with a new row.
+/// Every refresh adds a new row. The rows of one login share the sessionId.
 model RefreshToken {
   id           Int       @id @default(autoincrement())
   userId       Int
+  /// One login on one device. The access token contains it too, so a logout can
+  /// end both kinds of tokens at once.
+  sessionId    String    @db.Uuid
   /// Only a hash, so a stolen copy of this table cannot be used to log in.
   tokenHash    String    @unique
   expiresAt    DateTime  @db.Timestamptz(3)
@@ -167,6 +170,8 @@ model RefreshToken {
 
   // "Revoke all logins of this user"
   @@index([userId])
+  // "Is this login still open?", asked on every request
+  @@index([sessionId])
 }
 
 /// What a one-time code is for.

@@ -320,6 +320,12 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | Can the demo admin become a real one later? | **Yes.** In the app: name, email, phone and password can change (the pages come in part 3). For a new online database: put the real values into the server's settings before the first seed. The NID stays fictional. | Real values never go into Git or the README (BR-49). |
 | When are the other database tasks done? | **In P8 and P9.** They are free: DB2 to DB6 in `REQUIREMENTS_TRACE.md`. | They matter only online. |
 
+### Logout in all tabs: BR-04 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| What happens to other open tabs after a logout? | **They are logged out at once.** The server refuses the old access token, and the tabs tell each other. Other devices stay logged in. BR-04 itself does not change. | Before, another tab could work up to 15 more minutes. |
+
 ### Still open
 
 None. Every business question from the audit is answered.

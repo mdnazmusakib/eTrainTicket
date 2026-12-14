@@ -160,3 +160,15 @@ Full explanation: [docs/learn/12-login-pages/explanation.md](learn/12-login-page
 - **Single flight:** requests that fail together share one refresh
 - **Grace period:** an old refresh token works 10 more seconds, for two tabs
 - **Fake mailbox:** the browser test reads the email code without a real email
+
+## Task 13 (2026-12-15): logout in all tabs and account pages (P2 subtask 4, part 3)
+
+Full explanation: [docs/learn/13-account-pages/explanation.md](learn/13-account-pages/explanation.md)
+
+- **Session id:** one random number connects all tokens of one login, so a logout ends them all
+- **`BroadcastChannel`:** tabs of one website send each other messages, free and built in
+- **Comfort or protection:** the message is comfort, the check on the server is the protection
+- **Race between logout and refresh:** change the row first, then delete, so nothing appears afterwards
+- **`undefined` in a Prisma filter:** it means "no condition", so check the value first
+- **Two-step change:** the old value counts until the code is right
+- **`key` in React:** a new key gives a fresh component

@@ -396,6 +396,81 @@ describe('/api/auth', () => {
       expect((await refresh(phoneToken)).status).toBe(401);
     });
 
+    it('stops the access token of this login at once, and no other one', async () => {
+      await register(RAHIM);
+      const phone = await login(RAHIM);
+      const laptop = await login(RAHIM);
+      // Two tabs on the phone. Each one refreshed, so each has its own tokens.
+      const firstTab = await refresh(refreshTokenOf(phone));
+      const secondTab = await refresh(refreshTokenOf(phone));
+
+      await post('/logout').set(
+        'Cookie',
+        `refreshToken=${refreshTokenOf(secondTab)}`,
+      );
+
+      for (const tab of [phone, firstTab, secondTab]) {
+        expect((await me(tab.body.accessToken)).status).toBe(401);
+        expect((await refresh(refreshTokenOf(tab))).status).toBe(401);
+      }
+      expect((await me(laptop.body.accessToken)).status).toBe(200);
+      expect((await refresh(refreshTokenOf(laptop))).status).toBe(200);
+    });
+
+    it('wins against refreshes of other tabs at the same moment', async () => {
+      await register(RAHIM);
+      const laptop = await login(RAHIM);
+
+      for (let round = 0; round < 10; round += 1) {
+        const phone = await login(RAHIM);
+        currentTime = new Date(currentTime.getTime() + 60_000);
+        const token = refreshTokenOf(phone);
+
+        const [, , ...answers] = await Promise.all([
+          post('/logout').set('Cookie', `refreshToken=${token}`),
+          null,
+          refresh(token),
+          refresh(token),
+          refresh(token),
+        ]);
+
+        for (const { status, body } of answers) {
+          if (status === 200) {
+            expect((await me(body.accessToken)).status).toBe(401);
+          }
+        }
+      }
+      // It was no false alarm: the other device is still logged in.
+      expect((await refresh(refreshTokenOf(laptop))).status).toBe(200);
+    });
+
+    it('also ends a login that another tab is refreshing right now', async () => {
+      await register(RAHIM);
+      const cookie = `refreshToken=${refreshTokenOf(await login(RAHIM))}`;
+      const oldRow = await prisma.refreshToken.findFirst();
+      let logout;
+
+      // Plays the refresh of the other tab, step by step. The logout arrives
+      // in the middle, after the old row is locked and before the new one exists.
+      await prisma.$transaction(async (tx) => {
+        await tx.refreshToken.update({
+          where: { id: oldRow.id },
+          data: { revokedAt: currentTime },
+        });
+        // then() sends the request now, and not only at the await below.
+        logout = post('/logout')
+          .set('Cookie', cookie)
+          .then((response) => response);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await tx.refreshToken.create({
+          data: { ...oldRow, id: undefined, tokenHash: 'f'.repeat(64) },
+        });
+      });
+
+      expect((await logout).status).toBe(204);
+      expect(await prisma.refreshToken.count()).toBe(0);
+    });
+
     it('answers 204 even when nobody is logged in', async () => {
       expect((await post('/logout')).status).toBe(204);
     });

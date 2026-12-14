@@ -15,14 +15,19 @@ const toSeconds = (date) => Math.floor(date.getTime() / 1000);
  * WHY the role is not inside: it could be 15 minutes old. The auth check reads
  * the current role from the database.
  *
- * @param {{ id: number, tokenVersion: number }} user
+ * @param {{ userId: number, tokenVersion: number, sessionId: string }} login
  * @param {string} secret
  * @param {Date} now
  * @returns {string}
  */
-function createAccessToken({ id, tokenVersion }, secret, now) {
+function createAccessToken({ userId, tokenVersion, sessionId }, secret, now) {
   return jwt.sign(
-    { sub: String(id), version: tokenVersion, iat: toSeconds(now) },
+    {
+      sub: String(userId),
+      sid: sessionId,
+      version: tokenVersion,
+      iat: toSeconds(now),
+    },
     secret,
     { algorithm: ALGORITHM, expiresIn: ACCESS_TOKEN_MINUTES * 60 },
   );
@@ -32,18 +37,24 @@ function createAccessToken({ id, tokenVersion }, secret, now) {
  * @param {string} token
  * @param {string} secret
  * @param {Date} now
- * @returns {{ userId: number, tokenVersion: number } | null} null when the token is changed, expired or not a token
+ * @returns {{ userId: number, tokenVersion: number, sessionId: string } | null} null when the token is changed, expired or not a token
  */
 function readAccessToken(token, secret, now) {
   try {
-    const { sub, version } = jwt.verify(token, secret, {
+    const { sub, sid, version } = jwt.verify(token, secret, {
       // WHY fixed: the token itself says which algorithm it uses, and an
       // attacker writes the token.
       algorithms: [ALGORITHM],
       clockTimestamp: toSeconds(now),
     });
 
-    return { userId: Number(sub), tokenVersion: version };
+    // WHY this check: Prisma ignores a condition that is undefined. A token
+    // without a session would then pass the check for an open login.
+    if (!sid) {
+      return null;
+    }
+
+    return { userId: Number(sub), tokenVersion: version, sessionId: sid };
   } catch {
     return null;
   }

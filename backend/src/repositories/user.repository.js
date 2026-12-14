@@ -134,11 +134,12 @@ async function findPasswordHash(db, id) {
  * What the auth check needs on every request.
  *
  * @param {import('@prisma/client').PrismaClient} db
- * @param {number} id
+ * @param {{ userId: number, sessionId: string }} login
+ * @returns null when the user is deleted or this login has ended
  */
-function findTokenOwner(db, id) {
-  return db.user.findUnique({
-    where: { id },
+function findTokenOwner(db, { userId, sessionId }) {
+  return db.user.findFirst({
+    where: { id: userId, refreshTokens: { some: { sessionId } } },
     select: { id: true, role: true, isVerified: true, tokenVersion: true },
   });
 }

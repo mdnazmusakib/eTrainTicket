@@ -40,7 +40,9 @@ module.exports = defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'npm run dev -- --port 5174 --strictPort',
+      // The built website, like online. A second "npm run dev" in the same
+      // folder is not allowed while yours is running.
+      command: 'npm run build && npm run preview -- --port 5174 --strictPort',
       cwd: '../frontend',
       env: { BACKEND_URL },
       url: FRONTEND_URL,

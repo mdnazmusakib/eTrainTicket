@@ -3,7 +3,7 @@ const request = require('supertest');
 const { hashPassword, isCorrectPassword } = require('../../src/lib/password');
 const { createTestApp } = require('../helpers/testApp');
 const { createTestClient } = require('../helpers/testDatabase');
-const { PEOPLE, bearer, insertUser } = require('../helpers/testUsers');
+const { PEOPLE, insertUser, newBearer } = require('../helpers/testUsers');
 
 jest.setTimeout(60_000);
 
@@ -25,13 +25,11 @@ describe('profile API', () => {
   };
   /** A request with a valid login, also after a password change. */
   const call = async (method, path, body, caller = rahim) => {
-    const { tokenVersion } = await prisma.user.findUnique({
-      where: { id: caller.id },
-    });
+    const token = await newBearer(prisma, caller.id, currentTime);
 
     // prettier-ignore
     return request(app)[method](`/api${path}`)
-      .set('Authorization', bearer(caller.id, currentTime, tokenVersion))
+      .set('Authorization', token)
       .send(body);
   };
   const saved = () => prisma.user.findUnique({ where: { id: rahim.id } });

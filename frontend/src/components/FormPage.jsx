@@ -1,5 +1,7 @@
+import SubmitForm from './SubmitForm';
+
 /**
- * The frame of a page with one form: a title, the form, a message and a button.
+ * The frame of a page with one form.
  *
  * @param {object} props
  * @param {string} props.title
@@ -21,21 +23,9 @@ export default function FormPage({
     <div className="mx-auto max-w-md">
       <h1 className="text-2xl font-bold">{title}</h1>
       {intro}
-      <form onSubmit={form.handleSubmit}>
+      <SubmitForm form={form} button={button}>
         {children}
-        {form.message && (
-          // role="alert": screen readers read it at once.
-          <p role="alert" className="mt-4 font-medium text-red-700">
-            {form.message}
-          </p>
-        )}
-        <button
-          disabled={form.isSending}
-          className="mt-6 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900 disabled:cursor-default disabled:bg-slate-500"
-        >
-          {form.isSending ? 'Please wait...' : button}
-        </button>
-      </form>
+      </SubmitForm>
       {footer}
     </div>
   );

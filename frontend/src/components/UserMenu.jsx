@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useAuth } from '../context/AuthContext';
-import { STAFF_PORTALS } from '../features/staff/staffPortals';
+import { ROLE_PAGES } from '../routes/rolePages';
 
 /** The right side of the header: login links, or the user and the logout button. */
 export default function UserMenu() {
@@ -38,18 +38,20 @@ export default function UserMenu() {
     );
   }
 
-  const portal = STAFF_PORTALS[user.role];
+  const rolePage = ROLE_PAGES[user.role];
   return (
     <>
-      <span className="max-w-48 truncate">{user.name}</span>
+      <Link to="/profile" className="max-w-48 truncate underline">
+        {user.name}
+      </Link>
       {!user.isVerified && (
         <Link to="/verify-email" className="underline">
           Verify email
         </Link>
       )}
-      {portal && (
-        <Link to={portal.path} className="underline">
-          {portal.title}
+      {rolePage && (
+        <Link to={rolePage.path} className="underline">
+          {rolePage.title}
         </Link>
       )}
       <button onClick={handleLogout} className="cursor-pointer underline">

@@ -1,3 +1,4 @@
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
 const { createApp } = require('../../src/app');
@@ -104,6 +105,16 @@ describe('attacks that must fail', () => {
       expect((await refresh(late)).status).toBe(401);
       expect((await call('get', '/auth/me', accessToken)).status).toBe(401);
     });
+  });
+
+  it('1b. a token without a login number does not work', async () => {
+    const token = jwt.sign(
+      { sub: String(rahim.id), version: 0, iat: currentTime / 1000 },
+      JWT_SECRET,
+      { expiresIn: '15m' },
+    );
+
+    expect((await call('get', '/auth/me', token)).status).toBe(401);
   });
 
   describe('2. guessing the password of one account from many addresses', () => {
