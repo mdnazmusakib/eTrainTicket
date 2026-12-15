@@ -21,7 +21,13 @@ function createPrismaClient(databaseUrl) {
   }
 
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString: databaseUrl }),
+    adapter: new PrismaPg({
+      connectionString: databaseUrl,
+      // WHY: Prisma sends times in UTC, but does not say so. PostgreSQL then uses
+      // the zone of its own settings. With Bangladesh time there, every saved time
+      // would be 6 hours wrong.
+      options: '-c timezone=UTC',
+    }),
   });
 }
 

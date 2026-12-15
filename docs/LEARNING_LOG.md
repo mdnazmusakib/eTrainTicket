@@ -282,3 +282,12 @@ Full explanation: [docs/learn/21-tickets/explanation.md](learn/21-tickets/explan
 - **Save the next try before you start:** then a crash in the middle loses nothing
 - **Keyset pagination:** "after this row", so no row is lost or shown twice
 - **CHECK constraint:** the database refuses a paid booking without a PNR
+
+## Task 22 (2026-12-16): the database stores UTC
+
+Full explanation: [docs/learn/22-database-time/explanation.md](learn/22-database-time/explanation.md)
+
+- **UTC:** world time without a zone. Store UTC, show Bangladesh time
+- **`timestamptz`:** stores a moment. Without a zone in the text, PostgreSQL uses the zone of its settings
+- **Two mistakes can hide each other:** wrong when saving and wrong when reading looks right
+- **Data migration:** a migration can also correct rows, not only change tables. Backup first

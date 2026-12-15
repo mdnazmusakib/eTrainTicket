@@ -446,21 +446,24 @@ Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold 
 
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
-| When can you buy one? | **Also while SHOVAN seats are free, but only 1 day before the journey.** | Standing tickets are for people with little money. |
-| What does it cost? | **50% of the SHOVAN fare without the service charge, at least 60 and at most 120 taka.** | It must stay cheap, also for long journeys. |
-| What does the change to a free seat cost? | **50 taka.** | The same. |
+| When can you buy one? | **Also while SHOVAN seats are free, but only from 1 day before the journey.** | Standing tickets are for people with little money. |
+| What does it cost? | **50% of the SHOVAN fare without the service charge, at least 60 and at most 120 taka. Then + 20 taka service charge.** | It must stay cheap, also for long journeys. |
+| Where can you buy one? | **At the counter and online.** | |
+| How many? | **At most 5 for each SHOVAN coach** (as before), and **one for each person.** | |
+| What does the change to a seat cost? | **50 taka, always the same.** | |
+| When can you change? | **Only while the train is running.** | Otherwise a seat CGP → DAC would cost 140 + 50 = 190 instead of 371 taka, and nobody would buy a normal seat. |
+| Into which seat? | **Only SHOVAN, and only a seat that nobody has booked for the rest of the journey:** it was free from the beginning, or its passenger has reached the destination and nobody booked it after that. | Nobody loses a seat. |
+| How? | **The passenger gets a link by email and SMS and changes online, or the TTE does it for any standing passenger.** | |
 
-What the new price means for the 122 trains: the half fare is never below 61 taka, so the minimum is never needed. 68% of all journeys reach the maximum of 120 taka. Example: train 701 CGP → DAC: 50% of 351 = 176 → **120 taka**.
+What the new price means for the 122 trains: the half fare is never below 61 taka, so the minimum is never needed. 68% of all journeys reach the maximum of 120 taka. Example: train 701 CGP → DAC: 50% of 351 = 176 → 120, + 20 = **140 taka**.
 
 ### Still open
 
-Standing tickets, **to confirm with Sakib before P8:**
+Details of standing tickets. My reading, **to confirm with Sakib when P8 is planned:**
 
-1. Is the service charge of 20 taka added to the 60 to 120 taka, or is there none?
-2. What is "1 day before"? The last 24 hours before the train leaves, or only the calendar day before the journey?
-3. Who can change to a seat for 50 taka, when, and into which class? **Risk:** if everybody can do it right after buying, a seat CGP → DAC costs 120 + 50 = 170 instead of 371 taka, and nobody buys a normal seat. Recommendation: only on the running train, only SHOVAN, only for seats that nobody has bought.
-4. How are the 50 taka paid on the train?
-5. Do "5 for each SHOVAN coach" (BR-21) and "counts for the 4 tickets per day" (BR-08) stay?
+1. "1 day before" starts at 00:00 (Bangladesh time) on the day before the journey. Online, it ends with the normal sale. At the counter, it ends when the train leaves.
+2. "One for each person" means one standing ticket for each NID and journey. It also counts for the 4 tickets per day (BR-08).
+3. The 50 taka are paid online with the payment companies, or to the TTE as cash (simulated).
 
 ## 5. Notes for other documents
 
