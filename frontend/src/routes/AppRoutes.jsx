@@ -15,6 +15,8 @@ import ProfilePage from '../features/profile/ProfilePage';
 import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
 import ComingSoonPage from '../features/staff/ComingSoonPage';
+import TicketPage from '../features/ticket/TicketPage';
+import VerifyTicketPage from '../features/ticket/VerifyTicketPage';
 import TrainInfoPage from '../features/trains/TrainInfoPage';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
 import { ROLE_PAGES } from './rolePages';
@@ -39,6 +41,8 @@ export default function AppRoutes() {
           <Route path="/trips/:tripId/seats" element={<SeatPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:id" element={<BookingPage />} />
+          <Route path="/bookings/:id/ticket" element={<TicketPage />} />
+          <Route path="/verify-ticket" element={<VerifyTicketPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />

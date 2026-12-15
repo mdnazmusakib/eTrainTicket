@@ -6,13 +6,16 @@ import UserMenu from './UserMenu';
 export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="bg-emerald-800 text-white">
+      <header className="bg-emerald-800 text-white print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4">
           <Link to="/" className="mr-auto text-xl font-bold">
             eTrainTicket
           </Link>
           <Link to="/trains" className="underline">
             Train information
+          </Link>
+          <Link to="/verify-ticket" className="underline">
+            Verify ticket
           </Link>
           <UserMenu />
         </div>

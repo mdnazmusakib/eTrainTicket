@@ -17,6 +17,9 @@ const DETAILS = {
   toStopIndex: true,
   expiresAt: true,
   paymentStartedAt: true,
+  arrivalAt: true,
+  pnr: true,
+  user: { select: { name: true, nid: true, phone: true } },
   trip: { select: TRIP_WITH_STOPS },
   seats: {
     orderBy: { id: 'asc' },
@@ -83,7 +86,7 @@ async function lockBooking(tx, id) {
   return tx.booking.findUnique({
     where: { id },
     include: {
-      user: { select: { nid: true } },
+      user: { select: { nid: true, email: true } },
       _count: { select: { seats: true } },
     },
   });
@@ -221,7 +224,7 @@ function deleteReservations(tx, bookingId) {
 /**
  * @param {Tx} tx
  * @param {number} id
- * @param {{ status: string, endedAt: Date | null, expiresAt?: Date, paymentStartedAt?: Date }} data
+ * @param {{ status: string, endedAt: Date | null, pnr?: string, expiresAt?: Date, paymentStartedAt?: Date }} data
  */
 function updateBooking(tx, id, data) {
   return tx.booking.update({ where: { id }, data, select: { id: true } });
@@ -265,15 +268,87 @@ function findBooking(db, userId, id) {
   return db.booking.findFirst({ where: { id, userId }, select: DETAILS });
 }
 
+/** Only for our own work, for example an email. A page must use findBooking. */
+function findById(db, id) {
+  return db.booking.findUnique({ where: { id }, select: DETAILS });
+}
+
+/** @param {Db} db @param {string} pnr */
+function findByPnr(db, pnr) {
+  return db.booking.findUnique({ where: { pnr }, select: DETAILS });
+}
+
 /**
+ * Finds what is not finished: holds, and holds that ended while we are still
+ * asking the payment company.
+ *
  * @param {Db} db
  * @param {number} userId
- * @param {number} limit
  */
-function findNewestBookings(db, userId, limit) {
+function findOpenBookings(db, userId) {
   return db.booking.findMany({
-    where: { userId },
-    orderBy: { id: 'desc' },
+    where: {
+      userId,
+      OR: [
+        { status: { in: HOLD_STATUSES } },
+        { status: 'EXPIRED', payments: { some: { status: 'PENDING' } } },
+      ],
+    },
+    orderBy: { id: 'asc' },
+    select: DETAILS,
+  });
+}
+
+/**
+ * Finds the paid journeys that are not over, the next train first.
+ *
+ * WHY no limit: tickets are sold only some days ahead, and at most 4 per day, so
+ * the list is always short.
+ *
+ * @param {Db} db
+ * @param {number} userId
+ * @param {Date} now
+ */
+function findUpcomingBookings(db, userId, now) {
+  return db.booking.findMany({
+    where: { userId, status: 'CONFIRMED', arrivalAt: { gt: now } },
+    orderBy: [{ arrivalAt: 'asc' }, { id: 'asc' }],
+    select: DETAILS,
+  });
+}
+
+/**
+ * Finds journeys that are over, and bookings whose money goes back. The newest
+ * first. Released holds without money are not here.
+ *
+ * WHY "after this booking" and not "page 2": when a journey ends between two
+ * clicks, all rows move by one, and page 2 would show a row again.
+ *
+ * @param {Db} db
+ * @param {number} userId
+ * @param {{ now: Date, limit: number, after?: { id: number, arrivalAt: Date } }} search
+ */
+function findPastBookings(db, userId, { now, limit, after }) {
+  return db.booking.findMany({
+    where: {
+      userId,
+      OR: [
+        { status: 'CONFIRMED', arrivalAt: { lte: now } },
+        {
+          status: { in: ['EXPIRED', 'CANCELLED'] },
+          payments: { some: { refund: { isNot: null } } },
+        },
+      ],
+      ...(after && {
+        AND: {
+          OR: [
+            { arrivalAt: { lt: after.arrivalAt } },
+            { arrivalAt: after.arrivalAt, id: { lt: after.id } },
+          ],
+        },
+      }),
+    },
+    orderBy: [{ arrivalAt: 'desc' }, { id: 'desc' }],
     take: limit,
     select: DETAILS,
   });
@@ -342,13 +417,17 @@ module.exports = {
   countTakenSeats,
   deleteReservations,
   findBooking,
-  findNewestBookings,
+  findById,
+  findByPnr,
   findOldBookings,
+  findOpenBookings,
   findOverdueIds,
+  findPastBookings,
   findReservations,
   findSeatsAndTrip,
   findTakenSeats,
   findTripId,
+  findUpcomingBookings,
   hasHoldOnOtherTrip,
   insertBooking,
   insertReservations,

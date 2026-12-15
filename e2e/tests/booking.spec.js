@@ -108,10 +108,13 @@ test('two users: live colours, the pop-up, the payment time, and release', async
     await expect(other.getByText('No live updates right now')).toBeHidden();
   });
 
-  await test.step('my bookings has both of them', async () => {
+  await test.step('my bookings has the hold as a message, and not the released one', async () => {
     await page.getByRole('link', { name: 'My bookings' }).first().click();
-    await expect(page.getByText('Released')).toBeVisible();
-    await expect(page.getByText('Held for you')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Complete your payment' }),
+    ).toHaveCount(1);
+    await expect(page.getByRole('timer')).toHaveText(/^\d:\d\d$/);
+    await expect(page.getByText('Released')).toHaveCount(0);
     await expect(page.getByText(/still book 3 seats today/)).toBeVisible();
   });
 

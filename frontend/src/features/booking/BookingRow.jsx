@@ -1,0 +1,57 @@
+import { Link } from 'react-router';
+
+import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
+import { STATUS_TEXT, formatFare } from './bookingText';
+
+/**
+ * One booking in the list, with its ticket or its refund.
+ *
+ * @param {object} props
+ * @param {object} props.booking
+ * @param {ReturnType<typeof import('../search/useNames').useNames>['names']} props.names
+ */
+export default function BookingRow({ booking, names }) {
+  const { id, trip, departureAt, pnr, seats, totalPaisa, status } = booking;
+  const { from, to, className } = names(booking);
+  const refundPaisa = booking.refunds.reduce(
+    (sum, { amountPaisa }) => sum + amountPaisa,
+    0,
+  );
+  const day = toDhakaDay(new Date(departureAt));
+  const isPaid = status === 'CONFIRMED';
+
+  return (
+    <li className="mt-3 rounded-lg border border-slate-300 bg-white p-4">
+      <h3 className="font-bold">
+        <Link to={`/bookings/${id}`} className="underline">
+          {trip.train.nameEn} ({trip.train.number})
+        </Link>
+      </h3>
+      <p className="mt-1">
+        {from} to {to}, {formatDay(day)}, {formatTime(departureAt, day)}
+      </p>
+      <p className="mt-1">
+        {className}: {seats.map(({ label }) => label).join(', ')},{' '}
+        {formatFare(totalPaisa)}
+      </p>
+      <p className="mt-1 text-sm font-medium text-slate-700">
+        {STATUS_TEXT[status]}
+        {refundPaisa > 0 &&
+          `. Your refund is on its way: ${formatFare(refundPaisa)}`}
+      </p>
+      {isPaid && (
+        <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+          <span>
+            PNR: <span className="font-mono font-bold">{pnr}</span>
+          </span>
+          <Link
+            to={`/bookings/${id}/ticket`}
+            className="inline-flex min-h-11 items-center font-medium text-emerald-800 underline"
+          >
+            View ticket
+          </Link>
+        </p>
+      )}
+    </li>
+  );
+}

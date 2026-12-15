@@ -156,12 +156,33 @@ describe('rules of the booking tables', () => {
         { status: 'PENDING_PAYMENT' },
         'Booking_payment_check',
       ],
+      [
+        'a paid booking without a PNR (R19)',
+        { status: 'CONFIRMED' },
+        'Booking_paid_pnr_check',
+      ],
+      ['a PNR that is easy to guess', { pnr: '1' }, 'Booking_pnr_check'],
     ])('%s', async (_, data, constraint) => {
       const { id } = await createServices().hold(users[0].id, holdInput([1]));
 
       await expect(
         prisma.booking.update({ where: { id }, data }),
       ).rejects.toThrow(constraint);
+    });
+  });
+
+  it('the database refuses the same email twice (R11.4)', async () => {
+    const { id } = await createServices().hold(users[0].id, holdInput([1]));
+    const data = {
+      bookingId: id,
+      type: 'PURCHASE_CONFIRMATION',
+      toEmail: 'passenger0@example.com',
+      sendAfter: NOON,
+    };
+    await prisma.emailOutbox.create({ data });
+
+    await expect(prisma.emailOutbox.create({ data })).rejects.toMatchObject({
+      code: 'P2002',
     });
   });
 
@@ -198,6 +219,24 @@ describe('rules of the booking tables', () => {
       expect(await statusOf(id)).toBe('HELD');
       expect(await prisma.seatReservation.count()).toBe(9);
       expect((await prisma.dailyTicketCount.findFirst()).count).toBe(1);
+    });
+
+    it('saves no ticket email when the ticket itself is not saved (R11.1)', async () => {
+      const { hold, startPayment } = createServices();
+      const { id } = await hold(users[0].id, holdInput([1]));
+      await startPayment(users[0].id, id);
+      const broken = failOn('booking', 'update');
+      const { transition } = createServices(broken);
+      // Read before the transaction, so no lock is open. An email that is saved
+      // outside of the transaction then stays, and does not wait for this lock.
+      const booking = await bookingRepository.lockBooking(prisma, id);
+
+      await expect(
+        broken.$transaction((tx) => transition(tx, booking, 'CONFIRMED')),
+      ).rejects.toThrow('simulated failure');
+
+      expect(await statusOf(id)).toBe('PENDING_PAYMENT');
+      expect(await prisma.emailOutbox.count()).toBe(0);
     });
   });
 

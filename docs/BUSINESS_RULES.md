@@ -46,7 +46,8 @@ const RATE_PER_KM = {
   `standing fare = round up to whole taka(50% × SHOVAN seat fare before service charge) + BDT 20 service charge`.
   "SHOVAN seat fare before service charge" = billable km × 1.35, plus the extra-coach surcharge if the standing ticket is in an extra coach (BR-24 order).
   Example: train 701 CGP → DAC: SHOVAN seat base = 260 × 1.35 = 351 → 50% = 175.5 → 176 → + 20 = **196 BDT** (the seat costs 371 BDT).
-- **Upgrade from standing to seat is free** (U3, option A, 2026-12-11): a standing passenger who accepts a vacant seat during the journey pays nothing extra (BR-22).
+  **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.**
+- **Upgrade from standing to seat is free** (U3, option A, 2026-12-11): a standing passenger who accepts a vacant seat during the journey pays nothing extra (BR-22). **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.**
 
 ### BR-27 🟦 Post-journey feedback and train rating (R11)
 - **Email timing:** the feedback email is sent **exactly 1 hour after the passenger's scheduled arrival time at their own destination station** (not the train's final stop).
@@ -160,11 +161,11 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-18 | Quota formula (R7.3) | Per class. Each eligible boarding station's share is proportional to its distance to the terminal. Floor rounding; the remainder goes to the origin station. Quotas are seat counts, not fixed seats. | Fair, simple, matches the document. |
 | BR-19 | Quota cutoff (R7.4) | 65% of route distance, stored in config. | Middle of the document's 60–70%. |
 | BR-20 | Quota vs seat reuse (R7.5, R8.2) | Segment reuse only happens after the 48-hour open pool. | Consistent with R7. |
-| BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. | Consistent with R12. |
-| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). | Simple; no payment needed on a moving train. |
+| BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Consistent with R12. |
+| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Simple; no payment needed on a moving train. |
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. Changing the class clears the chosen seats (confirmed 2026-12-15). | Matches the screenshots' flow. |
-| BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code + QR containing it; only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
+| BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code (PNR) + QR with a link that contains it (2026-12-15); only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
 | BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
 | BR-29 | Real-time seat map (R13) | Socket.IO. Target: other users see a change within 2 seconds (2026-12-15). | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
@@ -184,9 +185,9 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-47 | Hosting (R28.6) | Vercel (frontend) + Render (backend) + Supabase (DB) + Upstash (Redis), free tiers. | Free and well documented. |
 | BR-48 | Branching vs R29 (R28.6, R29.2) | Keep the `dev` strategy (CLAUDE.md section 7). Pull requests for feature → `dev` and for `dev` → `main`. CD runs on `main`. | Keeps `main` stable and satisfies R29. |
 | BR-49 | Public repo and demo credentials (R29.1, R29.4) | The repo `github.com/mdnazmusakib/eTrainTicket` is public (U8). Because it is public, demo credentials in the README are fictional, never real admin passwords, and no secrets are ever committed. | R29 requires a public repo; public means anyone can read it. |
-| BR-50 | A payment company is down (R10.1) | **After 2 tries in a row without an answer, it cannot be chosen for 2 minutes** (Sakib, 2026-12-15). One more try without an answer starts the next pause. An open payment page still works. Never all companies at once: then the user could not even try, and the hold would count as unpaid (BR-32). A company that answers "no" is not down. | Nobody waits 10 seconds for nothing. |
+| BR-50 | A payment company is down (R10.1) | **After 2 tries in a row without an answer, it cannot be chosen for 2 minutes** (Sakib, 2026-12-15; "never all companies at once" also confirmed by Sakib on 2026-12-15). One more try without an answer starts the next pause. An open payment page still works. Never all companies at once: then the user could not even try, and the hold would count as unpaid (BR-32). A company that answers "no" is not down. | Nobody waits 10 seconds for nothing. |
 
-**Technology approvals recorded:** Nodemailer + Ethereal (and Brevo for the demo), Socket.IO, node-cron, a Redis client (own lock, no `redlock`), Docker, Upstash, k6, Vercel, Render. Each one is still added only inside an approved task, with an explanation first (CLAUDE.md section 2). Graphify: source confirmed (`safishamsi/graphify`), install approved only inside its P9 task. The QR code library for BR-26 and an SSLCommerz SDK (if used) were not named as decisions, so they still need approval when their task is planned.
+**Technology approvals recorded:** Nodemailer + Ethereal (and Brevo for the demo), Socket.IO, node-cron, a Redis client (own lock, no `redlock`), Docker, Upstash, k6, Vercel, Render. Each one is still added only inside an approved task, with an explanation first (CLAUDE.md section 2). Graphify: source confirmed (`safishamsi/graphify`), install approved only inside its P9 task. QR code: `qrcode.react` 4.2.0 for the website (approved by Sakib, 2026-12-15). Payment companies: plain HTTP without a package (approved 2026-12-15).
 
 ---
 
@@ -416,9 +417,50 @@ Details that follow from these rules, chosen by me and shown to Sakib in the rep
 | How long do we look for money after "failed" or "cancelled"? | **1 more hour**, every minute. | One payment can have several tries at the company. |
 | Live addresses? | **The server refuses them.** | Real money must never move in this project. |
 
+### Tickets: BR-26, BR-28, BR-32 (2026-12-15, P6 part 1)
+
+Sakib approved part 1 of P6 on 2026-12-15 ("everything use ur recommendation and i approved").
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| What does "My bookings" show? | **Paid tickets, and bookings whose money goes back.** Seats that are not paid yet are only a message on top, "Complete your payment", with the time left. Released and expired holds are hidden. Alternative: show everything. | Big ticket sites do the same. The hidden ones **stay in the database**: the waiting time (BR-32) counts them, and a late payment (BR-15) needs them for the refund. |
+| Which order? | **Upcoming: the next train first. Past and refunded: the newest first,** 10 at a time with "Show more". Alternative: newest first in both, as R21.3 said before. | The next journey is the one that people look for. |
+| What is the name of the ticket code? | **PNR.** It is the random 10-character code of BR-26, without 0, 1, I and O. | People know this word from the railway. |
+| What is in the QR code? | **A link to the page "Verify ticket" with the PNR.** The page fills in the PNR and checks it by itself. Alternative: only the code. | Every phone camera can open a link. No scanner in our website is needed. |
+| How many QR codes? | **One for each booking,** with all its seats. | All seats use the name of the buyer (BR-14). |
+| What does the check say? | **Real** (with the ticket), **real, but the journey is over** (with the ticket), **cancelled**, **cancelled and refunded**, or **fake** (there is no such PNR). The journey is over from the scheduled arrival. | Sakib: "if ticket was refunded then it will say ticket was cancel like that". |
+| Who sees the name of the passenger? | **Every logged-in user who has the PNR.** NID and phone show only the last 4 digits. A guest logs in first, and then comes back to the same check. Alternative: only staff. | The name can be compared with an ID card. |
+
+Details that follow from these rules, chosen by me and shown to Sakib in the plan or the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| How often can one user check? | **30 times per minute** (BR-32). | Enough at a train door, and too few to guess. |
+| An email cannot be sent? | The ticket stays valid. **5 more tries: after 1, 5, 15, 60 and 240 minutes.** Then the email is marked as failed, with the reason. | A mail server can be down for some hours. |
+| What is in the email? | PNR, train, times, seats, price and a link to the ticket. **No NID and no phone.** | Emails get forwarded. |
+| Standing tickets? | They come in P8. The answer of the check already has a **type for each place** (`SEAT` now, `STANDING` later). | The page and its address stay the same. |
+
+### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
+
+Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| When can you buy one? | **Also while SHOVAN seats are free, but only 1 day before the journey.** | Standing tickets are for people with little money. |
+| What does it cost? | **50% of the SHOVAN fare without the service charge, at least 60 and at most 120 taka.** | It must stay cheap, also for long journeys. |
+| What does the change to a free seat cost? | **50 taka.** | The same. |
+
+What the new price means for the 122 trains: the half fare is never below 61 taka, so the minimum is never needed. 68% of all journeys reach the maximum of 120 taka. Example: train 701 CGP → DAC: 50% of 351 = 176 → **120 taka**.
+
 ### Still open
 
-None. Every business question from the audit is answered.
+Standing tickets, **to confirm with Sakib before P8:**
+
+1. Is the service charge of 20 taka added to the 60 to 120 taka, or is there none?
+2. What is "1 day before"? The last 24 hours before the train leaves, or only the calendar day before the journey?
+3. Who can change to a seat for 50 taka, when, and into which class? **Risk:** if everybody can do it right after buying, a seat CGP → DAC costs 120 + 50 = 170 instead of 371 taka, and nobody buys a normal seat. Recommendation: only on the running train, only SHOVAN, only for seats that nobody has bought.
+4. How are the 50 taka paid on the train?
+5. Do "5 for each SHOVAN coach" (BR-21) and "counts for the 4 tickets per day" (BR-08) stay?
 
 ## 5. Notes for other documents
 

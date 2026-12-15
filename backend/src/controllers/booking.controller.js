@@ -14,6 +14,11 @@ function createBookingController({ bookingService, paymentService }) {
       res.status(200).json(await bookingService.list(req.user.id));
     },
 
+    async listPast(req, res) {
+      const after = Number(req.query.after);
+      res.status(200).json(await bookingService.listPast(req.user.id, after));
+    },
+
     async get(req, res) {
       const id = Number(req.params.id);
       const booking = await bookingService.get(req.user.id, id);

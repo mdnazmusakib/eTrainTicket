@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 
+import { createList } from '../../tests/bookingData';
 import {
   RAHIM,
   asGuest,
@@ -21,7 +22,7 @@ afterEach(() => {
 
 const asRahim = {
   ...asUser(RAHIM),
-  'GET /bookings': () => [200, { bookings: [], ticketsLeftToday: 4 }],
+  'GET /bookings': () => [200, createList()],
   'GET /recent-searches': () => [200, { searches: [] }],
 };
 
@@ -44,6 +45,7 @@ describe('the heading of a page', () => {
     ['/bookings', 'My bookings'],
     ['/profile', 'Your profile'],
     ['/trains', 'Train information'],
+    ['/verify-ticket', 'Verify ticket'],
     ['/nothing', 'Page not found'],
   ])('%s has its own title in the browser tab', async (url, title) => {
     open(url, asRahim);

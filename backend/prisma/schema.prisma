@@ -272,15 +272,22 @@ model Booking {
   /// When an unpaid booking ended: released, or its time was over. The waiting
   /// time for the next hold counts from here (BR-32).
   endedAt          DateTime?     @db.Timestamptz(3)
+  /// When the passengers get off. Saved, so the database can split the list into
+  /// "upcoming" and "past", and read it page by page.
+  arrivalAt        DateTime      @db.Timestamptz(3)
+  /// The secret number on the ticket (BR-26). Only paid bookings have one.
+  pnr              String?       @unique
 
   // Restrict: a user or a trip with bookings cannot be deleted.
   user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
   seats    BookingSeat[]
   payments Payment[]
+  emails   EmailOutbox[]
+  // The migration also has: a CONFIRMED booking always has a PNR.
 
-  // "The bookings of this user"
-  @@index([userId, id])
+  // "The past journeys of this user, the newest first"
+  @@index([userId, arrivalAt, id])
   // "All holds that are over", asked every minute
   @@index([status, expiresAt])
   // "The bookings of this trip"
@@ -370,26 +377,26 @@ enum PaymentProvider {
 
 /// One try to pay for a booking (R10).
 model Payment {
-  id             Int           @id @default(autoincrement())
+  id             Int             @id @default(autoincrement())
   bookingId      Int
   /// From the page of the user. The same key always means the same payment (R10.3).
   idempotencyKey String
   /// Who takes the money. We must ask the same company about the result.
   provider       PaymentProvider
   /// Our number, for the payment service.
-  tranId         String        @unique
+  tranId         String          @unique
   /// The number that the company gave this payment at the start. shurjoPay only
   /// knows this one. Empty until the company has answered.
   reference      String?
   /// The number of the payment service, known after the money has come. Unique,
   /// so one payment there can never pay for two bookings here.
-  valId          String?       @unique
+  valId          String?         @unique
   amountPaisa    Int
-  status         PaymentStatus @default(PENDING)
+  status         PaymentStatus   @default(PENDING)
   /// The payment page. Empty until the payment service has answered.
   gatewayUrl     String?
-  createdAt      DateTime      @db.Timestamptz(3)
-  finishedAt     DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime        @db.Timestamptz(3)
+  finishedAt     DateTime?       @db.Timestamptz(3)
 
   // Restrict: a booking with money can never be deleted.
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
@@ -410,6 +417,40 @@ enum RefundReason {
   SECOND_PAYMENT
   /// The payment company says that the card may be stolen.
   RISKY_PAYMENT
+}
+
+enum EmailType {
+  PURCHASE_CONFIRMATION
+}
+
+enum EmailStatus {
+  /// Waits for its time, or for the next try.
+  PENDING
+  SENT
+  /// No more tries.
+  FAILED
+}
+
+/// Emails that must go out (AD-13). A row is saved together with the booking, so
+/// no email is ever forgotten. A job sends it later.
+model EmailOutbox {
+  id        Int         @id @default(autoincrement())
+  bookingId Int
+  type      EmailType
+  toEmail   String
+  /// Not before this moment. After a failed try, it is the time of the next one.
+  sendAfter DateTime    @db.Timestamptz(3)
+  status    EmailStatus @default(PENDING)
+  attempts  Int         @default(0)
+  lastError String?
+  sentAt    DateTime?   @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  // THE GUARD against two equal emails (R11.4)
+  @@unique([bookingId, type])
+  // "Which emails must go out now?", asked every minute
+  @@index([status, sendAfter])
 }
 
 /// Money that goes back to the user (BR-11). The payout comes in P7.

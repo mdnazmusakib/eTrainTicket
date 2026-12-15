@@ -12,10 +12,11 @@ describe('jobs (BR-37)', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('ends holds and asks for payments every minute, and creates trips every day', () => {
+  it('ends holds, asks for payments and sends emails every minute, and creates trips every day', () => {
     const jobs = createJobs({});
 
     expect(jobs.map((job) => job.schedule)).toEqual([
+      '* * * * *',
       '* * * * *',
       '* * * * *',
       '0 3 * * *',

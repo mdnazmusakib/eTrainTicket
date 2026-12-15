@@ -40,6 +40,7 @@ function createTestApp({
     cacheStore,
     lockStore,
     paymentGateways,
+    websiteUrl: 'http://localhost:5173',
     now,
   });
 

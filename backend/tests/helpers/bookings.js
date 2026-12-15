@@ -1,3 +1,4 @@
+const { createPnr } = require('../../src/lib/pnr');
 const {
   seedReferenceData,
 } = require('../../src/services/seedReferenceData.service');
@@ -65,11 +66,25 @@ async function findCoaches(prisma, number, day, classCode) {
   return { tripId: trip.id, coaches: trip.coaches };
 }
 
+/**
+ * Makes a booking paid, without a payment. Every paid booking needs a PNR.
+ *
+ * @param {import('@prisma/client').PrismaClient} prisma
+ * @param {number} id
+ */
+function markAsPaid(prisma, id) {
+  return prisma.booking.update({
+    where: { id },
+    data: { status: 'CONFIRMED', pnr: createPnr() },
+  });
+}
+
 module.exports = {
   IN_SIX_DAYS,
   NOON,
   TOMORROW,
   findCoaches,
   insertPassengers,
+  markAsPaid,
   prepareTrips,
 };

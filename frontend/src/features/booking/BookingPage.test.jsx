@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 
+import { BOOKING, PNR } from '../../../tests/bookingData';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
   RAHIM,
@@ -9,47 +10,12 @@ import {
   heading,
   open,
 } from '../../../tests/openApp';
-import { DAY_TRAIN } from '../../../tests/travelData';
 import { goTo } from '../../lib/goTo';
 
 jest.mock('../../lib/goTo', () => ({ goTo: jest.fn() }));
 
 const realFetch = global.fetch;
 const MINUTE = 60_000;
-
-const BOOKING = {
-  id: 9,
-  status: 'HELD',
-  expiresAt: '2026-12-14T06:08:00.000Z',
-  remainingMs: 8 * MINUTE,
-  payRemainingMs: 8 * MINUTE,
-  payment: null,
-  paymentProvider: null,
-  refunds: [],
-  trip: { id: 1, train: DAY_TRAIN.train },
-  class: 'SNIGDHA',
-  from: 'CGP',
-  to: 'DAC',
-  departureAt: DAY_TRAIN.departureAt,
-  arrivalAt: DAY_TRAIN.arrivalAt,
-  seats: [
-    {
-      label: 'JA-55',
-      coachId: 11,
-      seatNumber: 55,
-      farePaisa: 85_500,
-      serviceChargePaisa: 2_000,
-    },
-    {
-      label: 'NEO-55',
-      coachId: 12,
-      seatNumber: 55,
-      farePaisa: 85_500,
-      serviceChargePaisa: 2_000,
-    },
-  ],
-  totalPaisa: 171_000,
-};
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-14T06:00:00Z') });
@@ -305,7 +271,7 @@ describe('the payment (R10)', () => {
     expect(screen.getByText(/not enough time left to pay/)).toBeInTheDocument();
   });
 
-  it('waits for the confirmation, and then shows the booking number', async () => {
+  it('waits for the confirmation, and then shows the PNR', async () => {
     const backend = openBooking(waiting, BACK);
 
     expect(
@@ -320,11 +286,16 @@ describe('the payment (R10)', () => {
       status: 'CONFIRMED',
       payment: 'PAID',
       remainingMs: 0,
+      pnr: PNR,
     };
     await wait(5_000);
 
     expect(await heading('Your seats are booked')).toBeInTheDocument();
-    expect(screen.getByText(/Booking number/)).toHaveTextContent('9');
+    expect(screen.getByText(PNR)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View ticket' })).toHaveAttribute(
+      'href',
+      '/bookings/9/ticket',
+    );
     expect(screen.getByText(/We have received/)).toHaveTextContent('৳1,710');
     expect(screen.queryByText(/refund/)).toBeNull();
   });
@@ -497,91 +468,5 @@ describe('a booking that cannot be shown', () => {
     clickButton('Try again');
     expect(await heading('The time is over')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-});
-
-describe('MyBookingsPage', () => {
-  /** Opens the list. Change "bookings" of the result to change the server. */
-  const openList = (bookings) => {
-    const backend = { bookings };
-    open('/bookings', {
-      ...asUser(RAHIM),
-      'GET /bookings': () => [
-        200,
-        { bookings: backend.bookings, ticketsLeftToday: 2 },
-      ],
-    });
-    return backend;
-  };
-
-  it('shows the bookings and the tickets that are left today (BR-08)', async () => {
-    openList([BOOKING]);
-
-    expect(await heading('My bookings')).toBeInTheDocument();
-    expect(
-      await screen.findByRole('link', { name: 'Subarna Express (701)' }),
-    ).toHaveAttribute('href', '/bookings/9');
-    expect(screen.getByText(/JA-55, NEO-55/)).toBeInTheDocument();
-    expect(screen.getByText('Held for you')).toBeInTheDocument();
-    expect(
-      screen.getByText('You can still book 2 seats today.'),
-    ).toBeInTheDocument();
-  });
-
-  it('changes by itself when the first hold ends', async () => {
-    const later = { ...BOOKING, id: 10, remainingMs: 8 * MINUTE };
-    const backend = openList([{ ...BOOKING, remainingMs: 3_000 }, later]);
-    await screen.findAllByText('Held for you');
-    backend.bookings = [
-      { ...BOOKING, status: 'EXPIRED', remainingMs: 0 },
-      later,
-    ];
-
-    await wait(2_900);
-    expect(screen.getAllByText('Held for you')).toHaveLength(2);
-    await wait(200);
-
-    expect(screen.getAllByText('Held for you')).toHaveLength(1);
-    expect(screen.getByText('The time is over')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['the user comes back to the window', () => fireEvent.focus(window)],
-    [
-      'the tab is visible again',
-      () => fireEvent(document, new Event('visibilitychange')),
-    ],
-    ['the internet is back', () => fireEvent(window, new Event('online'))],
-  ])('loads again when %s', async (_, happen) => {
-    const backend = openList([BOOKING]);
-    await screen.findByText('Held for you');
-    backend.bookings = [{ ...BOOKING, status: 'CANCELLED', remainingMs: 0 }];
-
-    happen();
-
-    expect(await screen.findByText('Released')).toBeInTheDocument();
-  });
-
-  it('shows a refund', async () => {
-    openList([
-      {
-        ...BOOKING,
-        status: 'CANCELLED',
-        remainingMs: 0,
-        refunds: [{ reason: 'RELEASED', amountPaisa: 171_000 }],
-      },
-    ]);
-
-    expect(
-      await screen.findByText('Released. Your refund is on its way: ৳1,710'),
-    ).toBeInTheDocument();
-  });
-
-  it('says when there are none', async () => {
-    openList([]);
-
-    expect(
-      await screen.findByText('You have no bookings yet.'),
-    ).toBeInTheDocument();
   });
 });

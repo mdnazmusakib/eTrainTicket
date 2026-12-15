@@ -268,3 +268,17 @@ Full explanation: [docs/learn/20-payment-companies/explanation.md](learn/20-paym
 - **Circuit breaker:** after 2 tries without an answer, stop asking for 2 minutes. The other company still works
 - **"No answer" and "no" are different:** only the first one means that a company is down
 - **Keep-alive:** a small signal every minute, because a quiet connection gets closed
+
+## Task 21 (2026-12-15): the ticket (P6 part 1)
+
+Full explanation: [docs/learn/21-tickets/explanation.md](learn/21-tickets/explanation.md)
+
+- **PNR:** a random number that nobody can guess. The paper proves nothing, only the answer of the server
+- **`crypto.randomBytes`:** random numbers for secrets. `Math.random()` can be predicted
+- **QR code:** a picture of a link. The phone camera opens it, so we need no scanner
+- **Masking:** show only the last 4 digits of private numbers
+- **Outbox:** save the email together with the booking, send it later. Nothing is forgotten
+- **`FOR UPDATE SKIP LOCKED`:** several workers share one list, and nobody takes the same row
+- **Save the next try before you start:** then a crash in the middle loses nothing
+- **Keyset pagination:** "after this row", so no row is lost or shown twice
+- **CHECK constraint:** the database refuses a paid booking without a PNR

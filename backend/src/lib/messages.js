@@ -44,4 +44,54 @@ function changeEmail({ name, what }) {
   };
 }
 
-module.exports = { changeEmail, codeEmail, codeSms };
+/** The time in Bangladesh, for example "Sun, 20 Dec 2026, 07:00". */
+const MOMENT_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Dhaka',
+});
+
+/**
+ * The email after the payment (R11.1). WHY without NID and phone: an email can be
+ * forwarded.
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, pnr: string, ticketUrl: string }} input
+ */
+function ticketEmail({
+  name,
+  pnr,
+  train,
+  from,
+  to,
+  departureAt,
+  arrivalAt,
+  seats,
+  ticketUrl,
+}) {
+  const totalPaisa = seats.reduce((sum, { farePaisa }) => sum + farePaisa, 0);
+
+  return {
+    subject: `Your ticket: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      'Your payment has arrived, and your seats are booked.',
+      [
+        `PNR: ${pnr}`,
+        `Train: ${train.nameEn} (${train.number})`,
+        `From: ${from.nameEn}, ${MOMENT_FORMAT.format(departureAt)}`,
+        `To: ${to.nameEn}, ${MOMENT_FORMAT.format(arrivalAt)}`,
+        `Seats: ${seats.map(({ label }) => label).join(', ')}`,
+        `Paid: BDT ${(totalPaisa / 100).toLocaleString('en')}`,
+      ].join('\n'),
+      `Open or print your ticket: ${ticketUrl}`,
+      'Show your PNR only to people who must check your ticket.',
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+module.exports = { changeEmail, codeEmail, codeSms, ticketEmail };

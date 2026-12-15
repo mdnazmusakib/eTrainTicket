@@ -12,6 +12,7 @@ const { createPaymentRoutes } = require('./routes/payment.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
 const { createTestGatewayRoutes } = require('./routes/testGateway.routes');
+const { createTicketRoutes } = require('./routes/ticket.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 
 /**
@@ -31,6 +32,7 @@ function createApp({
   rateLimiter,
   recentSearchService,
   seatMapService,
+  ticketService,
   trainInfoService,
   tripSearchService,
   verificationService,
@@ -75,6 +77,11 @@ function createApp({
       paymentService,
       rateLimiter,
     }),
+  );
+
+  app.use(
+    '/api/tickets',
+    createTicketRoutes({ authService, ticketService, rateLimiter }),
   );
 
   app.use('/api/payments', createPaymentRoutes({ paymentService }));

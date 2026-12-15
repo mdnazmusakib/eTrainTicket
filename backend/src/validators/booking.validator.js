@@ -42,6 +42,9 @@ const holdSchema = z
 
 const bookingIdSchema = z.strictObject({ id: idText });
 
+/** "after" = the last booking that the page already has. */
+const pastSchema = z.strictObject({ after: idText });
+
 /** Not strict: a request has many other headers. */
 const idempotencyKeySchema = z.object({
   'idempotency-key': text().regex(
@@ -68,6 +71,7 @@ module.exports = {
   bookingIdSchema,
   holdSchema,
   idempotencyKeySchema,
+  pastSchema,
   paymentSchema,
   seatMapSchema,
   testPaymentSchema,

@@ -6,6 +6,7 @@ const {
   TOMORROW,
   findCoaches,
   insertPassengers,
+  markAsPaid,
   prepareTrips,
 } = require('../helpers/bookings');
 const { createMemoryCacheStore } = require('../helpers/cacheStores');
@@ -74,8 +75,7 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
     expect(status).toBe(201);
     return body.booking;
   }
-  const pay = (id) =>
-    prisma.booking.update({ where: { id }, data: { status: 'CONFIRMED' } });
+  const pay = (id) => markAsPaid(prisma, id);
 
   beforeAll(async () => {
     prisma = createTestClient();
