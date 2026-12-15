@@ -357,6 +357,8 @@ The passenger is never charged without a seat. The database allows only one `PAI
 
 ### 8.7 Standing tickets and free upgrades (R8.4–R8.6, R12, BR-21, BR-22)
 
+> **The rules changed on 2026-12-15:** the sale starts 1 day before the journey, also with free seats; the price is between 60 and 120 taka; the upgrade costs 50 taka (BUSINESS_RULES.md, section 4). This section is updated when P8 is planned.
+
 - A standing ticket is a `BookingSeat` with `isStanding = true`, no seat number, and +1 in `StandingCount` for each of its segments. Price = round up(50% × SHOVAN base) + 20 BDT (BR-23), computed by the same `fare.calculate()` with a `standing` flag.
 - The TTE presses "train arrived at stop k" (CLAUDE.md section 10). The service updates `Trip.currentStopIndex`, finds SHOVAN seats with no reservation from segment `k` onward, and creates one `UpgradeOffer` per vacant seat for the standing passengers whose remaining journey fits. Upgrades stay in SHOVAN because class upgrades are out of scope (BR-07).
 - The offer goes to all those passengers at once (in-app notification + simulated SMS, 5 minutes). **First accept wins:** accepting locks the offer row; if it is still OPEN, the service inserts reservations for the remaining segments (the unique constraint guards the seat), reduces `StandingCount`, and updates the `BookingSeat`. The second person to accept sees "offer already taken". Free of charge (U3); the daily count does not change (still one ticket).

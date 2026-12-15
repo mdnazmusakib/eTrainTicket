@@ -46,7 +46,8 @@ const RATE_PER_KM = {
   `standing fare = round up to whole taka(50% × SHOVAN seat fare before service charge) + BDT 20 service charge`.
   "SHOVAN seat fare before service charge" = billable km × 1.35, plus the extra-coach surcharge if the standing ticket is in an extra coach (BR-24 order).
   Example: train 701 CGP → DAC: SHOVAN seat base = 260 × 1.35 = 351 → 50% = 175.5 → 176 → + 20 = **196 BDT** (the seat costs 371 BDT).
-- **Upgrade from standing to seat is free** (U3, option A, 2026-12-11): a standing passenger who accepts a vacant seat during the journey pays nothing extra (BR-22).
+  **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.**
+- **Upgrade from standing to seat is free** (U3, option A, 2026-12-11): a standing passenger who accepts a vacant seat during the journey pays nothing extra (BR-22). **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.**
 
 ### BR-27 🟦 Post-journey feedback and train rating (R11)
 - **Email timing:** the feedback email is sent **exactly 1 hour after the passenger's scheduled arrival time at their own destination station** (not the train's final stop).
@@ -160,8 +161,8 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-18 | Quota formula (R7.3) | Per class. Each eligible boarding station's share is proportional to its distance to the terminal. Floor rounding; the remainder goes to the origin station. Quotas are seat counts, not fixed seats. | Fair, simple, matches the document. |
 | BR-19 | Quota cutoff (R7.4) | 65% of route distance, stored in config. | Middle of the document's 60–70%. |
 | BR-20 | Quota vs seat reuse (R7.5, R8.2) | Segment reuse only happens after the 48-hour open pool. | Consistent with R7. |
-| BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. | Consistent with R12. |
-| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). | Simple; no payment needed on a moving train. |
+| BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Consistent with R12. |
+| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Simple; no payment needed on a moving train. |
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. Changing the class clears the chosen seats (confirmed 2026-12-15). | Matches the screenshots' flow. |
 | BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code (PNR) + QR with a link that contains it (2026-12-15); only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
@@ -439,9 +440,27 @@ Details that follow from these rules, chosen by me and shown to Sakib in the pla
 | What is in the email? | PNR, train, times, seats, price and a link to the ticket. **No NID and no phone.** | Emails get forwarded. |
 | Standing tickets? | They come in P8. The answer of the check already has a **type for each place** (`SEAT` now, `STANDING` later). | The page and its address stay the same. |
 
+### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
+
+Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| When can you buy one? | **Also while SHOVAN seats are free, but only 1 day before the journey.** | Standing tickets are for people with little money. |
+| What does it cost? | **50% of the SHOVAN fare without the service charge, at least 60 and at most 120 taka.** | It must stay cheap, also for long journeys. |
+| What does the change to a free seat cost? | **50 taka.** | The same. |
+
+What the new price means for the 122 trains: the half fare is never below 61 taka, so the minimum is never needed. 68% of all journeys reach the maximum of 120 taka. Example: train 701 CGP → DAC: 50% of 351 = 176 → **120 taka**.
+
 ### Still open
 
-None. Every business question from the audit is answered.
+Standing tickets, **to confirm with Sakib before P8:**
+
+1. Is the service charge of 20 taka added to the 60 to 120 taka, or is there none?
+2. What is "1 day before"? The last 24 hours before the train leaves, or only the calendar day before the journey?
+3. Who can change to a seat for 50 taka, when, and into which class? **Risk:** if everybody can do it right after buying, a seat CGP → DAC costs 120 + 50 = 170 instead of 371 taka, and nobody buys a normal seat. Recommendation: only on the running train, only SHOVAN, only for seats that nobody has bought.
+4. How are the 50 taka paid on the train?
+5. Do "5 for each SHOVAN coach" (BR-21) and "counts for the 4 tickets per day" (BR-08) stay?
 
 ## 5. Notes for other documents
 
