@@ -56,6 +56,19 @@ describe('watchSeats', () => {
     expect(socket.tokens).toHaveLength(2);
   });
 
+  it('waits longer, and asks for no new token, when the user has too many pages open', async () => {
+    const socket = openSocket();
+    socket.active = false;
+
+    socket.receive('connect_error', new Error('TOO_MANY_CONNECTIONS'));
+    await jest.advanceTimersByTimeAsync(29_000);
+    expect(socket.tokens).toHaveLength(1);
+    await jest.advanceTimersByTimeAsync(1_000);
+
+    expect(socket.tokens).toHaveLength(2);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('does not disturb Socket.IO while it tries again by itself', async () => {
     const socket = openSocket();
 

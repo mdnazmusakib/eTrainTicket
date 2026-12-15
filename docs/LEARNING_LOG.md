@@ -227,3 +227,14 @@ Full explanation: [docs/learn/17-booking-pages/explanation.md](learn/17-booking-
 - **After a new connection, load again:** messages may be lost in between
 - **`<dialog>` with `showModal()`:** a pop-up that also works with the keyboard
 - **Container:** one place that builds all services, so all parts share the same ones
+
+## Task 18 (2026-12-15): fixes from the test report
+
+Full explanation: [docs/learn/18-quality-fixes/explanation.md](learn/18-quality-fixes/explanation.md)
+
+- **Focus after a page change:** in React, only a part of the page changes. The code must tell a screen reader, by moving the focus to the new heading
+- **`Cache-Control: no-store`:** the browser must not keep this answer, for example on a shared PC
+- **404 for the API:** the last route answers in JSON, because programs cannot read an HTML page
+- **Check and act without a pause:** nothing may run between "are there 10?" and "add one"
+- **After a refusal, wait longer:** trying again every 2 seconds makes the problem bigger
+- **Planted bugs also test the tests:** one check was true for the whole page, so it could never fail

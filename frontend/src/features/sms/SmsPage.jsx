@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { getSms } from '../../api/profile.api';
+import PageHeading from '../../components/PageHeading';
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
@@ -28,7 +29,7 @@ export default function SmsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">SMS messages</h1>
+      <PageHeading>SMS messages</PageHeading>
       <p className="mt-2">
         This is a simulation. No SMS goes to a real phone. Reload the page to
         see new messages.

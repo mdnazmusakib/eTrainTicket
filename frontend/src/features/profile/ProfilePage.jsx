@@ -15,6 +15,7 @@ import { useSubmit } from '../../hooks/useSubmit';
 import { PHONE_INPUT } from '../auth/phoneInput';
 import ChangeWithCode from './ChangeWithCode';
 import Section from './Section';
+import PageHeading from '../../components/PageHeading';
 
 function NameForm() {
   const { user, updateUser } = useAuth();
@@ -75,7 +76,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="text-2xl font-bold">Your profile</h1>
+      <PageHeading>Your profile</PageHeading>
       <p className="mt-2">The NID number cannot be changed.</p>
 
       <Section title="Name">

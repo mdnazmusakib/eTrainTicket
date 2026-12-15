@@ -12,6 +12,7 @@ import {
   asGuest,
   asUser,
   clickButton,
+  error,
   heading,
   open,
 } from '../../../tests/openApp';
@@ -169,10 +170,32 @@ describe('SeatPage', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
-  it('explains a link that is not complete', async () => {
-    openSeats({ url: '/trips/1/seats?from=CGP' });
+  it.each([
+    ['no station', '/trips/1/seats?from=CGP'],
+    ['no class', '/trips/1/seats?from=CGP&to=DAC'],
+    ['an unknown class', '/trips/1/seats?from=CGP&to=DAC&class=GOLD'],
+  ])('explains a link with %s', async (_, url) => {
+    openSeats({ url });
 
     expect(await heading('This link is not complete')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Search for a train' }),
+    ).toHaveAttribute('href', '/');
+  });
+
+  it.each([
+    [400, 'Some fields are not correct.'],
+    [404, 'There is no such trip.'],
+  ])('shows the way on when the server answers %i', async (status, text) => {
+    open(URL_OF_PAGE, {
+      ...asUser(RAHIM),
+      'GET /trips/1/seat-map': () => error(status, text),
+    });
+
+    expect(await heading('This link does not work')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Search for a train' }),
+    ).toBeInTheDocument();
   });
 
   describe('live updates (R13)', () => {

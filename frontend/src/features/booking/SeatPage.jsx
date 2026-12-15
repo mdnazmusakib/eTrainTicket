@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
+import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
 import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
@@ -80,8 +81,16 @@ function SeatChooser({ tripId, from, to, info }) {
 
   // While another class is loading, the train and the classes stay on the screen.
   const trip = (data ?? lastData)?.seatMap;
+  if (!trip && [400, 404].includes(error?.status)) {
+    return (
+      <BrokenLink
+        title="This link does not work"
+        text="This train does not run on this way or on this day, or it does not have this class."
+      />
+    );
+  }
   if (!trip) {
-    return <LoadState error={error} />;
+    return <LoadState error={error} onRetry={reload} />;
   }
 
   const classNames = Object.fromEntries(
@@ -172,11 +181,12 @@ function SeatChooser({ tripId, from, to, info }) {
           date: day,
           class: classCode,
         })}
-        className="mb-3 inline-block text-emerald-800 underline"
+        className="mb-1 inline-flex min-h-11 items-center text-emerald-800 underline"
       >
         Back to the trains
       </Link>
       <JourneyCard
+        step="Select seats"
         {...trip}
         from={from.nameEn}
         to={to.nameEn}
@@ -278,15 +288,11 @@ export default function SeatPage() {
   const to = findStation('to');
 
   // People can change the URL.
-  if (!/^[1-9]\d{0,9}$/.test(tripId) || !from || !to) {
-    return (
-      <>
-        <h1 className="text-2xl font-bold">This link is not complete</h1>
-        <Link to="/" className="mt-2 inline-block text-emerald-800 underline">
-          Search for a train
-        </Link>
-      </>
-    );
+  const hasClass = info.coachClasses.some(
+    ({ code }) => code === params.get('class'),
+  );
+  if (!/^[1-9]\d{0,9}$/.test(tripId) || !from || !to || !hasClass) {
+    return <BrokenLink />;
   }
   return (
     <SeatChooser

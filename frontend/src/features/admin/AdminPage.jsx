@@ -6,6 +6,7 @@ import TextField from '../../components/TextField';
 import { useSubmit } from '../../hooks/useSubmit';
 import { PHONE_INPUT } from '../auth/phoneInput';
 import { ROLE_NAMES } from './roleNames';
+import PageHeading from '../../components/PageHeading';
 
 /**
  * @param {object} props
@@ -69,7 +70,7 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="text-2xl font-bold">User roles</h1>
+      <PageHeading>User roles</PageHeading>
       <p className="mt-2">
         Find a registered user by the mobile number. A staff role needs a
         verified email.

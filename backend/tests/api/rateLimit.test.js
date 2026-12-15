@@ -80,6 +80,17 @@ describe('rate limits (R15)', () => {
       expect(refused).toHaveLength(5);
     });
 
+    it('allows 30 new access tokens per minute', async () => {
+      const refresh = () => request(app).post('/api/auth/refresh');
+      expect(await statuses(31, refresh)).toEqual([
+        ...Array(30).fill(401),
+        429,
+      ]);
+
+      wait(MINUTE);
+      expect((await refresh()).status).toBe(401);
+    });
+
     it('allows 10 registrations per hour', async () => {
       expect(await statuses(11, register)).toEqual([
         ...Array(10).fill(400),

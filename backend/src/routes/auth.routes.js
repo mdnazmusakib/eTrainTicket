@@ -40,7 +40,7 @@ function createAuthRoutes({ authService, verificationService, rateLimiter }) {
     validate(loginSchema),
     controller.login,
   );
-  router.post('/refresh', controller.refresh);
+  router.post('/refresh', rateLimit(RATE_LIMITS.REFRESH), controller.refresh);
   router.post('/logout', controller.logout);
   router.post(
     '/verify-email',

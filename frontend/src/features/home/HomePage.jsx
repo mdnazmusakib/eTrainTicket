@@ -6,6 +6,7 @@ import RecentSearches from '../search/RecentSearches';
 import SearchForm from '../search/SearchForm';
 import { useTravelInfo } from '../search/useTravelInfo';
 import BackendStatus from './BackendStatus';
+import PageHeading from '../../components/PageHeading';
 
 /** The search form and the last searches of the user. */
 function TrainSearch() {
@@ -56,7 +57,7 @@ export default function HomePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Train tickets, made simple</h1>
+      <PageHeading>Train tickets, made simple</PageHeading>
       {/* While the login is checked, neither of them: a wrong one would flash up. */}
       {status === 'guest' && <LoginPrompt />}
       {/* The key makes React start again for another user, so lists never mix. */}

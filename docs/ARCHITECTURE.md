@@ -165,6 +165,8 @@ frontend/src/
 - **Seat map.** The backend sends the coach layout as a grid of cells (`SEAT`, `BERTH`, `EMPTY` for door/washroom, BR-45) plus each seat's state for the user's segment. The `SeatMap` component only draws what it receives; it never decides availability. Colours (R26, BR-44): available = white, selected by me = dark, in progress (held by others) = green, booked = orange, each with a text label or icon too for accessibility. Tailwind theme tokens `seat-available`, `seat-selected`, `seat-held`, `seat-booked` keep colours in one place.
 - **Live updates.** `api/liveSeats.js` opens the line, and `useLiveSeats(tripId, reload)` uses it on the seat page. On `seats.changed`, the page loads the seat map again, at most once per second. Loading again (instead of changing colours from the message) is simpler and always shows the truth of the server. The same happens after every new connection (R13.2). When the server refuses an old token, the page gets a new one first.
 - **Chosen seats.** They live only in the seat page, until "Continue". `seatSelection.js` compares them with the newest seat map. Seats that somebody else has now open the pop-up (Sakib, 2026-12-15).
+- **Page changes.** `PageHeading` is the h1 of every page. It sets the title of the browser tab, and moves the focus to the heading, so a screen reader reads the new page. `BrokenLink` is the page for a wrong or old address.
+- **Coming back.** `useReturn` loads the bookings again when the user comes back to the tab, the window or the internet.
 - **Countdown.** `useCountdown` gets the remaining time from the server and compares with the clock at every tick, so a hidden tab or a sleeping PC shows no wrong time.
 - **Login for the search (AD-38).** `/search` is a protected page. The login remembers the whole address and comes back to the same search. The home page shows guests the way to the login. Stations, trains and timetables stay public.
 - **Recent searches (BR-35).** The last 5, from the API. Guests have none, because the search needs a login.
@@ -550,6 +552,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-45 | One room per trip, not per trip and class: the page also shows the free seats of the other classes. Alternative: smaller rooms with fewer messages, but wrong numbers in the other classes (2026-12-15) | 5, 6 |
 | AD-46 | A hold is over by its time, in every query. A timer for each hold only tells open pages, and the job only cleans up. Alternative: a job every 10 seconds asks the database 6 times as often, and is still later (Sakib: follow big ticket sites, 2026-12-15) | 5, 8.3 |
 | AD-47 | The message says only "seats changed". The page asks for the seat map again. Alternative: send the new colours; but each user has another journey and other own seats, and a lost message would leave a wrong colour (2026-12-15) | 6, 11 |
+| AD-48 | One component, `PageHeading`, sets the title of the browser tab and moves the focus, on every page. Alternative: a list of titles next to the routes; but a title like "Booking 9" is known only after loading (2026-12-15) | 11 |
+| AD-49 | `Cache-Control: no-store` is set by the login check, so a new private route cannot forget it. Alternative: for every answer; but then the browser loads the public station list again each time (2026-12-15) | 9 |
 
 ## 18. Open points
 

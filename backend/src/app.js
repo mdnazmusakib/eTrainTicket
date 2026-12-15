@@ -2,6 +2,7 @@ const cookieParser = require('cookie-parser');
 const express = require('express');
 const helmet = require('helmet');
 
+const { NotFoundError } = require('./lib/errors');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
@@ -66,6 +67,12 @@ function createApp({
     '/api/bookings',
     createBookingRoutes({ authService, bookingService, rateLimiter }),
   );
+
+  // No route above has answered. Without this, Express answers with an HTML page,
+  // which programs cannot read.
+  app.use('/api', () => {
+    throw new NotFoundError('This address does not exist.');
+  });
 
   // Must be last: it handles the errors of everything above.
   app.use(errorHandler);

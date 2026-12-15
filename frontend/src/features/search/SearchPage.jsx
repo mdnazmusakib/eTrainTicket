@@ -9,6 +9,7 @@ import SearchForm from './SearchForm';
 import { toSearchUrl, toTripsPath } from './searchUrls';
 import TripCard from './TripCard';
 import { useTravelInfo } from './useTravelInfo';
+import PageHeading from '../../components/PageHeading';
 
 function DayButton({ day, children }) {
   const navigate = useNavigate();
@@ -98,7 +99,7 @@ export default function SearchPage() {
   if (!from || !to || from === to || !coachClass || !isOnSale(search.date)) {
     return (
       <>
-        <h1 className="text-2xl font-bold">Find a train</h1>
+        <PageHeading>Find a train</PageHeading>
         <p role="alert" className="mt-2">
           This search is not complete, or its day is not on sale. Please search
           again.
@@ -111,9 +112,9 @@ export default function SearchPage() {
   const { first, last } = getSaleDays();
   return (
     <>
-      <h1 className="text-2xl font-bold">
+      <PageHeading>
         {from.nameEn} to {to.nameEn}
-      </h1>
+      </PageHeading>
       <p className="mt-2">
         {formatDay(search.date)}, {coachClass.displayName}
       </p>

@@ -190,6 +190,38 @@ describe('live seat updates (R13, BR-29)', () => {
     expect(changes(page)).toBe(0);
   });
 
+  it('allows 10 connections for one user, and a new one after one has closed', async () => {
+    const tryToOpen = async (user) => {
+      const socket = connect(address(), {
+        auth: { token: createToken(user.id, currentTime) },
+        reconnection: false,
+        forceNew: true,
+      });
+      sockets.push(socket);
+      const result = await Promise.race([
+        once(socket, 'connect').then(() => 'CONNECTED'),
+        once(socket, 'connect_error').then(([error]) => error.message),
+      ]);
+      return { socket, result };
+    };
+
+    // All at the same moment, because tabs open together after a browser restart.
+    const lines = await Promise.all(
+      Array.from({ length: 12 }, () => tryToOpen(rahim)),
+    );
+    const results = lines.map(({ result }) => result);
+    expect(results.filter((result) => result === 'CONNECTED')).toHaveLength(10);
+    expect(
+      results.filter((result) => result === 'TOO_MANY_CONNECTIONS'),
+    ).toHaveLength(2);
+    expect((await tryToOpen(karim)).result).toBe('CONNECTED');
+
+    lines.find(({ result }) => result === 'CONNECTED').socket.close();
+    await waitForMessages();
+
+    expect((await tryToOpen(rahim)).result).toBe('CONNECTED');
+  });
+
   it.each([
     ['no token', undefined],
     ['a wrong token', 'abc'],

@@ -1,10 +1,13 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
+import { useReturn } from '../../hooks/useReturn';
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
 import { STATUS_TEXT, countSeats, formatFare } from './bookingText';
+import PageHeading from '../../components/PageHeading';
 
 function BookingRow({ booking }) {
   const { id, trip, from, to, departureAt, seats, totalPaisa, status } =
@@ -31,14 +34,29 @@ function BookingRow({ booking }) {
   );
 }
 
-/** The newest 20 bookings of the user. */
+/** The newest 20 bookings of the user. The list stays right while it is open. */
 export default function MyBookingsPage() {
-  const { data, error } = useApi('/bookings', authorizedRequest);
+  const { data, error, reload } = useApi('/bookings', authorizedRequest);
+  useReturn(reload);
+
+  useEffect(() => {
+    const times = (data?.bookings ?? [])
+      .map(({ remainingMs }) => remainingMs)
+      .filter((ms) => ms > 0);
+    if (times.length === 0) {
+      return undefined;
+    }
+    // The new answer starts this effect again, for the next hold.
+    const timer = setTimeout(reload, Math.min(...times));
+
+    return () => clearTimeout(timer);
+  }, [data, reload]);
 
   return (
     <>
-      <h1 className="text-2xl font-bold">My bookings</h1>
-      {data ? (
+      <PageHeading>My bookings</PageHeading>
+      {(error || !data) && <LoadState error={error} onRetry={reload} />}
+      {data && (
         <>
           <p className="mt-2">
             You can still book {countSeats(data.ticketsLeftToday)} today.
@@ -52,8 +70,6 @@ export default function MyBookingsPage() {
             ))}
           </ul>
         </>
-      ) : (
-        <LoadState error={error} />
       )}
     </>
   );

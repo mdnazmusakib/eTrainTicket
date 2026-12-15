@@ -369,6 +369,14 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | **For P5:** how long is the payment page open? | **9 minutes.** The seats stay 10 minutes, so 1 minute is left for the confirmation. | Fewer payments come too late. |
 | **For P5:** the confirmation comes after the 10 minutes? | If the **same seats are still free: confirm.** If not: **full refund** (BR-15). A job also asks the payment service about open payments. | Nobody pays without a seat or a refund. |
 
+### Limits and rules for P5: BR-09, BR-15, BR-32 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Limits that the test report asked for? | **10 open seat pages (live connections) for one user, and 30 new access tokens per minute for one IP address.** | Nobody can use up the memory or the database. The second limit must be checked in P9: in a very large network with one IP address, a page load over the limit looks like a logout until the next reload. |
+| **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The P5 plan proposes the steps, when the count starts again at zero, and if "Release seats" counts too. | Nobody can block a train without paying. |
+| **For P5:** how do we stop a double payment? | **An idempotency key** for "start payment" (from our page), **and** the transaction number of the payment service, unique in the database, for its confirmations. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
+
 ### Still open
 
 None. Every business question from the audit is answered.
