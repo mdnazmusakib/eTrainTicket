@@ -57,7 +57,9 @@ async function startE2eServer() {
 
   const mails = [];
   const app = express();
-  app.get('/test/last-mail', (req, res) => {
+  app.get('/test/last-mail', async (req, res) => {
+    // No jobs run here, so saved emails go out when a test asks for them.
+    await services.emailOutboxService.sendDue();
     res.json(mails.findLast(({ to }) => to === req.query.to) ?? null);
   });
   const services = createServices({
@@ -70,6 +72,7 @@ async function startE2eServer() {
     paymentGateways: {
       TEST: createTestGateway({ now: () => new Date(), isProduction: false }),
     },
+    websiteUrl: 'http://localhost:5174',
   });
   app.use(createApp(services));
 

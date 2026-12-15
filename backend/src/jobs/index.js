@@ -17,10 +17,17 @@ const { generateTrips } = require('../services/tripGeneration.service');
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../services/bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} needs.paymentService
+ * @param {ReturnType<import('../services/emailOutbox.service').createEmailOutboxService>} needs.emailOutboxService
  * @param {() => Date} needs.now
  * @returns {Job[]}
  */
-function createJobs({ prisma, bookingLifecycle, paymentService, now }) {
+function createJobs({
+  prisma,
+  bookingLifecycle,
+  paymentService,
+  emailOutboxService,
+  now,
+}) {
   return [
     {
       name: 'end holds that are over',
@@ -37,6 +44,11 @@ function createJobs({ prisma, bookingLifecycle, paymentService, now }) {
       name: 'ask for open payments',
       schedule: '* * * * *',
       run: () => paymentService.checkOpenPayments(),
+    },
+    {
+      name: 'send emails',
+      schedule: '* * * * *',
+      run: () => emailOutboxService.sendDue(),
     },
     {
       name: 'create the trips of new days',

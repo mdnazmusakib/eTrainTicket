@@ -16,7 +16,7 @@ const TRIP_WITH_STOPS = {
           arriveDayOffset: true,
           departMin: true,
           departDayOffset: true,
-          station: { select: { code: true } },
+          station: { select: { code: true, nameEn: true } },
         },
       },
     },

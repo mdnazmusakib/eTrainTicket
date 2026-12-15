@@ -8,6 +8,7 @@ const {
   TOMORROW,
   findCoaches,
   insertPassengers,
+  markAsPaid,
   prepareTrips,
 } = require('../helpers/bookings');
 const { createTestApp } = require('../helpers/testApp');
@@ -129,6 +130,13 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
           serviceChargePaisa: 2_000,
         })),
         totalPaisa: 80_600,
+        // The ticket comes with the payment.
+        pnr: null,
+        passenger: {
+          name: 'Test Passenger',
+          nid: '******0000',
+          phone: '*******0000',
+        },
       });
     });
 
@@ -264,7 +272,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
 
         if (reason === 'release') await act(rahim, first, 'release');
         if (reason === 'expiry') waitMs(8 * MINUTE);
-        if (reason === 'payment') await setStatus(first.id, 'CONFIRMED');
+        if (reason === 'payment') await markAsPaid(prisma, first.id);
 
         expectHeld(await hold(rahim, { trip: inSixDays }));
       },
@@ -282,7 +290,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
 
     it('counts paid tickets of other trains too', async () => {
       const paid = expectHeld(await hold(rahim, { numbers: [1, 2, 3] }));
-      await setStatus(paid.id, 'CONFIRMED');
+      await markAsPaid(prisma, paid.id);
 
       expectRefused(
         await hold(rahim, { trip: inSixDays, numbers: [1, 2] }),
@@ -441,7 +449,9 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       'refuses a booking that is %s',
       async (status) => {
         const booking = expectHeld(await hold(rahim));
-        await setStatus(booking.id, status);
+        await (status === 'CONFIRMED'
+          ? markAsPaid(prisma, booking.id)
+          : setStatus(booking.id, status));
 
         expectRefused(await act(rahim, booking, 'payments'), 'HOLD_OVER');
       },
@@ -465,7 +475,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
 
     it('never cancels a paid ticket, and refuses a second release', async () => {
       const paid = expectHeld(await hold(rahim, { numbers: [1] }));
-      await setStatus(paid.id, 'CONFIRMED');
+      await markAsPaid(prisma, paid.id);
       const held = expectHeld(await hold(rahim, { numbers: [2] }));
       await act(rahim, held, 'release');
 
@@ -475,7 +485,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
   });
 
   describe('my bookings', () => {
-    it('lists only my own, newest first, and what is left for today', async () => {
+    it('lists only my own, and what is left for today', async () => {
       const first = expectHeld(await hold(rahim, { numbers: [1] }));
       const second = expectHeld(await hold(rahim, { numbers: [2, 3] }));
       await hold(karim, { numbers: [4] });
@@ -483,8 +493,13 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       const { status, body } = await send('get', '', rahim);
 
       expect(status).toBe(200);
-      expect(body.bookings).toEqual([second, first]);
-      expect(body.ticketsLeftToday).toBe(1);
+      expect(body).toEqual({
+        open: [first, second],
+        upcoming: [],
+        past: [],
+        hasMorePast: false,
+        ticketsLeftToday: 1,
+      });
     });
 
     it('hides the booking of another user', async () => {

@@ -1,26 +1,11 @@
 const { expect, test } = require('@playwright/test');
 
-const { openSeats, registerAndVerify } = require('../helpers');
-
-/** Chooses the first free seat, goes on, and returns its name. */
-async function holdFirstSeat(page) {
-  const seat = page
-    .getByRole('group', { name: /^Seats of coach/ })
-    .getByRole('button', { name: /Available$/ })
-    .first();
-  const name = await seat.getAttribute('aria-label');
-  await seat.click();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('timer')).toBeVisible();
-
-  return name.split(',')[0];
-}
-
-/** Nothing may be wider than the phone. */
-const expectFits = async (page) =>
-  expect(
-    await page.evaluate('document.documentElement.scrollWidth'),
-  ).toBeLessThanOrEqual(375);
+const {
+  expectFits,
+  holdFirstSeat,
+  openSeats,
+  registerAndVerify,
+} = require('../helpers');
 
 // R10.7, R16.6: the whole way of the money, as a user on a phone sees it.
 test('a payment fails, the next one works, and the seat is sold', async ({
@@ -85,7 +70,7 @@ test('a payment fails, the next one works, and the seat is sold', async ({
     await expect(
       page.getByRole('heading', { name: 'Your seats are booked' }),
     ).toBeVisible();
-    await expect(page.getByText(/Booking number: \d+/)).toBeVisible();
+    await expect(page.getByText(/^PNR: [2-9A-Z]{10}/)).toBeVisible();
     await expectFits(page);
     await photo('5-paid');
 

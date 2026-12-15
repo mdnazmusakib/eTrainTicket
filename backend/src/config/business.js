@@ -121,6 +121,15 @@ const PAYMENT_RECHECK_HOURS = 1;
 const COMPANY_PAUSE_TRIES = 2;
 const COMPANY_PAUSE_MINUTES = 2;
 
+/** How many past journeys the list shows at a time (R21.3). */
+const PAST_BOOKINGS_PER_PAGE = 10;
+
+/**
+ * An email that could not be sent is tried again after these waits, so 5 more
+ * times. A mail server can be down for some hours.
+ */
+const EMAIL_RETRY_MINUTES = Object.freeze([1, 5, 15, 60, 240]);
+
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
 
@@ -176,6 +185,8 @@ const RATE_LIMITS = Object.freeze({
   PAYMENT: { name: 'payment', limit: 10, windowMs: MINUTE_MS },
   // For one payment: how often a message or a browser makes us ask the company.
   PAYMENT_RESULT: { name: 'payment-result', limit: 10, windowMs: MINUTE_MS },
+  // Enough for somebody at the train door, and too few to guess a PNR (R19.3).
+  TICKET_CHECK: { name: 'ticket-check', limit: 30, windowMs: MINUTE_MS },
 });
 
 /** One user can have this many seat pages open at the same time (BR-32). */
@@ -190,6 +201,7 @@ module.exports = {
   COMPANY_PAUSE_MINUTES,
   COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
+  EMAIL_RETRY_MINUTES,
   FREE_RELEASE_MINUTES,
   FREE_RELEASES_PER_DAY,
   HOLD_MINUTES,
@@ -199,6 +211,7 @@ module.exports = {
   MAX_TICKETS_PER_DAY,
   MIN_DISTANCE_PERCENT,
   OPEN_POOL_HOURS,
+  PAST_BOOKINGS_PER_PAGE,
   PAYMENT_CHECK_HOURS,
   PAYMENT_CLOSE_MINUTES,
   PAYMENT_EXTRA_MINUTES,

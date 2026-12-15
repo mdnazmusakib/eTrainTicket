@@ -205,7 +205,8 @@ erDiagram
     timestamptz expiresAt
     int fromStopIndex
     int toStopIndex
-    string ticketCode "unique, random"
+    timestamptz arrivalAt
+    string pnr "unique, random, only when paid"
   }
   BOOKING_SEAT {
     int id PK
@@ -223,6 +224,14 @@ erDiagram
     int seatNumber
     int segmentIndex
     int bookingSeatId FK
+  }
+  EMAIL_OUTBOX {
+    int id PK
+    int bookingId "UNIQUE(bookingId, type)"
+    string type
+    timestamptz sendAfter
+    string status "PENDING, SENT, FAILED"
+    int attempts
   }
   DAILY_TICKET_COUNT {
     string nid PK

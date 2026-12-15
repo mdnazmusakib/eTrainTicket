@@ -6,7 +6,7 @@ import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
 import { useReturn } from '../../hooks/useReturn';
-import { useTravelInfo } from '../search/useTravelInfo';
+import { useNames } from '../search/useNames';
 import { BookingResult, ConfirmingPanel } from './BookingResult';
 import FareSummary from './FareSummary';
 import HoldPanel from './HoldPanel';
@@ -28,7 +28,7 @@ export default function BookingPage() {
     authorizedRequest,
   );
   useReturn(reload);
-  const { info, error: infoError } = useTravelInfo();
+  const { names, error: namesError } = useNames();
   const [params] = useSearchParams();
 
   // The payment page sends the user back with this word. After the end, only an
@@ -59,16 +59,11 @@ export default function BookingPage() {
       />
     );
   }
-  if (!data || !info) {
-    return <LoadState error={error ?? infoError} onRetry={error && reload} />;
+  if (!data || !names) {
+    return <LoadState error={error ?? namesError} onRetry={error && reload} />;
   }
 
   const { booking } = data;
-  const nameOf = (code) =>
-    info.stations.find((station) => station.code === code)?.nameEn ?? code;
-  const className =
-    info.coachClasses.find(({ code }) => code === booking.class)?.displayName ??
-    booking.class;
   // Always after the message: on a phone, the message must be visible at once.
   const price = <FareSummary {...booking} />;
 
@@ -78,9 +73,7 @@ export default function BookingPage() {
         step={`Booking ${booking.id}`}
         {...booking}
         train={booking.trip.train}
-        from={nameOf(booking.from)}
-        to={nameOf(booking.to)}
-        className={className}
+        {...names(booking)}
       />
       {/* The last known booking stays on the page. Without this text, the time
           would stand at 0:00 and nobody would know why. */}

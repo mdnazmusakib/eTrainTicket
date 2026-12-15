@@ -9,7 +9,9 @@ const {
   NotFoundError,
   SeatsGoneError,
 } = require('../lib/errors');
+const { createPnr } = require('../lib/pnr');
 const bookingRepository = require('../repositories/booking.repository');
+const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
 
 /** @typedef {Awaited<ReturnType<typeof bookingRepository.lockBooking>>} LockedBooking */
@@ -113,6 +115,25 @@ function createBookingLifecycle({ prisma, events, now }) {
   }
 
   /**
+   * The ticket, and the email about it. WHY the email is only saved here: a slow
+   * or broken mail server must never stop a booking (R11.1).
+   *
+   * @returns {Promise<{ pnr: string }>} what the booking must also save. The same
+   *   PNR twice is nearly impossible. Then the database refuses it, and the next
+   *   try of the payment gets another one.
+   */
+  async function giveTicket(tx, { id, user }) {
+    await emailOutboxRepository.insertEmail(tx, {
+      bookingId: id,
+      type: 'PURCHASE_CONFIRMATION',
+      toEmail: user.email,
+      sendAfter: now(),
+    });
+
+    return { pnr: createPnr() };
+  }
+
+  /**
    * Changes the status, and everything that belongs to it.
    *
    * @param {import('@prisma/client').Prisma.TransactionClient} tx
@@ -130,9 +151,11 @@ function createBookingLifecycle({ prisma, events, now }) {
     if (!keepsSeats(status)) {
       await giveBack(tx, booking);
     }
+    const ticket = status === 'CONFIRMED' && (await giveTicket(tx, booking));
     await bookingRepository.updateBooking(tx, booking.id, {
       status,
       endedAt: getEndedAt(booking, status),
+      ...ticket,
       ...changes,
     });
   }

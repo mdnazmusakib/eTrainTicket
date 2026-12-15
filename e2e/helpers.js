@@ -27,12 +27,17 @@ function getDay(daysFromNow) {
   return new Date(moment).toISOString().slice(0, 10);
 }
 
-/** Reads the newest code from the fake mailbox of the e2e server. */
-async function readCode(request, email) {
+/** Reads the newest email to this address from the fake mailbox of the e2e server. */
+async function readLastMail(request, email) {
   const response = await request.get('http://127.0.0.1:3100/test/last-mail', {
     params: { to: email },
   });
-  const { text } = await response.json();
+
+  return response.json();
+}
+
+async function readCode(request, email) {
+  const { text } = await readLastMail(request, email);
 
   return text.match(/\d{6}/)[0];
 }
@@ -87,7 +92,29 @@ async function registerAndVerify(page, request) {
   const person = createPerson();
   await register(page, person);
   await verifyEmail(page, request, person.email);
+
+  return person;
 }
+
+/** Chooses the first free seat, goes on, and returns its name. */
+async function holdFirstSeat(page) {
+  const seat = page
+    .getByRole('group', { name: /^Seats of coach/ })
+    .getByRole('button', { name: /Available$/ })
+    .first();
+  const name = await seat.getAttribute('aria-label');
+  await seat.click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('timer')).toBeVisible();
+
+  return name.split(',')[0];
+}
+
+/** Nothing may be wider than the phone. */
+const expectFits = async (page) =>
+  expect(
+    await page.evaluate('document.documentElement.scrollWidth'),
+  ).toBeLessThanOrEqual(375);
 
 const getSeat = (page, label, state) =>
   page.getByRole('button', { name: `${label}, ${state}`, exact: true });
@@ -96,11 +123,14 @@ module.exports = {
   ADMIN,
   PASSWORD,
   createPerson,
+  expectFits,
   getDay,
   getSeat,
+  holdFirstSeat,
   logIn,
   openSeats,
   readCode,
+  readLastMail,
   register,
   registerAndVerify,
   verifyEmail,

@@ -45,7 +45,7 @@
 | R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | In Progress | `domain/journey.js`, `booking.repository.js` | `journey.test.js`, `booking.test.js`, `bookingRules.test.js` |
 | R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | In Progress | `domain/fare.js` | `fare.test.js`, `travel.test.js` |
 | R10 | SSLCommerz payment, hold, idempotency, webhook + polling, auto-release | R10.1 to R10.7 | R3, R5, R9 | U, I, API, C | P5 | In Progress | `payment.service.js`, `adapters/payment/`, `payment.routes.js`, `domain/holdWait.js`, `PaymentMethods.jsx` | `payment.test.js`, `paymentCompanies.test.js`, `sslcommerz.test.js`, `shurjopay.test.js`, `holdWait.test.js`, `payment.spec.js` |
-| R11 | Purchase email, post-journey feedback email, public train rating (BR-27) | R11.1 to R11.6 | R5, R10, R20 | U, I | P6 | Not Started | none | none |
+| R11 | Purchase email, post-journey feedback email, public train rating (BR-27) | R11.1 to R11.6 | R5, R10, R20 | U, I | P6 | In Progress | `emailOutbox.service.js`, `emailOutbox.repository.js`, `lib/messages.js` | `ticket.test.js`, `bookingRules.test.js` |
 | R12 | Standing tickets only in SHOVAN, max 5 per coach | R12.1 to R12.3 | R6, R8, R24 | U, I, C | P8 | Not Started | none | none |
 | R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Done | `seatUpdates.js`, `holdTimers.js`, `liveSeats.js` | `seatUpdates.test.js`, `holdTimers.test.js`, `liveSeats.test.js`, `booking.spec.js` |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | Done | `lib/cache.js`, `lib/redisCacheStore.js` | `cache.test.js`, `redisCacheStore.test.js`, `travel.test.js` |
@@ -53,9 +53,9 @@
 | R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
 | R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | Done | `trainInfo.service.js`, `recentSearch.service.js`, `features/search/` | `travel.test.js`, `recentSearch.test.js`, `SearchForm.test.jsx`, `SearchPage.test.jsx`, `search.spec.js` |
-| R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
+| R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | In Progress | `lib/pnr.js`, `ticket.service.js`, `frontend/src/features/ticket/` | `pnr.test.js`, `ticket.test.js`, `ticket.test.jsx`, `ticket.spec.js` |
 | R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | Done | `trainInfo.service.js`, `features/trains/` | `travel.test.js`, `trains.test.jsx`, `search.spec.js` |
-| R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | In Progress | `profile.service.js`, `frontend/src/features/profile/` | `profile.test.js`, `ProfilePage.test.jsx`, `profile.spec.js` |
+| R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P6, P7 | In Progress | `profile.service.js`, `frontend/src/features/profile/`, `booking.service.js`, `MyBookingsPage.jsx` | `profile.test.js`, `ProfilePage.test.jsx`, `profile.spec.js`, `ticket.test.js`, `MyBookingsPage.test.jsx` |
 | R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
 | R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
 | R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | Done | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
@@ -229,10 +229,10 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R11.1 | Purchase confirmation email | When a booking becomes CONFIRMED, one email with ticket details is sent to the user's email. Email failure does not undo the booking; it is retried or logged. | U, I | Not Started |
+| R11.1 | Purchase confirmation email | When a booking becomes CONFIRMED, one email with ticket details is sent to the user's email. Email failure does not undo the booking; it is retried or logged. **Note (2026-12-15, P6 part 1):** built: the email is saved with the booking, a job sends it every minute, with 5 more tries (`emailOutbox.service.js`, `ticket.test.js`). Waits for the check by Sakib. | U, I | In Progress |
 | R11.2 | Post-journey feedback email | Exactly 1 hour after the passenger's scheduled arrival at their own destination station, the passenger receives one email asking for rating, review and complaint (BR-27). Tested with a fake clock. | U, I | Not Started |
 | R11.3 | Store feedback, ADMIN view | Ratings, reviews and complaints submitted from the email link are saved and linked to the ticket. ADMIN can view all passenger feedback; other roles cannot (403) (BR-27). | API, E2E | Not Started |
-| R11.4 | No duplicate emails | Each email type is sent at most once per booking. | U, I | Not Started |
+| R11.4 | No duplicate emails | Each email type is sent at most once per booking. **Note (2026-12-15, P6 part 1):** built for the purchase email: unique (`bookingId`, `type`) in the database, and two servers never take the same row (`ticket.test.js`, `bookingRules.test.js`). Only when the server stops between sending and saving, the email comes again: better twice than never (AD-58). The feedback email follows in part 2. | U, I | In Progress |
 | R11.5 | Public train rating | The website shows each train's overall rating and the number of submitted ratings (for example "4.3 out of 5 · 128 ratings"); "No ratings yet" when there are none. Proposed aggregation (BR-27): mean of 1–5 star ratings per train, 1 decimal. Example: 5, 4, 4, 3 → 4.0 with 4 ratings. Confirmed: 1–5 stars, rating per train, shown to users before they buy (search results and train info page) (U4 answered). Ratings are final once submitted; complaint-only feedback (no stars) is not counted; the average is shown from the first rating (U4). | U, API, E2E | Not Started |
 | R11.6 | Rating updates | After a new rating is saved, the next request for that train shows the new average and count (no stale cache, BR-30). | I, API | Not Started |
 
@@ -314,9 +314,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R19.1 | Verify a ticket | Entering the random 10-character ticket code or scanning its QR (BR-26) returns "valid" with limited details for a real CONFIRMED ticket, and "not found / invalid" for fake, cancelled or expired tickets. | U, API, E2E | Not Started |
-| R19.2 | All roles can use it | USER, ORGANIZER, COUNTER_STAFF, TTE and ADMIN can all verify. Guests cannot (BR-26). NID and phone are masked in the result. | API | Not Started |
-| R19.3 | Tamper-proof identifier | Ticket identifiers cannot be guessed or forged (for example a random id or a signed code). | U | Not Started |
+| R19.1 | Verify a ticket | Entering the random 10-character PNR or scanning its QR (BR-26) returns "real" with limited details for a CONFIRMED ticket, "real, but the journey is over" after the arrival, "cancelled" or "cancelled and refunded", and "fake" for a PNR that does not exist (answers changed by Sakib, 2026-12-15). **Note (2026-12-15, P6 part 1):** built: `GET /api/tickets/:pnr`, `VerifyTicketPage.jsx`, `TicketPage.jsx` (`ticket.test.js`, `ticket.test.jsx`, `ticket.spec.js`). Waits for the check by Sakib. | U, API, E2E | In Progress |
+| R19.2 | All roles can use it | USER, ORGANIZER, COUNTER_STAFF, TTE and ADMIN can all verify. Guests cannot (BR-26). NID and phone are masked in the result. **Note (2026-12-15, P6 part 1):** built and tested with all 5 roles and a guest (`ticket.test.js`). Waits for the check by Sakib. | API | In Progress |
+| R19.3 | Tamper-proof identifier | Ticket identifiers cannot be guessed or forged (for example a random id or a signed code). **Note (2026-12-15, P6 part 1):** built: 10 random signs from `crypto.randomBytes`, and at most 30 checks per minute (`pnr.test.js`, `ticket.test.js`). Waits for the check by Sakib. | U | In Progress |
 
 ### R20. Train information
 
@@ -331,7 +331,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 |---|---|---|---|---|
 | R21.1 | View / edit profile | The user can see their profile. Name is editable; email and phone only with a new OTP; NID is not editable (BR-36). **Note (2026-12-14):** the API is built in P2 subtask 3. Code: `profile.service.js`. Tests: `profile.test.js`. **Note (2026-12-15):** the page is built (`ProfilePage.jsx`, `SmsPage.jsx`, `ProfilePage.test.jsx`, `profile.spec.js`). **Confirmed by Sakib (2026-12-14)** with the merge of P2. | API, E2E | Done |
 | R21.2 | Change password | Requires the current password; the new one is hashed with bcrypt; refresh tokens are revoked (BR-04). **Note (2026-12-14):** the API is built in P2 subtask 3: only the current device stays logged in. Code: `profile.service.js`, `auth.service.js`. Tests: `profile.test.js`. Since subtask 4 part 1, old access tokens also stop at once (`attacks.test.js`). **Note (2026-12-15):** the page is built (`ProfilePage.jsx`, `profile.spec.js`). **Confirmed by Sakib (2026-12-14)** with the merge of P2. | U, API | Done |
-| R21.3 | Purchase history | Two lists: upcoming and past tickets, newest first, with status. | API, E2E | Not Started |
+| R21.3 | Purchase history | Two lists with status: upcoming (the next train first) and past or refunded (the newest first). Unpaid holds are not in the lists (changed by Sakib, 2026-12-15). **Note (2026-12-15, P6 part 1):** built: `GET /api/bookings`, `GET /api/bookings/past`, `MyBookingsPage.jsx` (`ticket.test.js`, `MyBookingsPage.test.jsx`, `ticket.spec.js`). Waits for the check by Sakib. | API, E2E | In Progress |
 | R21.4 | Cancel from history | Upcoming tickets have a cancel button that starts the R22 flow. The button is hidden or disabled when cancellation is not allowed. | E2E | Not Started |
 
 ### R22. Refund and cancellation policy

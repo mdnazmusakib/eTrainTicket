@@ -195,7 +195,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
-| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`; the others follow with their features |
+| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `arrivalAt`, `totalPaisa`, `pnr` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`. P6 adds `pnr` (**CHECK: a CONFIRMED booking always has one**) and `arrivalAt`. The others follow with their features |
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
 | Inventory | `SeatReservation` | `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard. No `tripId`, because a coach belongs to one trip (AD-39) |
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
@@ -203,7 +203,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
 | Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa` | BR-11, BR-41. P5 only saves full refunds. P7 adds the deduction, the status and the payout |
-| Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
+| Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
 | | `UpgradeOffer` | `tripId`, `coachId`, `seatNumber`, `fromSegment`, `toSegment`, `expiresAt`, `status`, `acceptedBy` | BR-22 |
 | Feedback | `Feedback` | `bookingId` unique, `trainId`, `stars` (CHECK 1..5 or null), `review`, `complaint` | ratings final (BR-27) |
@@ -223,7 +223,7 @@ The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma s
 
 - **Money (AD-09):** every amount is an integer in **paisa** (1 BDT = 100 paisa). `260 km × 135 paisa/km = 35,100 paisa`; fares are rounded up to whole taka exactly where BR-24 says; refund percentages (10%, 25%...) of a paisa amount stay exact. The UI formats paisa as taka. This is the same value as BR-23, only a different unit.
 - **Time (AD-10):** moments are stored as `timestamptz` (UTC inside the DB). Calendar days that matter to rules (`serviceDate`, `purchaseDate`) are stored as `date` values calculated in **Asia/Dhaka** (UTC+6, no daylight saving). Stop times are minutes after midnight + a day offset, so `00:28+1` = 28 minutes + 1 day. Arrival and departure each have their own offset, because a train can wait across midnight (train 747: arrives 23:57, departs 00:00+1).
-- **IDs:** auto-increment integers internally (readable in lessons); the ticket code is a separate random 10-character value from `crypto.randomBytes` (BR-26), so ids are never guessable on tickets.
+- **IDs:** auto-increment integers internally (readable in lessons); the PNR is a separate random 10-character value from `crypto.randomBytes` (BR-26), so ids are never guessable on tickets.
 
 ### 7.4 Constraints that Prisma cannot write
 
@@ -238,7 +238,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 | primary key `SeatReservation (coachId, seatNumber, segmentIndex)` | the guard; also the seat map: "reservations of these coaches" |
 | `SeatReservation (bookingSeatId)` | release a booking's rows |
 | `Booking (status, expiresAt)` | expiry job: "HELD or PENDING_PAYMENT and past expiresAt" |
-| `Booking (userId, id)` | purchase history |
+| `Booking (userId, arrivalAt, id)` | "My bookings": upcoming and past, page by page (R21.3) |
 | `Booking (tripId, status)` | railway cancellation, TTE views |
 | `Payment (status, createdAt)` | polling job |
 | `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
@@ -381,7 +381,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
   - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It uses the role that `auth` has just read from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
-- **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
+- **Ticket verification (R19, BR-26):** `GET /api/tickets/:pnr`, for any logged-in role, at most 30 times per minute. It answers `{ result, ticket }`: `VALID` or `JOURNEY_OVER` with the ticket, `CANCELLED`, `REFUNDED` or `FAKE` without it. A false PNR is a normal answer and no error. NID and phone are masked (`*******1234`). Each place has a `type`: `SEAT` now, `STANDING` from P8 on, so the answer does not change its form. The QR code is the link `/verify-ticket?pnr=...`.
 
 ## 10. Payment architecture (SSLCommerz and shurjoPay sandboxes)
 
@@ -410,7 +410,7 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
-   On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (up to a small limit).
+   Built in P6 part 1: `PURCHASE_CONFIRMATION`. The feedback email follows in part 2. On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (5 more times). `takeDueEmail()` takes one row with `FOR UPDATE SKIP LOCKED` and saves the time of the next try **before** it sends. So two servers never send the same email, and after a crash it is tried again (AD-58).
    This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
 3. **SMS (simulated, BR-01).** `smsSender.send()` writes to `SmsLog`. Each logged-in user reads their own messages with `GET /api/sms`, also in the demo (AD-25).
 
@@ -461,7 +461,7 @@ flowchart LR
 | Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; token version: all old tokens stop on a password change (AD-26) |
 | CSRF on the cookie | cookie only sent to `/api/auth`, `SameSite=Lax`, same-origin via rewrite; all other APIs use the `Authorization` header, which browsers never add automatically |
 | Bad input | Zod on every body, query and param; Prisma parameterised queries; `$queryRaw` only as a tagged template, never `$queryRawUnsafe` |
-| Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random ticket codes |
+| Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random PNRs |
 | Privacy | NID and phone masked in TTE / verify views and logs; fictional data only |
 | Fake payment callbacks | always re-validate with the gateway; amount and `tran_id` match; unique `valId`; idempotency keys |
 | Abuse / brute force | Redis sliding-window rate limits (login, OTP, hold, search, BR-32); OTP attempts counted |
@@ -477,7 +477,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 - **Indexes** for every hot query (section 7.5). Check slow queries with `EXPLAIN ANALYZE` in lessons.
 - **Short transactions:** all calculations happen **before** the transaction; inside it only locks and writes. Locks are per coach, so different coaches and trips never wait for each other.
 - **No N+1 queries:** Prisma `select` / `include` with only the needed fields; one query for a whole seat map.
-- **Pagination** for history, admin lists and feedback.
+- **Pagination** for history, admin lists and feedback. "My bookings" reads "10 rows after this one" and not "page 2" (AD-59).
 - **Socket.IO rooms** per trip + class, so a change only reaches people looking at that coach class.
 - **Load test** (k6, BR-33) for search and hold, with targets set in P9; results recorded in docs.
 - Free hosting is slow to start after idle time; see open point O-2.
@@ -571,6 +571,9 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-54 | Two payment companies, and the user chooses. The company is a column of `Payment`. Alternative: one company in the settings; but then everything stops when its server is down, and old payments would ask the wrong company after a change (2026-12-15) | 10 |
 | AD-55 | The server refuses to start with the address for real money, and with half of the settings of a company. Alternative: a warning in the log; but nobody reads it in time (2026-12-15) | 10, 14 |
 | AD-56 | A payment company that does not answer is paused (circuit breaker, BR-50). The count is in the memory of each server. Alternative: in Redis, so all servers know it at once; but it is only a hint, and it must also work when Redis is down (2026-12-15) | 10 |
+| AD-57 | The PNR is a random number in the database. Alternative: a signed code that can be checked without the database; but then a cancelled ticket would still look real, and the code would be much longer (2026-12-15) | 9 |
+| AD-58 | An email is tried again when nobody knows if it was sent (a crash between sending and saving). So it may come twice, very rarely. Alternative: never try again; but then a ticket email could be lost (2026-12-15) | 11 |
+| AD-59 | Lists continue after the last row that the user sees (keyset). Alternative: page numbers (`OFFSET`); but when a journey ends between two clicks, one row appears twice, and the database reads all rows before it (2026-12-15) | 15 |
 
 ## 18. Open points
 
@@ -579,7 +582,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
-- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. Still open: a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. `qrcode.react` is **approved and added (2026-12-15)**. Payment needs **no** SDK (built-in `fetch`).
+- **O-7. Time zone of the database.** Prisma sends times without a zone, and PostgreSQL adds the zone of its own settings. On a PC with Bangladesh time, the saved value is 6 hours away from the real moment, and Prisma reads it back in the same way, so the app is always right. But raw SQL with `now()` would be wrong, and data cannot move between a PC and Supabase (UTC). Settle it before the deployment in P9.
 - **O-6. Live updates online (P9).** Vercel cannot pass on WebSockets. The website must open the line to the address of the API directly, and the API must allow only our website there. With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 

@@ -1,80 +1,68 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import LoadState from '../../components/LoadState';
+import PageHeading from '../../components/PageHeading';
 import { useApi } from '../../hooks/useApi';
 import { useReturn } from '../../hooks/useReturn';
-import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
-import { STATUS_TEXT, countSeats, formatFare } from './bookingText';
-import PageHeading from '../../components/PageHeading';
+import { useNames } from '../search/useNames';
+import BookingRow from './BookingRow';
+import OpenBooking from './OpenBooking';
+import PastBookings from './PastBookings';
+import { countSeats } from './bookingText';
 
-function BookingRow({ booking }) {
-  const { id, trip, from, to, departureAt, seats, totalPaisa, status } =
-    booking;
-  const refundPaisa = booking.refunds.reduce(
-    (sum, { amountPaisa }) => sum + amountPaisa,
-    0,
-  );
-  const day = toDhakaDay(new Date(departureAt));
-
-  return (
-    <li className="mt-4 rounded-lg border border-slate-300 bg-white p-4">
-      <h2 className="font-bold">
-        <Link to={`/bookings/${id}`} className="underline">
-          {trip.train.nameEn} ({trip.train.number})
-        </Link>
-      </h2>
-      <p className="mt-1">
-        {from} to {to}, {formatDay(day)}, {formatTime(departureAt, day)}
-      </p>
-      <p className="mt-1">
-        {seats.map(({ label }) => label).join(', ')}, {formatFare(totalPaisa)}
-      </p>
-      <p className="mt-1 text-sm font-medium text-slate-700">
-        {STATUS_TEXT[status]}
-        {refundPaisa > 0 &&
-          `. Your refund is on its way: ${formatFare(refundPaisa)}`}
-      </p>
-    </li>
-  );
-}
-
-/** The newest 20 bookings of the user. The list stays right while it is open. */
+/**
+ * The tickets of the user: upcoming and past, like on big ticket sites (R21.3).
+ * Seats that nobody has paid for are only a message on top.
+ */
 export default function MyBookingsPage() {
   const { data, error, reload } = useApi('/bookings', authorizedRequest);
+  const { names, error: namesError } = useNames();
   useReturn(reload);
-
-  useEffect(() => {
-    const times = (data?.bookings ?? [])
-      .map(({ remainingMs }) => remainingMs)
-      .filter((ms) => ms > 0);
-    if (times.length === 0) {
-      return undefined;
-    }
-    // The new answer starts this effect again, for the next hold.
-    const timer = setTimeout(reload, Math.min(...times));
-
-    return () => clearTimeout(timer);
-  }, [data, reload]);
+  const isReady = data && names;
 
   return (
     <>
       <PageHeading>My bookings</PageHeading>
-      {(error || !data) && <LoadState error={error} onRetry={reload} />}
-      {data && (
+      {(error || !isReady) && (
+        <LoadState error={error ?? namesError} onRetry={reload} />
+      )}
+      {isReady && (
         <>
           <p className="mt-2">
             You can still book {countSeats(data.ticketsLeftToday)} today.
           </p>
-          {data.bookings.length === 0 && (
-            <p className="mt-4">You have no bookings yet.</p>
-          )}
-          <ul>
-            {data.bookings.map((booking) => (
-              <BookingRow key={booking.id} booking={booking} />
-            ))}
-          </ul>
+          {data.open.map((booking) => (
+            <OpenBooking key={booking.id} booking={booking} onEnd={reload} />
+          ))}
+          <section className="mt-8">
+            <h2 className="text-lg font-bold">Upcoming</h2>
+            {data.upcoming.length === 0 && (
+              <p className="mt-2">
+                You have no upcoming journeys.{' '}
+                <Link to="/" className="text-emerald-800 underline">
+                  Search for a train
+                </Link>
+              </p>
+            )}
+            <ul>
+              {data.upcoming.map((booking) => (
+                <BookingRow key={booking.id} booking={booking} names={names} />
+              ))}
+            </ul>
+          </section>
+          <section className="mt-8">
+            <h2 className="text-lg font-bold">Past and refunded</h2>
+            {data.past.length === 0 ? (
+              <p className="mt-2">Nothing here yet.</p>
+            ) : (
+              <PastBookings
+                past={data.past}
+                hasMorePast={data.hasMorePast}
+                names={names}
+              />
+            )}
+          </section>
         </>
       )}
     </>

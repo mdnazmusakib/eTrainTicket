@@ -176,6 +176,7 @@ describe('attacks that must fail', () => {
         mailer: { send: async () => {} },
         windowStore: { hit: broken, clear: broken },
         paymentGateways: {},
+        websiteUrl: 'http://localhost:5173',
         now: () => currentTime,
       });
       const appWithoutRedis = createApp(services);

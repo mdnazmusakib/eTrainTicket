@@ -1,16 +1,17 @@
 const {
   HOLD_MINUTES,
   MAX_TICKETS_PER_DAY,
+  PAST_BOOKINGS_PER_PAGE,
   PAYMENT_CLOSE_MINUTES,
 } = require('../config/business');
+const {
+  describeBooking,
+  describePassenger,
+} = require('../domain/bookingDetails');
 const { isHold } = require('../domain/bookingStateMachine');
 const { calculateFare } = require('../domain/fare');
 const { getWaitUntil } = require('../domain/holdWait');
-const {
-  describeJourney,
-  findJourney,
-  getSegments,
-} = require('../domain/journey');
+const { findJourney, getSegments } = require('../domain/journey');
 const { calculateQuotas } = require('../domain/quota');
 const { getSalesPhase } = require('../domain/salesWindow');
 const { formatSeatLabel } = require('../domain/seatLayouts');
@@ -25,9 +26,6 @@ const ticketCounterRepository = require('../repositories/ticketCounter.repositor
 const tripRepository = require('../repositories/trip.repository');
 
 const MINUTE_MS = 60_000;
-
-/** How many of the newest bookings a user sees. The full history comes in P6. */
-const NEWEST_BOOKINGS = 20;
 
 // WHY longer than Prisma's 2 and 5 seconds: when a sale opens, many people want
 // the same coach, and each one waits for the one before.
@@ -66,8 +64,7 @@ function createBookingService({
 }) {
   /** The booking as the user sees it. */
   function toBookingInfo(booking) {
-    const { id, status, classCode, expiresAt, trip } = booking;
-    const { fromStopIndex, toStopIndex } = booking;
+    const { id, status, classCode, expiresAt, pnr, trip, user } = booking;
     // Never below 0.
     const remainingMs = Math.max(0, expiresAt - now());
     // After the first start of the payment, the last minute is for the
@@ -75,19 +72,8 @@ function createBookingService({
     const closedMs = booking.paymentStartedAt
       ? PAYMENT_CLOSE_MINUTES * MINUTE_MS
       : 0;
-    const { stops, ...train } = trip.train;
-    const { departureAt, arrivalAt } = describeJourney(
-      { serviceDate: trip.serviceDate, stops },
-      fromStopIndex,
-      toStopIndex,
-    );
-    const seats = booking.seats.map((seat) => ({
-      label: formatSeatLabel(seat.coach.code, classCode, seat.seatNumber),
-      coachId: seat.coachId,
-      seatNumber: seat.seatNumber,
-      farePaisa: seat.basePaisa + seat.serviceChargePaisa,
-      serviceChargePaisa: seat.serviceChargePaisa,
-    }));
+    const { train, from, to, departureAt, arrivalAt, seats } =
+      describeBooking(booking);
 
     return {
       id,
@@ -104,12 +90,15 @@ function createBookingService({
       refunds: booking.payments.flatMap(({ refund }) => refund ?? []),
       trip: { id: trip.id, train },
       class: classCode,
-      from: stops[fromStopIndex].station.code,
-      to: stops[toStopIndex].station.code,
+      from: from.code,
+      to: to.code,
       departureAt,
       arrivalAt,
       seats,
       totalPaisa: seats.reduce((sum, { farePaisa }) => sum + farePaisa, 0),
+      // Only after the payment.
+      pnr,
+      passenger: describePassenger(user),
     };
   }
 
@@ -166,7 +155,7 @@ function createBookingService({
       throw new ValidationError({ seats: 'has a seat that does not exist' });
     }
 
-    const { stopKms, fromIndex, toIndex } = journey;
+    const { arrivalAt, stopKms, fromIndex, toIndex } = journey;
     const seatCount = trip.coaches.reduce((sum, c) => sum + c.seatCount, 0);
     return {
       tripId,
@@ -175,6 +164,7 @@ function createBookingService({
       coaches,
       fromIndex,
       toIndex,
+      arrivalAt,
       segments: getSegments(journey),
       usesQuota: checkSale(trip, journey),
       quota: calculateQuotas(stopKms, seatCount)[fromIndex],
@@ -291,6 +281,7 @@ function createBookingService({
         classCode,
         fromStopIndex: plan.fromIndex,
         toStopIndex: plan.toIndex,
+        arrivalAt: plan.arrivalAt,
         status: 'HELD',
         purchaseDate,
         usesQuota,
@@ -343,26 +334,57 @@ function createBookingService({
    * @param {number} id
    * @throws {NotFoundError} when the user has no such booking
    */
-  async function get(userId, id) {
+  async function find(userId, id) {
     const booking = await bookingRepository.findBooking(prisma, userId, id);
     if (!booking) {
       throw new NotFoundError('There is no such booking.');
     }
 
-    return toBookingInfo(booking);
+    return booking;
+  }
+
+  /** The same, as the user sees it. */
+  async function get(userId, id) {
+    return toBookingInfo(await find(userId, id));
   }
 
   /**
-   * The newest bookings, and how many tickets the user can still buy today.
+   * Some past journeys and refunds, the newest first (R21.3).
+   *
+   * @param {number} userId
+   * @param {number} [afterId] the last booking that the user already sees
+   * @returns {Promise<{ past: object[], hasMorePast: boolean }>}
+   * @throws {NotFoundError} when the user has no such booking
+   */
+  async function listPast(userId, afterId) {
+    const after = afterId && (await find(userId, afterId));
+    // One more than we show: so we know if there are others.
+    const bookings = await bookingRepository.findPastBookings(prisma, userId, {
+      now: now(),
+      limit: PAST_BOOKINGS_PER_PAGE + 1,
+      after,
+    });
+
+    return {
+      past: bookings.slice(0, PAST_BOOKINGS_PER_PAGE).map(toBookingInfo),
+      hasMorePast: bookings.length > PAST_BOOKINGS_PER_PAGE,
+    };
+  }
+
+  /**
+   * The bookings with a ticket or with money, and how many tickets the user can
+   * still buy today. Unpaid holds that are over are not here, but they stay in the
+   * database: the waiting time (BR-32) and late payments (BR-15) need them.
    *
    * @param {number} userId
    */
   async function list(userId) {
     await bookingLifecycle.expireOverdue({ userId });
-    const bookings = await bookingRepository.findNewestBookings(
+    const open = await bookingRepository.findOpenBookings(prisma, userId);
+    const upcoming = await bookingRepository.findUpcomingBookings(
       prisma,
       userId,
-      NEWEST_BOOKINGS,
+      now(),
     );
     const ticketCount = await ticketCounterRepository.countTickets(prisma, {
       userId,
@@ -370,7 +392,9 @@ function createBookingService({
     });
 
     return {
-      bookings: bookings.map(toBookingInfo),
+      open: open.map(toBookingInfo),
+      upcoming: upcoming.map(toBookingInfo),
+      ...(await listPast(userId)),
       ticketsLeftToday: MAX_TICKETS_PER_DAY - ticketCount,
     };
   }
@@ -380,7 +404,7 @@ function createBookingService({
     return get(userId, id);
   }
 
-  return { get, hold, list, release };
+  return { get, hold, list, listPast, release };
 }
 
 module.exports = { createBookingService };

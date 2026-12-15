@@ -10,6 +10,7 @@ const { createBookingService } = require('./services/booking.service');
 const {
   createBookingLifecycle,
 } = require('./services/bookingLifecycle.service');
+const { createEmailOutboxService } = require('./services/emailOutbox.service');
 const { createPaymentService } = require('./services/payment.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
@@ -20,6 +21,7 @@ const {
   createSeatAvailabilityService,
 } = require('./services/seatAvailability.service');
 const { createSeatMapService } = require('./services/seatMap.service');
+const { createTicketService } = require('./services/ticket.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
@@ -39,6 +41,7 @@ const {
  * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
  * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
  * @param {ReturnType<import('./adapters/payment/createPaymentGateways').createPaymentGateways>} needs.paymentGateways the payment companies
+ * @param {string} needs.websiteUrl for links in emails
  * @param {() => Date} [needs.now]
  */
 function createServices({
@@ -49,6 +52,7 @@ function createServices({
   cacheStore,
   lockStore,
   paymentGateways,
+  websiteUrl,
   now = () => new Date(),
 }) {
   const events = createEventBus();
@@ -127,11 +131,20 @@ function createServices({
     now,
   });
 
+  const ticketService = createTicketService({ prisma, now });
+  const emailOutboxService = createEmailOutboxService({
+    prisma,
+    mailer,
+    websiteUrl,
+    now,
+  });
+
   return {
     adminService,
     authService,
     bookingLifecycle,
     bookingService,
+    emailOutboxService,
     events,
     paymentGateways,
     paymentService,
@@ -139,6 +152,7 @@ function createServices({
     rateLimiter,
     recentSearchService,
     seatMapService,
+    ticketService,
     trainInfoService,
     tripSearchService,
     verificationService,

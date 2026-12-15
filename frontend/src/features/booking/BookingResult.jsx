@@ -56,7 +56,7 @@ function RefundNotice({ reason, amountPaisa }) {
 
 /** What has become of a booking that is not a hold any more. */
 export function BookingResult({ booking }) {
-  const { id, status, trip, totalPaisa, refunds } = booking;
+  const { id, pnr, status, trip, totalPaisa, refunds } = booking;
 
   return (
     <>
@@ -70,8 +70,15 @@ export function BookingResult({ booking }) {
                 We have received your payment of {formatFare(totalPaisa)}.
               </p>
               <p className="mt-1">
-                Booking number: <strong className="tabular-nums">{id}</strong>
+                PNR: <strong className="font-mono">{pnr}</strong>. We also send
+                it to your email.
               </p>
+              <Link
+                to={`/bookings/${id}/ticket`}
+                className="mt-3 inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-6 py-2 font-medium text-white hover:bg-emerald-900"
+              >
+                View ticket
+              </Link>
             </div>
           </section>
         ) : (
