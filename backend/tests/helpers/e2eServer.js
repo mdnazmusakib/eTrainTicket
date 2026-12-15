@@ -45,7 +45,7 @@ const NO_LIMITS = { hit: async () => 0, clear: async () => {} };
  */
 async function startE2eServer() {
   loadEnv();
-  migrateTestDatabase();
+  await migrateTestDatabase();
 
   const prisma = createTestClient();
   await clearReferenceData(prisma);

@@ -1,7 +1,7 @@
 const request = require('supertest');
 
 const { createTestApp } = require('../helpers/testApp');
-const { clearBookings, createTestClient } = require('../helpers/testDatabase');
+const { createTestClient } = require('../helpers/testDatabase');
 const { createToken, insertUser } = require('../helpers/testUsers');
 
 const NOW = new Date('2026-12-14T06:00:00Z');
@@ -14,8 +14,6 @@ describe('answers of the API', () => {
 
   beforeAll(async () => {
     prisma = createTestClient();
-    // Browser tests leave bookings, and a user with a booking cannot be deleted.
-    await clearBookings(prisma);
     await prisma.user.deleteMany();
     const user = await insertUser(prisma, {
       name: 'Rahim Uddin',
