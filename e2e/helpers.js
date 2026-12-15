@@ -19,6 +19,14 @@ function createPerson() {
   };
 }
 
+/** The day in Bangladesh, some days from now. Trips exist only for the next days. */
+function getDay(daysFromNow) {
+  const dhakaOffset = 6 * 60 * 60 * 1000;
+  const moment = Date.now() + dhakaOffset + daysFromNow * 24 * 60 * 60 * 1000;
+
+  return new Date(moment).toISOString().slice(0, 10);
+}
+
 /** Reads the newest code from the fake mailbox of the e2e server. */
 async function readCode(request, email) {
   const response = await request.get('http://127.0.0.1:3100/test/last-mail', {
@@ -66,6 +74,7 @@ module.exports = {
   ADMIN,
   PASSWORD,
   createPerson,
+  getDay,
   logIn,
   readCode,
   register,

@@ -198,3 +198,32 @@ Full explanation: [docs/learn/15-search-pages/explanation.md](learn/15-search-pa
 - **Day or exact time:** decide it once for every rule. Two right parts can still not fit together
 - **Simulated browser (jsdom):** it draws nothing. Only a real browser finds a seat in the wrong place
 - **`replace: true`:** changes the URL without a new step for the back button
+
+## Task 16 (2026-12-15): booking engine, backend (P4 part 1)
+
+Full explanation: [docs/learn/16-booking-engine/explanation.md](learn/16-booking-engine/explanation.md)
+
+- **"First check, then save" is unsafe:** two requests check at the same moment, and both see a free seat
+- **Transaction:** all steps or none
+- **`SELECT ... FOR UPDATE`:** locks a row, and the next request waits
+- **Deadlock:** two requests wait for each other. Always lock in the same order
+- **The database has the last word:** a primary key and CHECKs refuse also when our code has a bug
+- **Atomic counter:** check and add in one SQL command
+- **Segment:** one seat can be sold again on another part of the route
+- **Redis lock:** fast, but only a help. Without Redis, the database still protects
+- **State machine:** a table of the allowed changes. Everything else is an error
+- **node-cron:** starts work at fixed times, for example every minute
+
+## Task 17 (2026-12-15): seat page, booking page, live updates (P4 part 2)
+
+Full explanation: [docs/learn/17-booking-pages/explanation.md](learn/17-booking-pages/explanation.md)
+
+- **WebSocket:** a line that stays open, so the server can send first. Socket.IO connects again by itself
+- **Room:** a message goes only to the pages that show this train
+- **Events after the transaction:** never tell about something that the database may take back
+- **Lazy expiry:** the time decides in every query. Timers and jobs are only help
+- **Countdown:** compare with the clock, never count the ticks. The remaining time comes from the server
+- **Send "something changed", not the change:** the page asks again, so there is only one truth
+- **After a new connection, load again:** messages may be lost in between
+- **`<dialog>` with `showModal()`:** a pop-up that also works with the keyboard
+- **Container:** one place that builds all services, so all parts share the same ones

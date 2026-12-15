@@ -1,0 +1,135 @@
+const { createEventBus } = require('./events/eventBus');
+const { createCache } = require('./lib/cache');
+const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
+const { createRateLimiter } = require('./lib/rateLimiter');
+const { createSeatLock } = require('./lib/seatLock');
+const { createSmsSender } = require('./lib/smsSender');
+const { createAdminService } = require('./services/admin.service');
+const { createAuthService } = require('./services/auth.service');
+const { createBookingService } = require('./services/booking.service');
+const {
+  createBookingLifecycle,
+} = require('./services/bookingLifecycle.service');
+const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
+const { createProfileService } = require('./services/profile.service');
+const {
+  createRecentSearchService,
+} = require('./services/recentSearch.service');
+const {
+  createSeatAvailabilityService,
+} = require('./services/seatAvailability.service');
+const { createSeatMapService } = require('./services/seatMap.service');
+const { createTrainInfoService } = require('./services/trainInfo.service');
+const { createTripSearchService } = require('./services/tripSearch.service');
+const {
+  createVerificationService,
+} = require('./services/verification.service');
+
+/**
+ * Builds all services and connects them. WHY one place: the server, the tests and
+ * the browser tests use the same parts, and pass only another database, mailer or
+ * clock (AD-03).
+ *
+ * @param {object} needs
+ * @param {import('@prisma/client').PrismaClient} needs.prisma
+ * @param {string} needs.jwtSecret
+ * @param {import('./lib/mailer').Mailer} needs.mailer
+ * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
+ * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
+ * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
+ * @param {() => Date} [needs.now]
+ */
+function createServices({
+  prisma,
+  jwtSecret,
+  mailer,
+  windowStore,
+  cacheStore,
+  lockStore,
+  now = () => new Date(),
+}) {
+  const events = createEventBus();
+  const rateLimiter = createRateLimiter({
+    store: windowStore,
+    fallbackStore: createMemoryWindowStore(),
+    now,
+  });
+  const oneTimeCodeService = createOneTimeCodeService({
+    prisma,
+    secret: jwtSecret,
+    now,
+    rateLimiter,
+  });
+  const verificationService = createVerificationService({
+    prisma,
+    mailer,
+    oneTimeCodeService,
+  });
+  const authService = createAuthService({
+    prisma,
+    jwtSecret,
+    now,
+    rateLimiter,
+    verificationService,
+  });
+  const profileService = createProfileService({
+    prisma,
+    mailer,
+    smsSender: createSmsSender({ prisma, now }),
+    rateLimiter,
+    oneTimeCodeService,
+    authService,
+  });
+  const adminService = createAdminService({ prisma });
+  const cache = createCache({ store: cacheStore });
+  const trainInfoService = createTrainInfoService({ prisma, cache });
+  const seatAvailabilityService = createSeatAvailabilityService({
+    prisma,
+    now,
+  });
+  const tripSearchService = createTripSearchService({
+    prisma,
+    cache,
+    trainInfoService,
+    seatAvailabilityService,
+    now,
+  });
+
+  const recentSearchService = createRecentSearchService({
+    prisma,
+    trainInfoService,
+    now,
+  });
+
+  const bookingLifecycle = createBookingLifecycle({ prisma, events, now });
+  const bookingService = createBookingService({
+    prisma,
+    seatLock: createSeatLock({ store: lockStore }),
+    bookingLifecycle,
+    events,
+    now,
+  });
+  const seatMapService = createSeatMapService({
+    prisma,
+    bookingLifecycle,
+    seatAvailabilityService,
+    now,
+  });
+
+  return {
+    adminService,
+    authService,
+    bookingLifecycle,
+    bookingService,
+    events,
+    profileService,
+    rateLimiter,
+    recentSearchService,
+    seatMapService,
+    trainInfoService,
+    tripSearchService,
+    verificationService,
+  };
+}
+
+module.exports = { createServices };

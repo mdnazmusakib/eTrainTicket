@@ -1,0 +1,48 @@
+const cron = require('node-cron');
+
+const { createJobs, startJobs } = require('../../src/jobs');
+
+describe('jobs (BR-37)', () => {
+  let schedule;
+
+  beforeEach(() => {
+    schedule = jest.fn();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('ends holds every minute and creates trips every day', () => {
+    const jobs = createJobs({});
+
+    expect(jobs.map((job) => job.schedule)).toEqual(['* * * * *', '0 3 * * *']);
+    expect(jobs.every((job) => cron.validate(job.schedule))).toBe(true);
+  });
+
+  it('runs a job at the start, and plans it in the time of Bangladesh', () => {
+    const run = jest.fn(async () => {});
+
+    startJobs([{ name: 'test', schedule: '0 3 * * *', run }], schedule);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(schedule).toHaveBeenCalledWith('0 3 * * *', expect.any(Function), {
+      name: 'test',
+      timezone: 'Asia/Dhaka',
+      noOverlap: true,
+    });
+    schedule.mock.calls[0][1]();
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('never stops the server when a job fails', async () => {
+    const run = () => Promise.reject(new Error('simulated'));
+
+    startJobs([{ name: 'test', schedule: '* * * * *', run }], schedule);
+
+    await expect(schedule.mock.calls[0][1]()).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(
+      'Job "test" failed:',
+      expect.any(Error),
+    );
+  });
+});

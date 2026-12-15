@@ -52,20 +52,20 @@ describe('generateTrips (R2.2, R24)', () => {
     await prisma.$disconnect();
   });
 
-  describe('a normal run for 11 days', () => {
+  describe('a normal run for 12 days', () => {
     let result;
 
     beforeAll(async () => {
       result = await generateTrips(prisma, NOW);
     });
 
-    it('creates 1,174 trips with 22,922 coaches', async () => {
-      expect(result).toEqual({ trips: 1174, coaches: 22922 });
-      expect(await prisma.trip.count()).toBe(1174);
-      expect(await prisma.coach.count()).toBe(22922);
+    it('creates 1,284 trips with 25,070 coaches', async () => {
+      expect(result).toEqual({ trips: 1284, coaches: 25070 });
+      expect(await prisma.trip.count()).toBe(1284);
+      expect(await prisma.coach.count()).toBe(25070);
     });
 
-    it('covers today and the next 10 days, without the off days', async () => {
+    it('covers today and the next 11 days, without the off days (BR-13)', async () => {
       const groups = await prisma.trip.groupBy({
         by: ['serviceDate'],
         orderBy: { serviceDate: 'asc' },
@@ -73,7 +73,7 @@ describe('generateTrips (R2.2, R24)', () => {
       });
 
       // Counted from the file, not with the code under test.
-      const expected = Array.from({ length: 11 }, (_, index) => {
+      const expected = Array.from({ length: 12 }, (_, index) => {
         const serviceDate = new Date(Date.UTC(2026, 11, 14 + index));
         const weekday = serviceDate.getUTCDay();
         return {
@@ -134,12 +134,12 @@ describe('generateTrips (R2.2, R24)', () => {
 
       await generateTrips(prisma, tomorrow);
 
-      // 25 December 2026 is a Friday.
+      // 26 December 2026 is a Saturday.
       const added = await prisma.trip.count({
-        where: { serviceDate: date('2026-12-25') },
+        where: { serviceDate: date('2026-12-26') },
       });
-      expect(added).toBe(trains.filter((train) => train.offDay !== 5).length);
-      expect(await prisma.trip.count()).toBe(1174 + added);
+      expect(added).toBe(trains.filter((train) => train.offDay !== 6).length);
+      expect(await prisma.trip.count()).toBe(1284 + added);
     });
   });
 

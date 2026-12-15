@@ -1,0 +1,73 @@
+const cron = require('node-cron');
+
+const { generateTrips } = require('../services/tripGeneration.service');
+
+/**
+ * @typedef {object} Job
+ * @property {string} name
+ * @property {string} schedule minute, hour, day, month, weekday. A star means "every"
+ * @property {() => Promise<void>} run
+ */
+
+/**
+ * The work that nobody has to start (BR-37). Every job is safe to run twice, and
+ * also on two servers at the same time.
+ *
+ * @param {object} needs
+ * @param {import('@prisma/client').PrismaClient} needs.prisma
+ * @param {ReturnType<import('../services/bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
+ * @param {() => Date} needs.now
+ * @returns {Job[]}
+ */
+function createJobs({ prisma, bookingLifecycle, now }) {
+  return [
+    {
+      name: 'end holds that are over',
+      schedule: '* * * * *',
+      async run() {
+        const count = await bookingLifecycle.expireOverdue();
+        if (count > 0) {
+          console.log(`Holds ended: ${count}`);
+        }
+      },
+    },
+    {
+      name: 'create the trips of new days',
+      // 03:00 at night, when few people use the app. The time is not important:
+      // one more day is always ready (BR-13).
+      schedule: '0 3 * * *',
+      async run() {
+        const { trips } = await generateTrips(prisma, now());
+        if (trips > 0) {
+          console.log(`New trips: ${trips}`);
+        }
+      },
+    },
+  ];
+}
+
+/**
+ * Starts every job now, and then again and again.
+ *
+ * WHY also now: the server may have been off at 03:00.
+ *
+ * @param {Job[]} jobs
+ * @param {typeof cron.schedule} [schedule]
+ */
+function startJobs(jobs, schedule = cron.schedule) {
+  for (const { name, schedule: times, run } of jobs) {
+    // A problem in a job must never stop the server. The next run tries again.
+    const runSafely = () =>
+      run().catch((error) => console.error(`Job "${name}" failed:`, error));
+
+    schedule(times, runSafely, {
+      name,
+      timezone: 'Asia/Dhaka',
+      // A slow run is not joined by a second one.
+      noOverlap: true,
+    });
+    runSafely();
+  }
+}
+
+module.exports = { createJobs, startJobs };

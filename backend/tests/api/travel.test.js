@@ -11,6 +11,7 @@ const {
   createTestClient,
 } = require('../helpers/testDatabase');
 const { FIVE_TRAINS } = require('../helpers/testTrains');
+const { PEOPLE, bearer, insertUser } = require('../helpers/testUsers');
 
 const stations = require('../../../data/stations.json');
 
@@ -29,8 +30,13 @@ describe('stations, trains and trip search', () => {
   let prisma;
   let app;
   let currentTime;
+  let user;
 
-  const get = (path, query) => request(app).get(`/api${path}`).query(query);
+  const get = (path, query) =>
+    request(app)
+      .get(`/api${path}`)
+      .query(query)
+      .set('Authorization', bearer(user.id, currentTime));
 
   /** Searches, and returns the trips by train number. */
   async function search(from, to, date) {
@@ -45,6 +51,8 @@ describe('stations, trains and trip search', () => {
   beforeAll(async () => {
     prisma = createTestClient();
     await clearReferenceData(prisma);
+    await prisma.user.deleteMany();
+    user = await insertUser(prisma, PEOPLE.RAHIM);
     await seedReferenceData(prisma, { stations, trains: FIVE_TRAINS });
     // One day before, so the night train of yesterday exists too.
     await generateTrips(prisma, new Date('2026-12-13T06:00:00Z'), 12);
@@ -57,6 +65,7 @@ describe('stations, trains and trip search', () => {
 
   afterAll(async () => {
     await clearReferenceData(prisma);
+    await prisma.user.deleteMany();
     await prisma.$disconnect();
   });
 
@@ -155,6 +164,24 @@ describe('stations, trains and trip search', () => {
       expect((await get('/trains/999')).status).toBe(404);
       expect((await get('/trains/abc')).status).toBe(400);
     });
+  });
+
+  it('shows everything to guests, except the search (Sakib, 2026-12-15)', async () => {
+    const askAsGuest = async (path) =>
+      (await request(app).get(`/api${path}`)).status;
+
+    for (const path of [
+      '/stations',
+      '/coach-classes',
+      '/coach-classes/SHOVAN/layout',
+      '/trains',
+      '/trains/701',
+    ]) {
+      expect(await askAsGuest(path)).toBe(200);
+    }
+    expect(await askAsGuest(`/trips?from=CGP&to=DAC&date=${TOMORROW}`)).toBe(
+      401,
+    );
   });
 
   describe('GET /trips (R2.5 to R2.8)', () => {
@@ -299,6 +326,7 @@ describe('stations, trains and trip search', () => {
       ['no date', { date: undefined }, 'date'],
       ['a date that does not exist', { date: '2026-12-32' }, 'date'],
       ['yesterday', { date: '2026-12-13' }, 'date'],
+      // Its trips exist already, but the sale opens tomorrow (BR-13).
       ['a date after the last day', { date: '2026-12-25' }, 'date'],
       ['an unknown station', { to: 'XYZ' }, 'to'],
       ['two equal stations', { to: 'CGP' }, 'to'],

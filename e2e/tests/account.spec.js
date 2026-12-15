@@ -38,10 +38,14 @@ test('a new user registers, verifies the email, logs out and logs in', async ({
 
   await test.step('log out', async () => {
     await header.getByRole('button', { name: 'Log out' }).click();
-    await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(
+      header.getByRole('link', { name: 'Log in', exact: true }),
+    ).toBeVisible();
     // The cookie is gone too, not only the name on the page.
     await page.reload();
-    await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(
+      header.getByRole('link', { name: 'Log in', exact: true }),
+    ).toBeVisible();
   });
 
   await test.step('log in again and come back to the wanted page', async () => {

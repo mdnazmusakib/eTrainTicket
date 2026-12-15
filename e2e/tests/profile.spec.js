@@ -68,7 +68,9 @@ test('a user changes the name, phone, email and password', async ({
 
   await test.step('log in with the new phone and the new password', async () => {
     await page.getByRole('button', { name: 'Log out' }).click();
-    await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Log in', exact: true }),
+    ).toBeVisible();
     await logIn(page, { phone: changed.phone, password: newPassword });
   });
 });

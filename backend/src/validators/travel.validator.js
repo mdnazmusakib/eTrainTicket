@@ -33,8 +33,11 @@ const trainNumberSchema = z.strictObject({
 });
 
 module.exports = {
+  coachClass,
   coachClassSchema,
+  isOtherStation,
   recentSearchSchema,
+  stationCode,
   trainNumberSchema,
   tripSearchSchema,
 };

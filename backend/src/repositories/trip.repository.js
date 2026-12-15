@@ -1,3 +1,28 @@
+/** A trip with its train, and the stops in route order. */
+const TRIP_WITH_STOPS = {
+  id: true,
+  serviceDate: true,
+  departureAt: true,
+  train: {
+    select: {
+      number: true,
+      nameEn: true,
+      nameBn: true,
+      stops: {
+        orderBy: { stopIndex: 'asc' },
+        select: {
+          km: true,
+          arriveMin: true,
+          arriveDayOffset: true,
+          departMin: true,
+          departDayOffset: true,
+          station: { select: { code: true } },
+        },
+      },
+    },
+  },
+};
+
 /**
  * Adds the trips that do not exist yet, and returns only the new ones.
  *
@@ -43,27 +68,27 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
         train: { stops: { some: { station: { code } } } },
       })),
     },
+    select: TRIP_WITH_STOPS,
+  });
+}
+
+/**
+ * Finds one trip with its coaches.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number} id
+ * @param {string} [classCode] only coaches of this class; without it, all
+ */
+function findTripWithCoaches(db, id, classCode) {
+  return db.trip.findUnique({
+    where: { id },
     select: {
-      id: true,
-      serviceDate: true,
-      departureAt: true,
-      train: {
-        select: {
-          number: true,
-          nameEn: true,
-          nameBn: true,
-          stops: {
-            orderBy: { stopIndex: 'asc' },
-            select: {
-              km: true,
-              arriveMin: true,
-              arriveDayOffset: true,
-              departMin: true,
-              departDayOffset: true,
-              station: { select: { code: true } },
-            },
-          },
-        },
+      ...TRIP_WITH_STOPS,
+      coaches: {
+        // For Prisma, undefined means "no condition".
+        where: { classCode },
+        orderBy: { position: 'asc' },
+        select: { id: true, code: true, classCode: true, seatCount: true },
       },
     },
   });
@@ -95,7 +120,9 @@ async function countSeatsByClass(db, tripIds) {
 }
 
 module.exports = {
+  TRIP_WITH_STOPS,
   countSeatsByClass,
+  findTripWithCoaches,
   findTripsWithStops,
   insertCoaches,
   insertNewTrips,

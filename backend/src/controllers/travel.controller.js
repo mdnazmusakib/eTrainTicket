@@ -3,10 +3,15 @@ const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
 
 /**
  * @param {object} services
+ * @param {ReturnType<import('../services/seatMap.service').createSeatMapService>} services.seatMapService
  * @param {ReturnType<import('../services/trainInfo.service').createTrainInfoService>} services.trainInfoService
  * @param {ReturnType<import('../services/tripSearch.service').createTripSearchService>} services.tripSearchService
  */
-function createTravelController({ trainInfoService, tripSearchService }) {
+function createTravelController({
+  seatMapService,
+  trainInfoService,
+  tripSearchService,
+}) {
   return {
     async listStations(req, res) {
       res.status(200).json({ stations: await trainInfoService.listStations() });
@@ -23,7 +28,7 @@ function createTravelController({ trainInfoService, tripSearchService }) {
       res.status(200).json({ coachClasses });
     },
 
-    /** One empty coach, only to look at. Free and booked seats come in P4. */
+    /** One empty coach, only to look at. getSeatMap shows the seats of a trip. */
     getSeatLayout(req, res) {
       const { code } = req.params;
       const { seatCount, aisleAfterColumn, gapsAfterRows, rows } =
@@ -55,6 +60,14 @@ function createTravelController({ trainInfoService, tripSearchService }) {
     async searchTrips(req, res) {
       const trips = await tripSearchService.search(req.query);
       res.status(200).json({ trips });
+    },
+
+    async getSeatMap(req, res) {
+      const seatMap = await seatMapService.getSeatMap(req.user.id, {
+        ...req.query,
+        tripId: Number(req.params.tripId),
+      });
+      res.status(200).json({ seatMap });
     },
   };
 }

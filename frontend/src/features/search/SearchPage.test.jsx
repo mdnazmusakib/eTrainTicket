@@ -7,11 +7,16 @@ import {
 } from '@testing-library/react';
 
 import {
+  PASSWORD,
+  RAHIM,
   asGuest,
+  asUser,
   clickButton,
   error,
+  fill,
   heading,
   open,
+  session,
 } from '../../../tests/openApp';
 import { DAY_TRAIN } from '../../../tests/travelData';
 
@@ -31,10 +36,34 @@ afterEach(() => {
 const url = (change) =>
   `/search?${new URLSearchParams({ from: 'CGP', to: 'DAC', date: '2026-12-20', class: 'SNIGDHA', ...change })}`;
 const openSearch = (change, routes) =>
-  open(url(change), { ...asGuest, ...routes });
+  open(url(change), { ...asUser(RAHIM), ...routes });
 const trainCard = async (name) => within((await heading(name)).closest('li'));
 
 describe('SearchPage', () => {
+  it('sends a guest to the login, and back to the same search (R2.2)', async () => {
+    const tokens = [];
+    openSearch(
+      {},
+      {
+        ...asGuest,
+        'POST /auth/login': () => session(RAHIM),
+        'GET /trips': ({ token }) => {
+          tokens.push(token);
+          return [200, { trips: [DAY_TRAIN] }];
+        },
+      },
+    );
+    await heading('Log in');
+    expect(tokens).toEqual([]);
+
+    fill({ 'Mobile number': RAHIM.phone, Password: PASSWORD });
+    clickButton('Log in');
+
+    expect(await heading('Chattogram to Dhaka')).toBeInTheDocument();
+    expect(await heading('Subarna Express (701)')).toBeInTheDocument();
+    expect(tokens).toEqual(['token-1']);
+  });
+
   it('shows every train with times, fares and free seats (R2.6)', async () => {
     openSearch();
 
@@ -102,60 +131,18 @@ describe('SearchPage', () => {
     );
   });
 
-  it('changes the class with one click, without a new search', async () => {
+  it('opens the seats of every class with one click, for the same journey', async () => {
     openSearch();
     const day = await trainCard('Subarna Express (701)');
 
-    fireEvent.click(day.getByRole('button', { name: /Shovan/ }));
-
-    expect(
-      await screen.findByText('Sun, 20 Dec 2026, Shovan'),
-    ).toBeInTheDocument();
-    expect(day.getByRole('button', { name: /Shovan/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(day.getByRole('link', { name: /Snigdha/ })).toHaveAttribute(
+      'href',
+      '/trips/1/seats?from=CGP&to=DAC&class=SNIGDHA',
     );
-    // The other train has no Shovan coach.
-    const night = await trainCard('Turna (741)');
-    expect(
-      night.getByText('This class is not on this train'),
-    ).toBeInTheDocument();
-    const searches = global.fetch.mock.calls.filter(([path]) =>
-      path.startsWith('/api/trips'),
+    expect(day.getByRole('link', { name: /Shovan/ })).toHaveAttribute(
+      'href',
+      '/trips/1/seats?from=CGP&to=DAC&class=SHOVAN',
     );
-    expect(searches).toHaveLength(1);
-  });
-
-  it('shows the seat layout of the chosen class, and changes with the class', async () => {
-    openSearch();
-    const day = await trainCard('Subarna Express (701)');
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-
-    fireEvent.click(day.getByRole('button', { name: 'Show seat layout' }));
-    const snigdha = await day.findByRole('img', {
-      name: 'One Snigdha coach with 3 places',
-    });
-    expect(snigdha).toHaveTextContent('321');
-    expect(day.getByText(/cannot choose a seat yet/)).toBeInTheDocument();
-    fireEvent.click(day.getByRole('button', { name: /Shovan/ }));
-
-    expect(
-      await day.findByRole('img', { name: 'One Shovan coach with 2 places' }),
-    ).toBeInTheDocument();
-  });
-
-  it('opens only one layout, and closes it again', async () => {
-    openSearch();
-    const day = await trainCard('Subarna Express (701)');
-    const night = await trainCard('Turna (741)');
-
-    fireEvent.click(day.getByRole('button', { name: 'Show seat layout' }));
-    fireEvent.click(night.getByRole('button', { name: 'Show seat layout' }));
-    await night.findByRole('img');
-    expect(screen.getAllByRole('img')).toHaveLength(1);
-    fireEvent.click(night.getByRole('button', { name: 'Hide seat layout' }));
-
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('goes to the next and the previous day, and keeps the class (R18.2)', async () => {

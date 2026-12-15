@@ -3,7 +3,7 @@ const recentSearchRepository = require('../repositories/recentSearch.repository'
 
 /**
  * Creates the service for the last searches of logged-in users (R18.3, BR-35).
- * Guests have theirs only in the browser.
+ * Guests have none, because the search needs a login.
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma

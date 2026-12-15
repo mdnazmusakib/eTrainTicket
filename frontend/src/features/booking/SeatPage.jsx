@@ -1,0 +1,301 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { toMessage } from '../../api/errorMessage';
+import { authorizedRequest } from '../../api/session';
+import LoadState from '../../components/LoadState';
+import { useAuth } from '../../context/AuthContext';
+import { useApi } from '../../hooks/useApi';
+import { toDhakaDay } from '../../lib/dates';
+import { toSearchUrl } from '../search/searchUrls';
+import { useTravelInfo } from '../search/useTravelInfo';
+import { countSeats, formatFare, getSaleNote } from './bookingText';
+import JourneyCard from './JourneyCard';
+import LostSeatsDialog from './LostSeatsDialog';
+import { ClassPicker, CoachPicker } from './Pickers';
+import SeatGrid, { Legend } from './SeatGrid';
+import { checkSeats, isChosen, toggleSeat } from './seatSelection';
+import { useLiveSeats } from './useLiveSeats';
+
+function Note({ children }) {
+  return (
+    <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+      {children}
+    </p>
+  );
+}
+
+/** The price and the next step. On a small screen, it stays at the bottom. */
+function ContinueBar({ seats, farePaisa, isSending, onContinue }) {
+  const { user } = useAuth();
+
+  return (
+    <div className="sticky bottom-0 -mx-4 mt-6 flex items-center justify-between gap-4 border-t border-slate-300 bg-white px-4 py-3">
+      <p aria-live="polite">
+        <span className="block text-sm text-slate-600">
+          {countSeats(seats.length)} selected
+        </span>
+        <span className="block text-lg font-bold tabular-nums">
+          {formatFare(seats.length * farePaisa)}
+        </span>
+      </p>
+      {user.isVerified ? (
+        <button
+          type="button"
+          disabled={seats.length === 0 || isSending}
+          onClick={onContinue}
+          className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
+        >
+          {isSending ? 'Please wait...' : 'Continue'}
+        </button>
+      ) : (
+        <Link to="/verify-email" className="text-emerald-800 underline">
+          Verify your email to book
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function SeatChooser({ tripId, from, to, info }) {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const classCode = params.get('class') ?? '';
+  const query = new URLSearchParams({
+    from: from.code,
+    to: to.code,
+    class: classCode,
+  });
+  const { data, error, lastData, reload } = useApi(
+    `/trips/${tripId}/seat-map?${query}`,
+    authorizedRequest,
+  );
+  const { viewers, isLive } = useLiveSeats(tripId, reload);
+
+  const [chosenSeats, setChosenSeats] = useState([]);
+  const [coachId, setCoachId] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [holdError, setHoldError] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+
+  // While another class is loading, the train and the classes stay on the screen.
+  const trip = (data ?? lastData)?.seatMap;
+  if (!trip) {
+    return <LoadState error={error} />;
+  }
+
+  const classNames = Object.fromEntries(
+    info.coachClasses.map(({ code, displayName }) => [code, displayName]),
+  );
+  const coaches = data?.seatMap.coaches ?? [];
+  const coach =
+    coaches.find(({ id }) => id === coachId) ??
+    coaches.find(({ freeSeats }) => freeSeats > 0) ??
+    coaches[0];
+  // The newest map decides: a chosen seat may be gone since the last click.
+  const { free, lost } = checkSeats(chosenSeats, coaches);
+  const chosenClass = trip.classes.find(({ code }) => code === classCode);
+  const freeSeats = chosenClass?.freeSeats ?? 0;
+  const maxSeats = Math.min(trip.ticketsLeftToday, freeSeats);
+
+  function changeClass(code) {
+    if (code === classCode) {
+      return;
+    }
+    // One booking has one class (BR-25).
+    setMessage(
+      free.length > 0
+        ? `One booking has only one class, so ${free.map(({ label }) => label).join(', ')} is not selected any more.`
+        : null,
+    );
+    setChosenSeats([]);
+    setCoachId(null);
+    setHoldError(null);
+    // WHY replace: the back button should go back to the trains, and not through
+    // every class.
+    setParams(
+      (old) => {
+        old.set('class', code);
+        return old;
+      },
+      { replace: true },
+    );
+  }
+
+  function toggle(seat) {
+    if (!isChosen(free, seat) && free.length >= maxSeats) {
+      setMessage(
+        `You can select at most ${countSeats(maxSeats)} now. The limit is 4 tickets per day.`,
+      );
+      return;
+    }
+    setMessage(null);
+    setHoldError(null);
+    setChosenSeats(toggleSeat(free, seat));
+  }
+
+  async function hold(seats) {
+    setChosenSeats(seats);
+    setHoldError(null);
+    setIsSending(true);
+    try {
+      const { booking } = await authorizedRequest('/bookings', {
+        method: 'POST',
+        body: {
+          tripId,
+          from: from.code,
+          to: to.code,
+          class: classCode,
+          seats: seats.map(({ coachId: id, seatNumber }) => ({
+            coachId: id,
+            seatNumber,
+          })),
+        },
+      });
+      navigate(`/bookings/${booking.id}`);
+    } catch (caught) {
+      setHoldError(caught);
+      setIsSending(false);
+      // Shows which seat is gone.
+      reload();
+    }
+  }
+
+  const day = toDhakaDay(new Date(trip.departureAt));
+  const saleNote = getSaleNote(trip.phase, freeSeats);
+  return (
+    <>
+      <Link
+        to={toSearchUrl({
+          from: from.code,
+          to: to.code,
+          date: day,
+          class: classCode,
+        })}
+        className="mb-3 inline-block text-emerald-800 underline"
+      >
+        Back to the trains
+      </Link>
+      <JourneyCard
+        {...trip}
+        from={from.nameEn}
+        to={to.nameEn}
+        className={classNames[classCode] ?? classCode}
+        seats={free}
+      />
+      <Note>
+        Other people may be buying seats on this train right now. A green seat
+        can become free again, for example when a payment fails.
+        {viewers > 1 && ` ${viewers} people are looking at this train now.`}
+      </Note>
+      {!isLive && (
+        <p role="status" className="mt-2 text-sm font-medium text-amber-900">
+          No live updates right now. We are trying to connect again.
+        </p>
+      )}
+
+      <ClassPicker
+        classes={trip.classes}
+        classNames={classNames}
+        value={classCode}
+        onChange={changeClass}
+      />
+      {message && (
+        <p role="status" className="mt-3 font-medium text-amber-900">
+          {message}
+        </p>
+      )}
+      {error && <LoadState error={error} />}
+      {!data && !error && <LoadState />}
+      {coach && (
+        <>
+          {saleNote && <Note>{saleNote}</Note>}
+          {trip.ticketsLeftToday === 0 && (
+            <Note>
+              You have 4 tickets today. This is the limit for one day, so you
+              can only look at the seats.
+            </Note>
+          )}
+          <CoachPicker coaches={coaches} value={coach} onChange={setCoachId} />
+          <section className="mt-6">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-lg font-bold">Select seats</h2>
+              <p className="text-sm font-medium text-emerald-800">
+                {free.length} selected
+              </p>
+            </div>
+            <Legend />
+            <SeatGrid
+              layout={data.seatMap.layout}
+              coach={coach}
+              seats={free}
+              isOnSale={maxSeats > 0}
+              onToggle={toggle}
+            />
+          </section>
+          {holdError && (
+            <p role="alert" className="mt-4 font-medium text-red-700">
+              {toMessage(holdError)}{' '}
+              {holdError.code === 'HOLD_ON_OTHER_TRAIN' && (
+                <Link to="/bookings" className="underline">
+                  Open my bookings
+                </Link>
+              )}
+            </p>
+          )}
+          <ContinueBar
+            seats={free}
+            farePaisa={chosenClass.farePaisa}
+            isSending={isSending}
+            onContinue={() => hold(free)}
+          />
+        </>
+      )}
+      {lost.length > 0 && !isSending && (
+        <LostSeatsDialog
+          lost={lost}
+          free={free}
+          onContinue={() => hold(free)}
+          onChooseAgain={() => setChosenSeats(free)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Choosing seats for one train (R3.1, R26). The journey and the class are in the URL. */
+export default function SeatPage() {
+  const { tripId } = useParams();
+  const [params] = useSearchParams();
+  const { info, error } = useTravelInfo();
+
+  if (!info) {
+    return <LoadState error={error} />;
+  }
+  const findStation = (name) =>
+    info.stations.find(({ code }) => code === params.get(name));
+  const from = findStation('from');
+  const to = findStation('to');
+
+  // People can change the URL.
+  if (!/^[1-9]\d{0,9}$/.test(tripId) || !from || !to) {
+    return (
+      <>
+        <h1 className="text-2xl font-bold">This link is not complete</h1>
+        <Link to="/" className="mt-2 inline-block text-emerald-800 underline">
+          Search for a train
+        </Link>
+      </>
+    );
+  }
+  return (
+    <SeatChooser
+      // Another journey starts with no chosen seats.
+      key={`${tripId}-${from.code}-${to.code}`}
+      tripId={Number(tripId)}
+      from={from}
+      to={to}
+      info={info}
+    />
+  );
+}

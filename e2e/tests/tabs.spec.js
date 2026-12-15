@@ -41,7 +41,9 @@ test('a logout in one browser does not log out another device', async ({
   await logIn(laptop, person);
 
   await phone.getByRole('button', { name: 'Log out' }).click();
-  await expect(phone.getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(
+    phone.getByRole('link', { name: 'Log in', exact: true }),
+  ).toBeVisible();
 
   await laptop.reload();
   await expect(laptop.getByText(person.name)).toBeVisible();

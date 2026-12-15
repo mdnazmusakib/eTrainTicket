@@ -1,0 +1,177 @@
+const { MAX_TICKETS_PER_DAY } = require('../config/business');
+const { calculateFare } = require('../domain/fare');
+const { findJourney, getSegments } = require('../domain/journey');
+const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
+const { toServiceDate } = require('../domain/serviceDate');
+const { NotFoundError, ValidationError } = require('../lib/errors');
+const bookingRepository = require('../repositories/booking.repository');
+const ticketCounterRepository = require('../repositories/ticketCounter.repository');
+const tripRepository = require('../repositories/trip.repository');
+
+/**
+ * What a user sees on a seat (R26, BR-44). Seats without a state are free.
+ *
+ * - BOOKED: somebody has paid for it (orange)
+ * - IN_PROGRESS: somebody else is holding it (green)
+ * - MINE: this user is holding it (dark)
+ *
+ * @typedef {'BOOKED' | 'IN_PROGRESS' | 'MINE'} SeatState
+ */
+
+/** Different people can have one seat on different parts of the route. Then the first one here counts. */
+const STRONGEST_FIRST = ['BOOKED', 'IN_PROGRESS', 'MINE'];
+
+/** @returns {SeatState} */
+function getSeatState({ status, userId }, viewerId) {
+  if (status === 'CONFIRMED') {
+    return 'BOOKED';
+  }
+  return userId === viewerId ? 'MINE' : 'IN_PROGRESS';
+}
+
+/** All seats of each class, in the order of the coaches. */
+function sumSeatsByClass(coaches) {
+  const totals = new Map();
+  for (const { classCode, seatCount } of coaches) {
+    totals.set(classCode, (totals.get(classCode) ?? 0) + seatCount);
+  }
+
+  return [...totals].map(([code, seatCount]) => ({ code, seatCount }));
+}
+
+function getFare({ stopKms, fromIndex, toIndex }, classCode) {
+  return calculateFare({
+    km: stopKms[toIndex] - stopKms[fromIndex],
+    routeKm: stopKms.at(-1),
+    classCode,
+  }).totalPaisa;
+}
+
+/**
+ * Creates the service for the seat map of a trip. It is never cached (BR-30).
+ *
+ * @param {object} needs
+ * @param {import('@prisma/client').PrismaClient} needs.prisma
+ * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
+ * @param {ReturnType<import('./seatAvailability.service').createSeatAvailabilityService>} needs.seatAvailabilityService
+ * @param {() => Date} needs.now
+ */
+function createSeatMapService({
+  prisma,
+  bookingLifecycle,
+  seatAvailabilityService,
+  now,
+}) {
+  /** The taken seats of every coach, for example { 12: 'BOOKED' }. */
+  async function findSeatStates(coachIds, segments, viewerId) {
+    const reservations = await bookingRepository.findReservations(
+      prisma,
+      coachIds,
+      segments,
+    );
+    const statesByCoach = new Map(coachIds.map((id) => [id, {}]));
+
+    for (const reservation of reservations) {
+      const states = statesByCoach.get(reservation.coachId);
+      const both = [
+        states[reservation.seatNumber],
+        getSeatState(reservation, viewerId),
+      ];
+      states[reservation.seatNumber] = STRONGEST_FIRST.find((state) =>
+        both.includes(state),
+      );
+    }
+
+    return statesByCoach;
+  }
+
+  /**
+   * Shows all seats of one class for one journey (R3.1, R26).
+   *
+   * @param {number} viewerId the user who looks at it
+   * @param {{ tripId: number, from: string, to: string, class: string }} input
+   * @throws {NotFoundError | ValidationError}
+   */
+  async function getSeatMap(viewerId, { tripId, from, to, class: classCode }) {
+    // So that seats and tickets whose time is over are free at once (BR-37).
+    await bookingLifecycle.expireOverdue({ tripId, userId: viewerId });
+    const trip = await tripRepository.findTripWithCoaches(prisma, tripId);
+    if (!trip) {
+      throw new NotFoundError('There is no such trip.');
+    }
+    const { stops, ...train } = trip.train;
+    const journey = findJourney(
+      { serviceDate: trip.serviceDate, stops },
+      from,
+      to,
+    );
+    if (!journey) {
+      throw new ValidationError({ to: 'is not on the way of this train' });
+    }
+    const coaches = trip.coaches.filter(
+      (coach) => coach.classCode === classCode,
+    );
+    if (coaches.length === 0) {
+      throw new ValidationError({ class: 'is not on this train' });
+    }
+
+    const [[{ phase, classes }], statesByCoach, ticketCount] =
+      await Promise.all([
+        seatAvailabilityService.addFreeSeats([
+          {
+            ...journey,
+            tripId,
+            originDepartureAt: trip.departureAt,
+            classes: sumSeatsByClass(trip.coaches),
+          },
+        ]),
+        findSeatStates(
+          coaches.map(({ id }) => id),
+          getSegments(journey),
+          viewerId,
+        ),
+        ticketCounterRepository.countTickets(prisma, {
+          userId: viewerId,
+          purchaseDate: toServiceDate(now()),
+        }),
+      ]);
+    const { aisleAfterColumn, gapsAfterRows, rows } = buildCoachGrid(classCode);
+
+    return {
+      train,
+      departureAt: journey.departureAt,
+      arrivalAt: journey.arrivalAt,
+      phase,
+      ticketsLeftToday: MAX_TICKETS_PER_DAY - ticketCount,
+      classes: classes.map(({ code, freeSeats }) => ({
+        code,
+        freeSeats,
+        farePaisa: getFare(journey, code),
+      })),
+      // All coaches of one class look the same, so the layout is sent only once.
+      layout: {
+        aisleAfterColumn,
+        gapsAfterRows,
+        rows: rows.map((row) =>
+          row.map(({ seatNumber }) =>
+            seatNumber === null
+              ? null
+              : { seatNumber, place: formatPlace(classCode, seatNumber) },
+          ),
+        ),
+      },
+      coaches: coaches.map(({ id, code, seatCount }) => {
+        const takenSeats = statesByCoach.get(id);
+        // More than 48 hours before, this can be more than the station may sell
+        // (freeSeats of the class).
+        const freeSeats = seatCount - Object.keys(takenSeats).length;
+
+        return { id, code, seatCount, freeSeats, takenSeats };
+      }),
+    };
+  }
+
+  return { getSeatMap };
+}
+
+module.exports = { createSeatMapService };

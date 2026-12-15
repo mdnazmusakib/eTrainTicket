@@ -8,7 +8,7 @@ A train e-ticketing website for Bangladesh, built step by step as a full-stack l
 
 ## Status
 
-You can create an account, verify the email, log in, and change your profile. The admin can give roles. You can search trains by route, date and class, and see fares, free seats and timetables. Seat booking, payment and tickets come in later phases: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+You can create an account, verify the email, log in, and change your profile. The admin can give roles. Everyone can read the timetables. With a login, you can search trains by route, date and class, and see fares and free seats. You can choose seats on a live seat map and hold them for 8 minutes. The payment and the tickets come next: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
 
 |                      |                    |
 | -------------------- | ------------------ |
@@ -19,7 +19,7 @@ You can create an account, verify the email, log in, and change your profile. Th
 
 |              | In use now                                                        | Planned                      |
 | ------------ | ----------------------------------------------------------------- | ---------------------------- |
-| Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt      | Supabase (hosted PostgreSQL) |
+| Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt, node-cron, Socket.IO | Supabase (hosted PostgreSQL) |
 | Frontend     | React, Vite, Tailwind CSS, React Router                           |                              |
 | Tests        | Jest, Supertest, React Testing Library, Playwright                | Load tests                   |
 | Code quality | ESLint, Prettier, GitHub Actions                                  | Automatic deployment         |
@@ -76,7 +76,7 @@ npm run db:seed
 npm run db:trips
 ```
 
-Trips are created for today and the next 10 days. Run `npm run db:trips` again when you need newer days.
+Trips are created for today and the next 11 days. After that, the server adds new days itself, when it starts and every night.
 
 ## Run
 

@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
 const { createApp } = require('../../src/app');
+const { createServices } = require('../../src/container');
 const { hashPassword } = require('../../src/lib/password');
 const { NO_CACHE } = require('../helpers/cacheStores');
 const { JWT_SECRET, createTestApp } = require('../helpers/testApp');
@@ -168,7 +169,7 @@ describe('attacks that must fail', () => {
       const broken = async () => {
         throw new Error('max requests limit exceeded');
       };
-      const appWithoutRedis = createApp({
+      const services = createServices({
         cacheStore: NO_CACHE,
         prisma,
         jwtSecret: JWT_SECRET,
@@ -176,6 +177,7 @@ describe('attacks that must fail', () => {
         windowStore: { hit: broken, clear: broken },
         now: () => currentTime,
       });
+      const appWithoutRedis = createApp(services);
 
       const statuses = [];
       for (let i = 0; i < 6; i += 1) {

@@ -9,10 +9,13 @@ function Loading() {
   return <p role="status">Loading...</p>;
 }
 
-/** Pages for logged-in users. Others go to the login page and come back later. */
+/**
+ * Pages for logged-in users. Others go to the login page and come back later,
+ * also to the same search.
+ */
 export function ProtectedRoute() {
   const { status } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   if (status === 'loading') {
     return <Loading />;
@@ -21,7 +24,7 @@ export function ProtectedRoute() {
   return status === 'loggedIn' ? (
     <Outlet />
   ) : (
-    <Navigate to="/login" state={{ from: pathname }} replace />
+    <Navigate to="/login" state={{ from: pathname + search }} replace />
   );
 }
 

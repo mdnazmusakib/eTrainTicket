@@ -64,39 +64,64 @@ sequenceDiagram
   autonumber
   participant B as Browser
   participant C as BookingController
-  participant S as HoldService
+  participant S as BookingService
   participant D as domain (pure)
   participant R as Redis
   participant Rep as Repositories
   participant DB as PostgreSQL
 
-  B->>C: POST /api/bookings/hold (trip, class, from, to, seats)
-  Note over C: auth, requireVerified, rateLimit, Zod already passed
-  C->>S: holdSeats(user, input)
-  S->>D: segmentsFor(from,to), salesWindow.phaseAt(trip, now), fare.calculate(...)
-  D-->>S: segments, phase, fare (no DB, no clock inside)
-  S->>R: SET lock:seat:... NX PX 5000 (skip if Redis is down)
+  B->>C: POST /api/bookings (trip, class, from, to, seats)
+  Note over C: auth, requireVerified, rate limit, Zod already passed
+  C->>S: hold(userId, input)
+  S->>D: findJourney, getSalesPhase, calculateQuotas, calculateFare
+  D-->>S: segments, phase, quota, fare (no DB, no clock inside)
+  S->>R: lock all seats and segments for 5 s (goes on if Redis is down)
+  alt somebody else has a lock
+    S-->>C: ConflictError SEAT_TAKEN
+  end
+  S->>DB: end holds that are over (own transactions)
   S->>DB: BEGIN
-  S->>Rep: lockCoaches(tx, ids ascending)
+  S->>Rep: lockUser, hasHoldOnOtherTrip
+  Rep->>DB: SELECT ... FROM "User" ... FOR UPDATE
+  S->>Rep: lockCoaches
   Rep->>DB: SELECT ... FROM "Coach" ... ORDER BY id FOR UPDATE
-  S->>Rep: expireOverdueBlocking(tx, seats)  (lazy expiry)
-  S->>Rep: findOverlaps(tx, seats, segments)
-  alt any seat-segment taken
+  S->>Rep: findTakenSeats
+  alt a seat is taken on one of the segments
     S-->>C: ConflictError SEAT_TAKEN (rollback)
   end
-  S->>Rep: incrementDailyCount(tx, nid, today, n)
-  Rep->>DB: UPSERT ... count = count + n  (CHECK count <= 4)
-  opt advance window
-    S->>Rep: takeQuota(tx, trip, class, boardingStop, n)  (CHECK used <= total)
+  S->>Rep: addTickets (at most 4 for each NID and day)
+  opt more than 48 hours before departure
+    S->>Rep: takeQuota (at most the quota of the station)
   end
-  S->>Rep: createBooking(tx, HELD, expiresAt = now + 15 min) + BookingSeats
-  S->>Rep: insertReservations(tx, seat × segment rows)
-  Rep->>DB: INSERT (UNIQUE trip, coach, seat, segment = final guard)
+  S->>Rep: insertBooking (HELD, expiresAt = now + 8 min) with seats and segments
+  Rep->>DB: INSERT (PRIMARY KEY coach, seat, segment = final guard)
   S->>DB: COMMIT
-  S->>R: release locks (only our token)
-  S-->>S: emit seats.changed (after commit)
-  S-->>C: booking summary + expiresAt
+  S->>R: unlock (only our token)
+  S-->>C: booking with expiresAt
   C-->>B: 201 Created
+```
+
+### After the hold: live updates (R13)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as BookingService
+  participant E as Event bus
+  participant T as Hold timers
+  participant IO as Socket.IO (room trip:7)
+  participant P as Seat pages of other users
+
+  Note over S: after COMMIT
+  S->>E: seats.changed (trip 7)
+  E->>IO: send to the room
+  IO->>P: "seats.changed" (no seat, no name)
+  P->>P: GET /api/trips/7/seat-map, at most once per second
+  S->>E: hold.saved (trip 7, end)
+  E->>T: start a timer
+  Note over T: 0.1 s after the end
+  T->>S: expireOverdue (trip 7)
+  S->>E: seats.changed (trip 7)
 ```
 
 ## 4. Sequence: payment with SSLCommerz
@@ -237,8 +262,8 @@ Seat KA-12 reservation rows (UNIQUE trip+coach+seat+segment):
 
 ```mermaid
 stateDiagram-v2
-  [*] --> HELD: hold seats (15 min deadline)
-  HELD --> PENDING_PAYMENT: start payment
+  [*] --> HELD: hold seats (8 min)
+  HELD --> PENDING_PAYMENT: start payment (once 10 min)
   HELD --> EXPIRED: deadline passed
   HELD --> CANCELLED: user releases hold
   PENDING_PAYMENT --> CONFIRMED: validated success
@@ -251,7 +276,7 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
-Seat reservation rows and counters exist only in HELD, PENDING_PAYMENT and CONFIRMED. Every arrow runs through `bookingLifecycle.transition()` in one transaction.
+Seat reservation rows and counters exist only in HELD, PENDING_PAYMENT and CONFIRMED. Every arrow runs through `transition()` of `bookingLifecycle.service.js` in one transaction.
 
 ## 8. CI/CD
 

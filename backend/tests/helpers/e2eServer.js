@@ -2,11 +2,15 @@ const express = require('express');
 
 const { createApp } = require('../../src/app');
 const { loadEnv } = require('../../src/config/loadEnv');
+const { createServices } = require('../../src/container');
+const { startHoldTimers } = require('../../src/realtime/holdTimers');
+const { startSeatUpdates } = require('../../src/realtime/seatUpdates');
 const {
   seedReferenceData,
 } = require('../../src/services/seedReferenceData.service');
 const { seedAdmin } = require('../../src/services/seedAdmin.service');
 const { NO_CACHE } = require('./cacheStores');
+const { createMemoryLockStore } = require('./lockStores');
 const { generateTrips } = require('../../src/services/tripGeneration.service');
 const migrateTestDatabase = require('./migrateTestDatabase');
 const { JWT_SECRET } = require('./testApp');
@@ -44,9 +48,9 @@ async function startE2eServer() {
   migrateTestDatabase();
 
   const prisma = createTestClient();
+  await clearReferenceData(prisma);
   await prisma.user.deleteMany();
   await seedAdmin(prisma, ADMIN);
-  await clearReferenceData(prisma);
   await seedReferenceData(prisma, { stations, trains: FIVE_TRAINS });
   await generateTrips(prisma, new Date());
 
@@ -55,22 +59,24 @@ async function startE2eServer() {
   app.get('/test/last-mail', (req, res) => {
     res.json(mails.findLast(({ to }) => to === req.query.to) ?? null);
   });
-  app.use(
-    createApp({
-      prisma,
-      jwtSecret: JWT_SECRET,
-      mailer: { send: async (mail) => mails.push(mail) },
-      windowStore: NO_LIMITS,
-      cacheStore: NO_CACHE,
-    }),
-  );
+  const services = createServices({
+    prisma,
+    jwtSecret: JWT_SECRET,
+    mailer: { send: async (mail) => mails.push(mail) },
+    windowStore: NO_LIMITS,
+    cacheStore: NO_CACHE,
+    lockStore: createMemoryLockStore(),
+  });
+  app.use(createApp(services));
 
-  app.listen(PORT, '127.0.0.1', (error) => {
+  const server = app.listen(PORT, '127.0.0.1', (error) => {
     if (error) {
       throw error;
     }
     console.log(`E2E server is running at http://127.0.0.1:${PORT}`);
   });
+  startSeatUpdates({ ...services, httpServer: server });
+  startHoldTimers({ ...services, now: () => new Date() });
 }
 
 startE2eServer();

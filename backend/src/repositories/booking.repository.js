@@ -1,0 +1,297 @@
+const { Prisma } = require('@prisma/client');
+
+const { HOLD_STATUSES } = require('../domain/bookingStateMachine');
+const { TRIP_WITH_STOPS } = require('./trip.repository');
+
+/**
+ * @typedef {import('@prisma/client').PrismaClient | import('@prisma/client').Prisma.TransactionClient} Db
+ * @typedef {import('@prisma/client').Prisma.TransactionClient} Tx
+ * @typedef {{ coachId: number, seatNumber: number }} Seat
+ */
+
+const DETAILS = {
+  id: true,
+  status: true,
+  classCode: true,
+  fromStopIndex: true,
+  toStopIndex: true,
+  expiresAt: true,
+  trip: { select: TRIP_WITH_STOPS },
+  seats: {
+    orderBy: { id: 'asc' },
+    select: {
+      coachId: true,
+      seatNumber: true,
+      basePaisa: true,
+      serviceChargePaisa: true,
+      coach: { select: { code: true } },
+    },
+  },
+};
+
+/**
+ * Lets only one hold of this user run at a time. The others wait here.
+ *
+ * WHY: two holds on different trains share no seat and no coach. Without this
+ * lock, they could not see each other.
+ *
+ * @param {Tx} tx must be a transaction, because the lock ends with it
+ * @param {number} userId
+ * @returns {Promise<string>} the NID of the user
+ */
+async function lockUser(tx, userId) {
+  const [{ nid }] = await tx.$queryRaw`
+    SELECT nid FROM "User" WHERE id = ${userId} FOR UPDATE`;
+
+  return nid;
+}
+
+/**
+ * Lets only one hold at a time work with these coaches.
+ *
+ * WHY "ORDER BY": two users may choose the same two coaches in another order.
+ * If each one locked its first coach and then waited for the second one, they
+ * would wait for each other forever (a deadlock).
+ *
+ * @param {Tx} tx
+ * @param {number[]} coachIds
+ */
+function lockCoaches(tx, coachIds) {
+  return tx.$queryRaw`
+    SELECT id FROM "Coach" WHERE id = ANY(${coachIds}) ORDER BY id FOR UPDATE`;
+}
+
+/**
+ * Locks a booking, and reads it after the lock. So nobody can change it between
+ * the reading and the end of the transaction.
+ *
+ * @param {Tx} tx
+ * @param {number} id
+ */
+async function lockBooking(tx, id) {
+  await tx.$queryRaw`SELECT id FROM "Booking" WHERE id = ${id} FOR UPDATE`;
+
+  return tx.booking.findUnique({
+    where: { id },
+    include: {
+      user: { select: { nid: true } },
+      _count: { select: { seats: true } },
+    },
+  });
+}
+
+/**
+ * Finds which of these seats are taken on a part of the journey.
+ *
+ * @param {Db} db
+ * @param {Seat[]} seats
+ * @param {number[]} segments
+ * @returns {Promise<Seat[]>}
+ */
+function findTakenSeats(db, seats, segments) {
+  return db.seatReservation.findMany({
+    where: {
+      OR: seats.map(({ coachId, seatNumber }) => ({ coachId, seatNumber })),
+      segmentIndex: { in: segments },
+    },
+    select: { coachId: true, seatNumber: true },
+  });
+}
+
+/**
+ * @param {Db} db
+ * @param {{ userId: number, tripId: number, now: Date }} search
+ * @returns {Promise<boolean>} true when the user is holding seats on another trip
+ */
+async function hasHoldOnOtherTrip(db, { userId, tripId, now }) {
+  const hold = await db.booking.findFirst({
+    where: {
+      userId,
+      tripId: { not: tripId },
+      status: { in: HOLD_STATUSES },
+      expiresAt: { gt: now },
+    },
+    select: { id: true },
+  });
+
+  return hold !== null;
+}
+
+/**
+ * Saves a booking, its tickets, and one row for each seat and part of the route.
+ *
+ * @param {Tx} tx
+ * @param {object} booking the columns of the booking
+ * @param {(Seat & { basePaisa: number, serviceChargePaisa: number })[]} seats
+ * @param {number[]} segments
+ * @returns {Promise<number>} the id of the booking
+ */
+async function insertBooking(tx, booking, seats, segments) {
+  const { id, seats: savedSeats } = await tx.booking.create({
+    data: { ...booking, seats: { create: seats } },
+    select: {
+      id: true,
+      seats: { select: { id: true, coachId: true, seatNumber: true } },
+    },
+  });
+  await tx.seatReservation.createMany({
+    data: savedSeats.flatMap(({ id: bookingSeatId, coachId, seatNumber }) =>
+      segments.map((segmentIndex) => ({
+        bookingSeatId,
+        coachId,
+        seatNumber,
+        segmentIndex,
+      })),
+    ),
+  });
+
+  return id;
+}
+
+/**
+ * Makes the seats of a booking free. The tickets stay for the history.
+ *
+ * @param {Tx} tx
+ * @param {number} bookingId
+ */
+function deleteReservations(tx, bookingId) {
+  return tx.seatReservation.deleteMany({
+    where: { bookingSeat: { bookingId } },
+  });
+}
+
+/**
+ * @param {Tx} tx
+ * @param {number} id
+ * @param {{ status: string, expiresAt?: Date, paymentStartedAt?: Date }} data
+ */
+function updateBooking(tx, id, data) {
+  return tx.booking.update({ where: { id }, data, select: { id: true } });
+}
+
+/**
+ * Finds unpaid bookings whose time is over.
+ *
+ * @param {Db} db
+ * @param {Date} now
+ * @param {{ tripId?: number, userId?: number }} [only] of this trip or of this user; without it, all
+ * @returns {Promise<number[]>} ids, the oldest first
+ */
+async function findOverdueIds(db, now, only) {
+  const bookings = await db.booking.findMany({
+    where: {
+      status: { in: HOLD_STATUSES },
+      expiresAt: { lte: now },
+      // One condition for each given value. WHY not { tripId, userId } directly:
+      // for Prisma, "undefined" means "no condition".
+      ...(only && {
+        OR: Object.entries(only).map(([column, id]) => ({ [column]: id })),
+      }),
+    },
+    orderBy: { expiresAt: 'asc' },
+    select: { id: true },
+  });
+
+  return bookings.map(({ id }) => id);
+}
+
+/**
+ * WHY the user is part of the question: the booking of another user is simply
+ * not found, so nobody can learn which numbers exist.
+ *
+ * @param {Db} db
+ * @param {number} userId
+ * @param {number} id
+ */
+function findBooking(db, userId, id) {
+  return db.booking.findFirst({ where: { id, userId }, select: DETAILS });
+}
+
+/**
+ * @param {Db} db
+ * @param {number} userId
+ * @param {number} limit
+ */
+function findNewestBookings(db, userId, limit) {
+  return db.booking.findMany({
+    where: { userId },
+    orderBy: { id: 'desc' },
+    take: limit,
+    select: DETAILS,
+  });
+}
+
+/**
+ * Finds the taken seats of some coaches on a part of the route, with the status
+ * of their bookings.
+ *
+ * @param {Db} db
+ * @param {number[]} coachIds
+ * @param {number[]} segments
+ * @returns {Promise<(Seat & { status: string, userId: number })[]>} one row for each seat and part
+ */
+async function findReservations(db, coachIds, segments) {
+  const rows = await db.seatReservation.findMany({
+    where: { coachId: { in: coachIds }, segmentIndex: { in: segments } },
+    select: {
+      coachId: true,
+      seatNumber: true,
+      bookingSeat: {
+        select: { booking: { select: { status: true, userId: true } } },
+      },
+    },
+  });
+
+  return rows.map(({ bookingSeat, ...seat }) => ({
+    ...seat,
+    ...bookingSeat.booking,
+  }));
+}
+
+/**
+ * Counts the taken seats for many journeys with one query. A seat counts when it
+ * is taken on at least one part of the journey.
+ *
+ * WHY raw SQL: every trip has its own part of the route, and Prisma cannot count
+ * different seats.
+ *
+ * @param {Db} db
+ * @param {{ tripId: number, fromIndex: number, toIndex: number }[]} journeys
+ * @param {Date} now holds that are over do not count
+ * @returns {Promise<{ tripId: number, classCode: string, taken: number }[]>} only classes with taken seats
+ */
+function countTakenSeats(db, journeys, now) {
+  const column = (name) =>
+    Prisma.sql`${journeys.map((journey) => journey[name])}::int[]`;
+
+  return db.$queryRaw`
+    SELECT coach."tripId", coach."classCode"::text,
+           COUNT(DISTINCT (taken."coachId", taken."seatNumber"))::int AS taken
+    FROM unnest(${column('tripId')}, ${column('fromIndex')}, ${column('toIndex')})
+           AS journey("tripId", "fromIndex", "toIndex")
+    JOIN "Coach" coach ON coach."tripId" = journey."tripId"
+    JOIN "SeatReservation" taken
+      ON taken."coachId" = coach.id
+      AND taken."segmentIndex" >= journey."fromIndex"
+      AND taken."segmentIndex" < journey."toIndex"
+    JOIN "BookingSeat" seat ON seat.id = taken."bookingSeatId"
+    JOIN "Booking" booking ON booking.id = seat."bookingId"
+    WHERE booking.status = 'CONFIRMED' OR booking."expiresAt" > ${now}
+    GROUP BY coach."tripId", coach."classCode"`;
+}
+
+module.exports = {
+  countTakenSeats,
+  deleteReservations,
+  findBooking,
+  findNewestBookings,
+  findOverdueIds,
+  findReservations,
+  findTakenSeats,
+  hasHoldOnOtherTrip,
+  insertBooking,
+  lockBooking,
+  lockCoaches,
+  lockUser,
+  updateBooking,
+};
