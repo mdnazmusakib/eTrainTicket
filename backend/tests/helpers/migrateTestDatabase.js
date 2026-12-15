@@ -1,13 +1,21 @@
 const { execFileSync } = require('node:child_process');
 
 const { loadEnv } = require('../../src/config/loadEnv');
-const { getTestDatabaseUrl } = require('./testDatabase');
+const {
+  clearBookings,
+  createTestClient,
+  getTestDatabaseUrl,
+} = require('./testDatabase');
 
 /**
  * Jest runs this once before the integration tests. It applies every migration
  * that the test database does not have yet, so the tables match the schema.
+ *
+ * Then it deletes old bookings. WHY: browser tests, or a test run that was stopped,
+ * leave bookings. A user with a booking cannot be deleted, but most test files
+ * start by deleting all users.
  */
-module.exports = function migrateTestDatabase() {
+module.exports = async function migrateTestDatabase() {
   loadEnv();
 
   execFileSync(
@@ -23,4 +31,8 @@ module.exports = function migrateTestDatabase() {
       stdio: 'pipe',
     },
   );
+
+  const prisma = createTestClient();
+  await clearBookings(prisma);
+  await prisma.$disconnect();
 };

@@ -1,3 +1,4 @@
+import PageHeading from '../../components/PageHeading';
 import {
   formatDay,
   formatDuration,
@@ -9,6 +10,7 @@ import {
  * Train, stations, times, and the seats of one journey.
  *
  * @param {object} props
+ * @param {string} props.step - what the user does on this page, for the browser tab
  * @param {{ number: number, nameEn: string }} props.train
  * @param {string} props.from - name of the station
  * @param {string} props.to
@@ -18,6 +20,7 @@ import {
  * @param {{ label: string, coachCode?: string }[]} props.seats
  */
 export default function JourneyCard({
+  step,
   train,
   from,
   to,
@@ -32,9 +35,12 @@ export default function JourneyCard({
 
   return (
     <section className="rounded-lg border border-slate-300 bg-white p-4">
-      <h1 className="text-xl font-bold">
+      <PageHeading
+        title={`${step}, ${train.nameEn} (${train.number})`}
+        className="text-xl font-bold"
+      >
         {train.nameEn} ({train.number})
-      </h1>
+      </PageHeading>
       <div className="mt-3 flex items-center justify-between gap-3">
         <p>
           <span className="block text-sm text-slate-600">From</span>

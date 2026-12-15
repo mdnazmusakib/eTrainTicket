@@ -1,4 +1,5 @@
 import SubmitForm from './SubmitForm';
+import PageHeading from './PageHeading';
 
 /**
  * The frame of a page with one form.
@@ -21,7 +22,7 @@ export default function FormPage({
 }) {
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <PageHeading>{title}</PageHeading>
       {intro}
       <SubmitForm form={form} button={button}>
         {children}

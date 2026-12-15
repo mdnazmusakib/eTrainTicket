@@ -25,6 +25,8 @@ function sendSession(res, { refreshToken, ...session }) {
     ...COOKIE_OPTIONS,
     maxAge: REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
   });
+  // The answer has an access token.
+  res.set('Cache-Control', 'no-store');
   res.status(200).json(session);
 }
 

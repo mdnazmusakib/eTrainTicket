@@ -125,6 +125,8 @@ const RATE_LIMITS = Object.freeze({
   // Wrong logins for one phone number, from all IP addresses together.
   WRONG_LOGIN: { name: 'wrong-login', limit: 10, windowMs: 15 * MINUTE_MS },
   REGISTER: { name: 'register', limit: 10, windowMs: 60 * MINUTE_MS },
+  // Every page load asks once for a new access token.
+  REFRESH: { name: 'refresh', limit: 30, windowMs: MINUTE_MS },
   // Email and SMS codes together.
   CODE: { name: 'code', limit: 3, windowMs: 10 * MINUTE_MS },
   // Code emails to one address, from all accounts together.
@@ -141,6 +143,9 @@ const RATE_LIMITS = Object.freeze({
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
 });
 
+/** One user can have this many seat pages open at the same time (BR-32). */
+const MAX_LIVE_CONNECTIONS = 10;
+
 module.exports = {
   ACCESS_TOKEN_MINUTES,
   CACHE_SECONDS,
@@ -149,6 +154,7 @@ module.exports = {
   CODE_MINUTES,
   DEFAULT_COACHES,
   HOLD_MINUTES,
+  MAX_LIVE_CONNECTIONS,
   MAX_TICKETS_PER_DAY,
   MIN_DISTANCE_PERCENT,
   OPEN_POOL_HOURS,

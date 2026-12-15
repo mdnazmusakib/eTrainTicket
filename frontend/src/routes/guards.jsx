@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../context/AuthContext';
+import PageHeading from '../components/PageHeading';
 
 // These guards only make the pages comfortable. A user can change any code in the
 // browser, so the real protection is in the backend (R1.7).
@@ -56,7 +57,7 @@ export function RoleRoute({ role }) {
     <Outlet />
   ) : (
     <>
-      <h1 className="text-2xl font-bold">No access</h1>
+      <PageHeading>No access</PageHeading>
       <p className="mt-2">Your account is not allowed to open this page.</p>
     </>
   );

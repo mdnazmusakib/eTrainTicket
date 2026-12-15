@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router';
 
 import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
+import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
 import { useCountdown } from '../../hooks/useCountdown';
+import { useReturn } from '../../hooks/useReturn';
 import { toSeatsUrl } from '../search/searchUrls';
 import { useTravelInfo } from '../search/useTravelInfo';
 import { STATUS_TEXT, formatFare } from './bookingText';
@@ -97,11 +99,28 @@ function HoldPanel({ booking, onChange }) {
 /** One booking of the user: the countdown of a hold, or what has become of it. */
 export default function BookingPage() {
   const { id } = useParams();
-  const { data, error, reload } = useApi(`/bookings/${id}`, authorizedRequest);
+  // People can change the URL.
+  const isNumber = /^[1-9]\d{0,9}$/.test(id);
+  const { data, error, reload } = useApi(
+    isNumber ? `/bookings/${id}` : null,
+    authorizedRequest,
+  );
+  useReturn(reload);
   const { info, error: infoError } = useTravelInfo();
 
+  if (!isNumber) {
+    return <BrokenLink />;
+  }
+  if (!data && [400, 404].includes(error?.status)) {
+    return (
+      <BrokenLink
+        title="This link does not work"
+        text="There is no such booking."
+      />
+    );
+  }
   if (!data || !info) {
-    return <LoadState error={error ?? infoError} />;
+    return <LoadState error={error ?? infoError} onRetry={error && reload} />;
   }
 
   const { booking } = data;
@@ -114,6 +133,7 @@ export default function BookingPage() {
   return (
     <>
       <JourneyCard
+        step={`Booking ${booking.id}`}
         {...booking}
         train={booking.trip.train}
         from={nameOf(booking.from)}
@@ -124,6 +144,9 @@ export default function BookingPage() {
         <span>Total</span>
         <span className="tabular-nums">{formatFare(booking.totalPaisa)}</span>
       </p>
+      {/* The last known booking stays on the page. Without this text, the time
+          would stand at 0:00 and nobody would know why. */}
+      {error && <LoadState error={error} onRetry={reload} />}
       {booking.remainingMs > 0 ? (
         // The key starts the countdown again after the payment has started.
         <HoldPanel

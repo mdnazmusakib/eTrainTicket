@@ -5,6 +5,8 @@ import { getAccessToken, refreshSession } from './session';
 /** When many seats change together, the page loads the map once a second, not every time. */
 const MIN_PAUSE_MS = 1_000;
 const RETRY_MS = 2_000;
+/** The user has too many seat pages open. It works again after one of them closes. */
+const RETRY_TOO_MANY_MS = 30_000;
 
 /**
  * Opens a line to the server, which says when seats of this trip have changed
@@ -37,10 +39,12 @@ export function watchSeats(tripId, { onChange, onViewers, onLive }) {
     }, pause);
   }
 
-  /** The server has refused the line, mostly because the token was too old. */
-  async function tryAgain() {
+  /** @param {boolean} needsToken - The server has refused the old token. */
+  async function tryAgain(needsToken) {
     try {
-      await refreshSession();
+      if (needsToken) {
+        await refreshSession();
+      }
     } catch (error) {
       if (error.status === 401) {
         return;
@@ -59,11 +63,15 @@ export function watchSeats(tripId, { onChange, onViewers, onLive }) {
   socket.on('seats.changed', reportChange);
   socket.on('viewers', onViewers);
   socket.on('disconnect', () => onLive(false));
-  socket.on('connect_error', () => {
+  socket.on('connect_error', ({ message }) => {
     onLive(false);
     // "active" means: Socket.IO tries again by itself.
     if (!socket.active) {
-      retryTimer = setTimeout(tryAgain, RETRY_MS);
+      retryTimer = setTimeout(
+        tryAgain,
+        message === 'TOO_MANY_CONNECTIONS' ? RETRY_TOO_MANY_MS : RETRY_MS,
+        message === 'NOT_LOGGED_IN',
+      );
     }
   });
 

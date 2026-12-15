@@ -33,6 +33,8 @@ Also run on this day: backend tests (569 of 570, and the last one after a fix of
 | 7 | Low | An unknown API address answers with an HTML page, not JSON. Private answers have no `Cache-Control: no-store`. | GEN-02, GEN-05 | Two small middlewares. |
 | 8 | Low | The link "Back to the trains" is only 24 px high on a phone. Our own target is 44 px. | UI-03 | Add space around the link. |
 
+**Update, later on 2026-12-15:** findings 2, 3, 4, 6, 7 and 8 and the one below are fixed on the branch `fix/qa-p0-p4-findings` (`docs/learn/18-quality-fixes/explanation.md`). Finding 1 goes into the plan of P5. Finding 5 stays as it is (Sakib).
+
 **Found by reading the code, not tested:** if the internet is gone at the moment when the countdown ends, the booking page stays at 0:00 without a text. Fix together with number 2.
 
 **Packages:** `npm audit` shows 18 moderate warnings in the backend and 18 in the website, all in the test tool Jest. None is high or critical.

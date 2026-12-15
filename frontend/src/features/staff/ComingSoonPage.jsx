@@ -1,8 +1,10 @@
+import PageHeading from '../../components/PageHeading';
+
 /** @param {{ title: string }} props */
 export default function ComingSoonPage({ title }) {
   return (
     <>
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <PageHeading>{title}</PageHeading>
       <p className="mt-2">This page is coming later.</p>
     </>
   );

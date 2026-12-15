@@ -1,9 +1,10 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 
 import {
   RAHIM,
   asUser,
   clickButton,
+  error,
   heading,
   open,
 } from '../../../tests/openApp';
@@ -144,12 +145,54 @@ describe('BookingPage (R3.2, R3.5, R10.2)', () => {
   });
 });
 
+describe('a booking that cannot be shown', () => {
+  it.each([
+    ['/bookings/abc', 'This link is not complete'],
+    ['/bookings/9', 'This link does not work'],
+  ])('%s shows "%s" and the way on', async (url, title) => {
+    open(url, {
+      ...asUser(RAHIM),
+      'GET /bookings/9': () => error(404, 'There is no such booking.'),
+    });
+
+    expect(await heading(title)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Search for a train' }),
+    ).toHaveAttribute('href', '/');
+  });
+
+  it('says it when there is no internet at 0:00, and goes on when it is back', async () => {
+    const backend = openBooking({ remainingMs: 3_000 });
+    await heading('Subarna Express (701)');
+    const online = global.fetch;
+    global.fetch = jest.fn(() => Promise.reject(new TypeError('no network')));
+
+    await wait(3_500);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The server does not answer.',
+    );
+
+    backend.booking = { ...backend.booking, status: 'EXPIRED', remainingMs: 0 };
+    global.fetch = online;
+    clickButton('Try again');
+    expect(await heading('The time is over')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('MyBookingsPage', () => {
-  const openList = (bookings) =>
+  /** Opens the list. Change "bookings" of the result to change the server. */
+  const openList = (bookings) => {
+    const backend = { bookings };
     open('/bookings', {
       ...asUser(RAHIM),
-      'GET /bookings': () => [200, { bookings, ticketsLeftToday: 2 }],
+      'GET /bookings': () => [
+        200,
+        { bookings: backend.bookings, ticketsLeftToday: 2 },
+      ],
     });
+    return backend;
+  };
 
   it('shows the bookings and the tickets that are left today (BR-08)', async () => {
     openList([BOOKING]);
@@ -163,6 +206,40 @@ describe('MyBookingsPage', () => {
     expect(
       screen.getByText('You can still book 2 seats today.'),
     ).toBeInTheDocument();
+  });
+
+  it('changes by itself when the first hold ends', async () => {
+    const later = { ...BOOKING, id: 10, remainingMs: 8 * MINUTE };
+    const backend = openList([{ ...BOOKING, remainingMs: 3_000 }, later]);
+    await screen.findAllByText('Held for you');
+    backend.bookings = [
+      { ...BOOKING, status: 'EXPIRED', remainingMs: 0 },
+      later,
+    ];
+
+    await wait(2_900);
+    expect(screen.getAllByText('Held for you')).toHaveLength(2);
+    await wait(200);
+
+    expect(screen.getAllByText('Held for you')).toHaveLength(1);
+    expect(screen.getByText('The time is over')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the user comes back to the window', () => fireEvent.focus(window)],
+    [
+      'the tab is visible again',
+      () => fireEvent(document, new Event('visibilitychange')),
+    ],
+    ['the internet is back', () => fireEvent(window, new Event('online'))],
+  ])('loads again when %s', async (_, happen) => {
+    const backend = openList([BOOKING]);
+    await screen.findByText('Held for you');
+    backend.bookings = [{ ...BOOKING, status: 'CANCELLED', remainingMs: 0 }];
+
+    happen();
+
+    expect(await screen.findByText('Released')).toBeInTheDocument();
   });
 
   it('says when there are none', async () => {

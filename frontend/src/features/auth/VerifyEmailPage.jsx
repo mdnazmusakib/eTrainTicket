@@ -5,6 +5,7 @@ import FormPage from '../../components/FormPage';
 import { useAuth } from '../../context/AuthContext';
 import { useSubmit } from '../../hooks/useSubmit';
 import CodeField from './CodeField';
+import PageHeading from '../../components/PageHeading';
 
 /** The user types the 6-digit code from the email (BR-01). */
 export default function VerifyEmailPage() {
@@ -17,7 +18,7 @@ export default function VerifyEmailPage() {
   if (user.isVerified) {
     return (
       <>
-        <h1 className="text-2xl font-bold">Your email is verified</h1>
+        <PageHeading>Your email is verified</PageHeading>
         <Link to="/" className="mt-4 inline-block text-emerald-800 underline">
           Go to the home page
         </Link>

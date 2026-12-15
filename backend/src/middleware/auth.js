@@ -12,6 +12,9 @@ function createAuth(authService) {
   return async (req, res, next) => {
     const [, token] = /^Bearer (.+)$/.exec(req.headers.authorization) ?? [];
 
+    // Everything behind a login is private. WHY before the check: the answer 401
+    // must not be kept either.
+    res.set('Cache-Control', 'no-store');
     req.user = await authService.identify(token);
     next();
   };

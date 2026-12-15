@@ -1,8 +1,10 @@
 const { Server } = require('socket.io');
 
+const { MAX_LIVE_CONNECTIONS } = require('../config/business');
 const { AppError } = require('../lib/errors');
 
 const roomOf = (tripId) => `trip:${tripId}`;
+const userRoomOf = (userId) => `user:${userId}`;
 
 /**
  * Keeps a line open to every seat page, and tells it when seats of its trip have
@@ -31,6 +33,17 @@ function startSeatUpdates({ httpServer, authService, events }) {
     try {
       const { id } = await authService.identify(socket.handshake.auth.token);
       socket.data.userId = id;
+
+      // Every open connection needs memory, so one user cannot open thousands.
+      // WHY join here already, and not after "connection": nothing runs between
+      // the check and the join, so 12 pages at the same moment cannot all pass.
+      // Socket.IO leaves the room by itself when the connection ends.
+      const room = userRoomOf(id);
+      if (io.sockets.adapter.rooms.get(room)?.size >= MAX_LIVE_CONNECTIONS) {
+        next(new Error('TOO_MANY_CONNECTIONS'));
+        return;
+      }
+      socket.join(room);
       next();
     } catch (error) {
       const isRefused = error instanceof AppError;
