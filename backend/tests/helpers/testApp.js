@@ -1,4 +1,5 @@
 const { createApp } = require('../../src/app');
+const { createServices } = require('../../src/container');
 const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 
 const { NO_CACHE } = require('./cacheStores');
@@ -14,7 +15,7 @@ const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
  * @param {() => Date} needs.now
  * @param {import('../../src/lib/cache').CacheStore} [needs.cacheStore]
  * @param {import('../../src/lib/seatLock').LockStore} [needs.lockStore]
- * @returns {{ app: import('express').Express, mails: { to: string, subject: string, text: string }[], mailer: import('../../src/lib/mailer').Mailer }}
+ * @returns {{ app: import('express').Express, services: ReturnType<typeof createServices>, mails: { to: string, subject: string, text: string }[], mailer: import('../../src/lib/mailer').Mailer }}
  */
 function createTestApp({
   prisma,
@@ -28,7 +29,7 @@ function createTestApp({
       mails.push(mail);
     },
   };
-  const app = createApp({
+  const services = createServices({
     prisma,
     jwtSecret: JWT_SECRET,
     mailer,
@@ -38,7 +39,7 @@ function createTestApp({
     now,
   });
 
-  return { app, mails, mailer };
+  return { app: createApp(services), services, mails, mailer };
 }
 
 module.exports = { JWT_SECRET, createTestApp };

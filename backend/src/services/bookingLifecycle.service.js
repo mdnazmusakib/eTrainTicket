@@ -21,9 +21,10 @@ const MINUTE_MS = 60_000;
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
+ * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
  * @param {() => Date} needs.now
  */
-function createBookingLifecycle({ prisma, now }) {
+function createBookingLifecycle({ prisma, events, now }) {
   const isOver = (booking) => booking.expiresAt <= now();
 
   /** Gives back everything that the booking has taken. */
@@ -76,9 +77,11 @@ function createBookingLifecycle({ prisma, now }) {
   /**
    * Locks a hold of this user, and works with it in one transaction.
    *
+   * @template T
    * @param {number} userId
    * @param {number} id
-   * @param {(tx: import('@prisma/client').Prisma.TransactionClient, booking: LockedBooking) => Promise<void>} work
+   * @param {(tx: import('@prisma/client').Prisma.TransactionClient, booking: LockedBooking) => Promise<T>} work
+   * @returns {Promise<T>}
    * @throws {NotFoundError} when the user has no such booking
    * @throws {ConflictError} when it is paid, released, or its time is over
    */
@@ -95,7 +98,7 @@ function createBookingLifecycle({ prisma, now }) {
           'These seats are not held for you any more. Please choose your seats again.',
         );
       }
-      await work(tx, booking);
+      return work(tx, booking);
     });
   }
 
@@ -106,10 +109,10 @@ function createBookingLifecycle({ prisma, now }) {
    * @param {number} userId
    * @param {number} id
    */
-  function startPayment(userId, id) {
-    return withOwnHold(userId, id, async (tx, booking) => {
+  async function startPayment(userId, id) {
+    const hold = await withOwnHold(userId, id, async (tx, booking) => {
       if (booking.status === 'PENDING_PAYMENT') {
-        return;
+        return booking;
       }
       const startedAt = now();
       const paymentTime = {
@@ -120,7 +123,10 @@ function createBookingLifecycle({ prisma, now }) {
       // could keep a seat forever.
       const changes = booking.paymentStartedAt ? {} : paymentTime;
       await transition(tx, booking, 'PENDING_PAYMENT', changes);
+      return { ...booking, ...changes };
     });
+
+    events.emit('hold.saved', hold);
   }
 
   /**
@@ -130,25 +136,34 @@ function createBookingLifecycle({ prisma, now }) {
    * @param {number} userId
    * @param {number} id
    */
-  function release(userId, id) {
-    return withOwnHold(userId, id, (tx, booking) =>
-      transition(tx, booking, 'CANCELLED'),
-    );
+  async function release(userId, id) {
+    const { tripId } = await withOwnHold(userId, id, async (tx, booking) => {
+      await transition(tx, booking, 'CANCELLED');
+      return booking;
+    });
+
+    events.emit('seats.changed', { tripId });
   }
 
   /** @returns {Promise<boolean>} false when the booking is not over any more */
-  function expireOne(id) {
-    return prisma.$transaction(async (tx) => {
+  async function expireOne(id) {
+    const expired = await prisma.$transaction(async (tx) => {
       const booking = await bookingRepository.lockBooking(tx, id);
 
       // Asked again after the lock: the user may have started the payment in the
       // last millisecond, or another server was faster.
       if (!isHold(booking.status) || !isOver(booking)) {
-        return false;
+        return null;
       }
       await transition(tx, booking, 'EXPIRED');
-      return true;
+      return booking;
     });
+
+    if (!expired) {
+      return false;
+    }
+    events.emit('seats.changed', { tripId: expired.tripId });
+    return true;
   }
 
   /**

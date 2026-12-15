@@ -5,6 +5,9 @@ import AdminPage from '../features/admin/AdminPage';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
+import BookingPage from '../features/booking/BookingPage';
+import MyBookingsPage from '../features/booking/MyBookingsPage';
+import SeatPage from '../features/booking/SeatPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
 import ProfilePage from '../features/profile/ProfilePage';
@@ -30,6 +33,9 @@ export default function AppRoutes() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/trips/:tripId/seats" element={<SeatPage />} />
+          <Route path="/bookings" element={<MyBookingsPage />} />
+          <Route path="/bookings/:id" element={<BookingPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />

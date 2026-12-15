@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 
 import { formatDuration, formatTime } from '../../lib/dates';
-import SeatLayout from './SeatLayout';
+import { toSeatsUrl } from './searchUrls';
 
 function seatText(count) {
   if (count === 0) {
@@ -23,23 +23,12 @@ function Tag({ children }) {
  *
  * @param {object} props
  * @param {object} props.trip - One trip of GET /api/trips.
- * @param {string} props.day - The day of the search.
- * @param {string} props.chosenClass
+ * @param {import('./searchUrls').Search} props.search
  * @param {Record<string, string>} props.classNames - class code -> name
- * @param {boolean} props.isOpen - Is the seat layout of this train open?
- * @param {() => void} props.onToggle - Opens or closes the seat layout.
- * @param {(code: string) => void} props.onChooseClass
  */
-export default function TripCard({
-  trip,
-  day,
-  chosenClass,
-  classNames,
-  isOpen,
-  onToggle,
-  onChooseClass,
-}) {
+export default function TripCard({ trip, search, classNames }) {
   const { train, departureAt, arrivalAt, classes } = trip;
+  const { date: day, class: chosenClass } = search;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
   const hasClass = classes.some(({ code }) => code === chosenClass);
 
@@ -62,10 +51,9 @@ export default function TripCard({
       <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {classes.map(({ code, farePaisa, freeSeats }) => (
           <li key={code}>
-            <button
-              aria-pressed={code === chosenClass}
-              onClick={() => onChooseClass(code)}
-              className={`flex h-full w-full cursor-pointer flex-col rounded-md border-2 p-2 text-left text-sm ${
+            <Link
+              to={toSeatsUrl(trip.id, { ...search, class: code })}
+              className={`flex h-full w-full flex-col rounded-md border-2 p-2 text-left text-sm ${
                 code === chosenClass
                   ? 'border-emerald-800 bg-emerald-50'
                   : 'border-slate-300 hover:border-emerald-700'
@@ -77,28 +65,17 @@ export default function TripCard({
               <span className="block text-slate-600">
                 {seatText(freeSeats)}
               </span>
+              <span className="mt-1 block font-medium text-emerald-800 underline">
+                Choose seats
+              </span>
               {/* WHY text too: some people cannot see the difference in colour. */}
               {code === chosenClass && (
-                <span className="block font-medium text-emerald-800">
-                  Your class
-                </span>
+                <span className="block font-medium">Your class</span>
               )}
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
-      {hasClass && (
-        <button
-          aria-expanded={isOpen}
-          onClick={onToggle}
-          className="mt-3 min-h-11 cursor-pointer font-medium text-emerald-800 underline"
-        >
-          {isOpen ? 'Hide seat layout' : 'Show seat layout'}
-        </button>
-      )}
-      {hasClass && isOpen && (
-        <SeatLayout code={chosenClass} name={classNames[chosenClass]} />
-      )}
     </li>
   );
 }

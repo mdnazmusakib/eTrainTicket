@@ -125,7 +125,7 @@ Database    commits all or nothing
 ## 5. Backend architecture
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
-- **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03). Today there is one such service, so `createApp()` in `app.js` wires it; `container.js` comes when there are more.
+- **Composition root (`container.js`).** Services are created by factory functions that receive what they need, for example `createBookingService({ prisma, seatLock, bookingLifecycle, events, now })`. `createServices()` in `container.js` builds and connects all of them. `createApp(services)` adds only HTTP. So the API, the live updates and the jobs use the same services (AD-44), and tests pass another clock or mailer. This is plain Dependency Inversion without any library (AD-03).
 - **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_MINUTES = 10`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
@@ -140,7 +140,7 @@ Database    commits all or nothing
 | settle refunds (simulated) | every 5 minutes | `refundService.advanceSimulated()` (BR-41) |
 
   Built in P4 (`src/jobs/index.js`): expire holds and generate trips. Both also run once when the server starts. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). Both are safe on two servers at the same time, because the database decides.
-- **Real-time (Socket.IO, BR-29).** `realtime/` owns the Socket.IO server. Clients join rooms such as `trip:<tripId>:class:<CLASS>` and `user:<userId>`. Services never call Socket.IO directly; they emit events (section 11).
+- **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11). The room `user:<userId>` comes with the upgrade offers (P8).
 - **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
 
 ## 6. Frontend architecture
@@ -163,7 +163,9 @@ frontend/src/
 - **API client.** Adds `Authorization: Bearer <accessToken>`, sends `credentials: 'include'` so the refresh cookie travels, and on a 401 calls `/api/auth/refresh` **once**, then repeats the original request. Requests that fail together share one refresh (`api/session.js`). If the refresh gets a 401, the user is logged out; a network error does not log out.
 - **Local development.** `npm run dev` uses a Vite proxy that passes `/api` to `http://localhost:3000` (the browser tests set another address with `BACKEND_URL`). It is the local version of the Vercel rewrite (AD-11), so the backend needs no CORS setup for `/api`.
 - **Seat map.** The backend sends the coach layout as a grid of cells (`SEAT`, `BERTH`, `EMPTY` for door/washroom, BR-45) plus each seat's state for the user's segment. The `SeatMap` component only draws what it receives; it never decides availability. Colours (R26, BR-44): available = white, selected by me = dark, in progress (held by others) = green, booked = orange, each with a text label or icon too for accessibility. Tailwind theme tokens `seat-available`, `seat-selected`, `seat-held`, `seat-booked` keep colours in one place.
-- **Live updates.** `useSocketRoom(tripId, class)` joins the room. On a `seats.changed` message, the hook re-fetches the seat map for the user's own segment. Re-fetching (instead of patching colours from the message) is simpler and always shows the server's truth; it also handles reconnects (R13.2).
+- **Live updates.** `api/liveSeats.js` opens the line, and `useLiveSeats(tripId, reload)` uses it on the seat page. On `seats.changed`, the page loads the seat map again, at most once per second. Loading again (instead of changing colours from the message) is simpler and always shows the truth of the server. The same happens after every new connection (R13.2). When the server refuses an old token, the page gets a new one first.
+- **Chosen seats.** They live only in the seat page, until "Continue". `seatSelection.js` compares them with the newest seat map. Seats that somebody else has now open the pop-up (Sakib, 2026-12-15).
+- **Countdown.** `useCountdown` gets the remaining time from the server and compares with the clock at every tick, so a hidden tab or a sleeping PC shows no wrong time.
 - **Login for the search (AD-38).** `/search` is a protected page. The login remembers the whole address and comes back to the same search. The home page shows guests the way to the login. Stations, trains and timetables stay public.
 - **Recent searches (BR-35).** The last 5, from the API. Guests have none, because the search needs a login.
 - **Validation.** Forms do light checks for fast feedback (required fields, phone format); the backend's Zod schemas are the authority.
@@ -302,7 +304,7 @@ Inside **one** `prisma.$transaction` (all or nothing):
 12. Insert the `SeatReservation` rows. The primary key is the **final** guard: if anything above had a bug, this insert still fails and everything rolls back.
 
 After commit:
-13. Release the Redis locks (only if the stored token is ours). From part 2: emit `seats.changed` (Socket.IO tells other viewers, R13).
+13. Release the Redis locks (only if the stored token is ours). Emit `seats.changed` (Socket.IO tells other viewers, R13) and `hold.saved` (starts the timer of this hold).
 
 Why both a lock (step 6) and a unique constraint (step 12)? The **constraint is the guarantee**: it is impossible to break, even by a future bug or a forgotten code path. The **lock gives orderly behaviour**: the second user waits a few milliseconds, then gets a clear "seat KA-12 is taken" message from step 7 instead of a raw database error.
 
@@ -317,7 +319,7 @@ Why both a lock (step 6) and a unique constraint (step 12)? The **constraint is 
 | From | To | When |
 |---|---|---|
 | HELD | PENDING_PAYMENT | the user goes on to the payment. Only the first time, the end moves to 10 minutes from now (BR-09) |
-| HELD | EXPIRED | 8 minutes passed (job or lazy check) |
+| HELD | EXPIRED | 8 minutes passed (timer, lazy check or job) |
 | HELD | CANCELLED | user releases the hold (R3.5) |
 | PENDING_PAYMENT | CONFIRMED | validated payment success |
 | PENDING_PAYMENT | HELD | gateway fail or cancel while hold time remains (**BR-15**) |
@@ -353,8 +355,8 @@ Confirmation always locks the booking first:
 
 ### 8.8 Reading availability (no locks, never cached)
 
-- **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → `BOOKED` (orange), HELD/PENDING_PAYMENT of others → `IN_PROGRESS` (green), an own hold → `MINE` (dark), none → available. Seat maps are never cached (BR-30). Address: `GET /api/trips/:tripId/seat-map`, only with a login (AD-38).
-- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. The trains of a search are cached for 30 s (BR-30, AD-32); the free seats are counted again for every request. `seatAvailability.service.js` counts for both the search and the seat map, so they always show the same number (R14.2).
+- **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → `BOOKED` (orange), HELD/PENDING_PAYMENT of others → `IN_PROGRESS` (green), an own hold → `MINE` (dark), none → available. Seat maps are never cached (BR-30). Address: `GET /api/trips/:tripId/seat-map`, only with a login (AD-38). It also sends the train, the times, the price and free seats of every class, and how many tickets the user can still buy today. At most 120 requests per minute for each user.
+- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. The trains of a search are cached for 30 s (BR-30, AD-32); the free seats are counted again for every request. `seatAvailability.service.js` counts for both the search and the seat map, so they always show the same number (R14.2). The used quota is counted from the bookings, without holds that are over. The counter in `QuotaAllocation` decides only inside a hold.
 - **Search date** (R2.8): the date is the departure date **from the boarding station**. With `+1` stop times, a trip of day D−1 can leave a later station on day D, so search looks at trips of D−1 and D and filters by the real boarding time.
 
 ## 9. Authentication and authorization
@@ -392,7 +394,7 @@ Confirmation always locks the booking first:
 
 Three channels, one rule: **business code never calls Socket.IO, email or SMS directly.**
 
-1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `upgrade.offered`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie.
+1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `upgrade.offered`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie. Built in P4: `events/eventBus.js` with `seats.changed` and `hold.saved`.
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
@@ -543,6 +545,10 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-41 | A hold first locks the row of the user. Only this stops two holds on two different trains at the same moment, because they share no seat, no coach and, before the first ticket of a day, no counter (2026-12-15) | 8.3 |
 | AD-42 | Holds that are over end in their own transactions before the new hold, not inside it. So a failed hold never brings an old one back, and locks stay short (2026-12-15) | 8.3 |
 | AD-43 | Jobs run in the server process and once at every start. Tests never start them, because only `server.js` does (2026-12-15) | 5 |
+| AD-44 | `container.js` builds the services, and `app.js` only adds HTTP. The API, the live updates and the jobs must share one event bus, or a hold would tell nobody (2026-12-15) | 5 |
+| AD-45 | One room per trip, not per trip and class: the page also shows the free seats of the other classes. Alternative: smaller rooms with fewer messages, but wrong numbers in the other classes (2026-12-15) | 5, 6 |
+| AD-46 | A hold is over by its time, in every query. A timer for each hold only tells open pages, and the job only cleans up. Alternative: a job every 10 seconds asks the database 6 times as often, and is still later (Sakib: follow big ticket sites, 2026-12-15) | 5, 8.3 |
+| AD-47 | The message says only "seats changed". The page asks for the seat map again. Alternative: send the new colours; but each user has another journey and other own seats, and a lost message would leave a wrong colour (2026-12-15) | 6, 11 |
 
 ## 18. Open points
 
@@ -552,6 +558,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. Still open: a QR library (P6). Payment needs **no** SDK (built-in `fetch`).
+- **O-6. Live updates online (P9).** Vercel cannot pass on WebSockets. The website must open the line to the address of the API directly, and the API must allow only our website there. With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

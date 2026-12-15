@@ -101,6 +101,29 @@ sequenceDiagram
   C-->>B: 201 Created
 ```
 
+### After the hold: live updates (R13)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as BookingService
+  participant E as Event bus
+  participant T as Hold timers
+  participant IO as Socket.IO (room trip:7)
+  participant P as Seat pages of other users
+
+  Note over S: after COMMIT
+  S->>E: seats.changed (trip 7)
+  E->>IO: send to the room
+  IO->>P: "seats.changed" (no seat, no name)
+  P->>P: GET /api/trips/7/seat-map, at most once per second
+  S->>E: hold.saved (trip 7, end)
+  E->>T: start a timer
+  Note over T: 0.1 s after the end
+  T->>S: expireOverdue (trip 7)
+  S->>E: seats.changed (trip 7)
+```
+
 ## 4. Sequence: payment with SSLCommerz
 
 ```mermaid

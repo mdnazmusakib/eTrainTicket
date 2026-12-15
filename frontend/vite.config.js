@@ -11,6 +11,10 @@ export default defineConfig({
     // WHY a proxy: the browser only talks to the Vite address, and Vite passes /api
     // on to the backend. One address means the backend needs no CORS setup.
     // In production a Vercel rewrite does the same job (ARCHITECTURE.md, AD-11).
-    proxy: { '/api': BACKEND_URL },
+    proxy: {
+      '/api': BACKEND_URL,
+      // The live connection (Socket.IO). "ws" also passes on WebSockets.
+      '/socket.io': { target: BACKEND_URL, ws: true },
+    },
   },
 });

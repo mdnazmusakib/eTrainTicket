@@ -14,6 +14,10 @@ export default {
   testEnvironment: 'jsdom',
   roots: ['<rootDir>/src'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
+  // Tests never open a real live connection.
+  moduleNameMapper: {
+    '^socket\\.io-client$': '<rootDir>/tests/fakeSocket.js',
+  },
   transform: { '\\.jsx?$': ['babel-jest', babelOptions] },
 
   // Measure all source files, even ones no test loads, so untested files show as 0%.

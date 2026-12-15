@@ -67,6 +67,7 @@ function createTravelRoutes({
   router.get(
     '/trips/:tripId/seat-map',
     auth,
+    rateLimit(RATE_LIMITS.SEAT_MAP),
     validate(tripIdSchema, 'params'),
     validate(seatMapSchema, 'query'),
     controller.getSeatMap,

@@ -1,8 +1,11 @@
+const { MAX_TICKETS_PER_DAY } = require('../config/business');
 const { calculateFare } = require('../domain/fare');
 const { findJourney, getSegments } = require('../domain/journey');
 const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
+const { toServiceDate } = require('../domain/serviceDate');
 const { NotFoundError, ValidationError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
+const ticketCounterRepository = require('../repositories/ticketCounter.repository');
 const tripRepository = require('../repositories/trip.repository');
 
 /**
@@ -26,6 +29,24 @@ function getSeatState({ status, userId }, viewerId) {
   return userId === viewerId ? 'MINE' : 'IN_PROGRESS';
 }
 
+/** All seats of each class, in the order of the coaches. */
+function sumSeatsByClass(coaches) {
+  const totals = new Map();
+  for (const { classCode, seatCount } of coaches) {
+    totals.set(classCode, (totals.get(classCode) ?? 0) + seatCount);
+  }
+
+  return [...totals].map(([code, seatCount]) => ({ code, seatCount }));
+}
+
+function getFare({ stopKms, fromIndex, toIndex }, classCode) {
+  return calculateFare({
+    km: stopKms[toIndex] - stopKms[fromIndex],
+    routeKm: stopKms.at(-1),
+    classCode,
+  }).totalPaisa;
+}
+
 /**
  * Creates the service for the seat map of a trip. It is never cached (BR-30).
  *
@@ -33,11 +54,13 @@ function getSeatState({ status, userId }, viewerId) {
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('./seatAvailability.service').createSeatAvailabilityService>} needs.seatAvailabilityService
+ * @param {() => Date} needs.now
  */
 function createSeatMapService({
   prisma,
   bookingLifecycle,
   seatAvailabilityService,
+  now,
 }) {
   /** The taken seats of every coach, for example { 12: 'BOOKED' }. */
   async function findSeatStates(coachIds, segments, viewerId) {
@@ -70,57 +93,61 @@ function createSeatMapService({
    * @throws {NotFoundError | ValidationError}
    */
   async function getSeatMap(viewerId, { tripId, from, to, class: classCode }) {
-    // So that seats whose time is over are free at once (BR-37).
-    await bookingLifecycle.expireOverdue({ tripId });
-    const trip = await tripRepository.findTripWithCoaches(
-      prisma,
-      tripId,
-      classCode,
-    );
+    // So that seats and tickets whose time is over are free at once (BR-37).
+    await bookingLifecycle.expireOverdue({ tripId, userId: viewerId });
+    const trip = await tripRepository.findTripWithCoaches(prisma, tripId);
     if (!trip) {
       throw new NotFoundError('There is no such trip.');
     }
+    const { stops, ...train } = trip.train;
     const journey = findJourney(
-      { serviceDate: trip.serviceDate, stops: trip.train.stops },
+      { serviceDate: trip.serviceDate, stops },
       from,
       to,
     );
     if (!journey) {
       throw new ValidationError({ to: 'is not on the way of this train' });
     }
-    if (trip.coaches.length === 0) {
+    const coaches = trip.coaches.filter(
+      (coach) => coach.classCode === classCode,
+    );
+    if (coaches.length === 0) {
       throw new ValidationError({ class: 'is not on this train' });
     }
 
-    const { stopKms, fromIndex, toIndex } = journey;
-    const [{ phase, classes }] = await seatAvailabilityService.addFreeSeats([
-      {
-        ...journey,
-        tripId,
-        originDepartureAt: trip.departureAt,
-        classes: [
+    const [[{ phase, classes }], statesByCoach, ticketCount] =
+      await Promise.all([
+        seatAvailabilityService.addFreeSeats([
           {
-            code: classCode,
-            seatCount: trip.coaches.reduce((sum, c) => sum + c.seatCount, 0),
+            ...journey,
+            tripId,
+            originDepartureAt: trip.departureAt,
+            classes: sumSeatsByClass(trip.coaches),
           },
-        ],
-      },
-    ]);
-    const statesByCoach = await findSeatStates(
-      trip.coaches.map(({ id }) => id),
-      getSegments(journey),
-      viewerId,
-    );
+        ]),
+        findSeatStates(
+          coaches.map(({ id }) => id),
+          getSegments(journey),
+          viewerId,
+        ),
+        ticketCounterRepository.countTickets(prisma, {
+          userId: viewerId,
+          purchaseDate: toServiceDate(now()),
+        }),
+      ]);
     const { aisleAfterColumn, gapsAfterRows, rows } = buildCoachGrid(classCode);
 
     return {
+      train,
+      departureAt: journey.departureAt,
+      arrivalAt: journey.arrivalAt,
       phase,
-      freeSeats: classes[0].freeSeats,
-      farePaisa: calculateFare({
-        km: stopKms[toIndex] - stopKms[fromIndex],
-        routeKm: stopKms.at(-1),
-        classCode,
-      }).totalPaisa,
+      ticketsLeftToday: MAX_TICKETS_PER_DAY - ticketCount,
+      classes: classes.map(({ code, freeSeats }) => ({
+        code,
+        freeSeats,
+        farePaisa: getFare(journey, code),
+      })),
       // All coaches of one class look the same, so the layout is sent only once.
       layout: {
         aisleAfterColumn,
@@ -133,12 +160,14 @@ function createSeatMapService({
           ),
         ),
       },
-      coaches: trip.coaches.map(({ id, code, seatCount }) => ({
-        id,
-        code,
-        seatCount,
-        takenSeats: statesByCoach.get(id),
-      })),
+      coaches: coaches.map(({ id, code, seatCount }) => {
+        const takenSeats = statesByCoach.get(id);
+        // More than 48 hours before, this can be more than the station may sell
+        // (freeSeats of the class).
+        const freeSeats = seatCount - Object.keys(takenSeats).length;
+
+        return { id, code, seatCount, freeSeats, takenSeats };
+      }),
     };
   }
 

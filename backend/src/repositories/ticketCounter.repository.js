@@ -104,15 +104,29 @@ function returnQuota(tx, key, amount) {
 }
 
 /**
+ * Counts how many seats of each station quota are used.
+ *
+ * WHY not the counter: for a moment, it still has the holds that are over. This
+ * number is only shown. The counter decides, after old holds are ended.
+ *
  * @param {Db} db
  * @param {number[]} tripIds
+ * @param {Date} now
  * @returns {Promise<(QuotaKey & { used: number })[]>} only stations with bookings
  */
-function findUsedQuotas(db, tripIds) {
-  return db.quotaAllocation.findMany({
-    where: { tripId: { in: tripIds } },
-    omit: { total: true },
-  });
+function findUsedQuotas(db, tripIds, now) {
+  return db.$queryRaw`
+    SELECT booking."tripId", booking."classCode"::text,
+           booking."fromStopIndex" AS "boardingStopIndex",
+           COUNT(*)::int AS used
+    FROM "Booking" booking
+    JOIN "BookingSeat" seat ON seat."bookingId" = booking.id
+    WHERE booking."tripId" = ANY(${tripIds})
+      AND booking."usesQuota"
+      AND (booking.status = 'CONFIRMED' OR
+           (booking.status IN ('HELD', 'PENDING_PAYMENT')
+             AND booking."expiresAt" > ${now}))
+    GROUP BY booking."tripId", booking."classCode", booking."fromStopIndex"`;
 }
 
 module.exports = {

@@ -41,6 +41,9 @@ export default function UserMenu() {
   const rolePage = ROLE_PAGES[user.role];
   return (
     <>
+      <Link to="/bookings" className="underline">
+        My bookings
+      </Link>
       <Link to="/profile" className="max-w-48 truncate underline">
         {user.name}
       </Link>

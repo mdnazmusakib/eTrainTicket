@@ -96,6 +96,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         id: expect.any(Number),
         status: 'HELD',
         expiresAt: '2026-12-14T06:08:00.000Z',
+        remainingMs: 480_000,
         trip: {
           id: tomorrow.tripId,
           train: {
@@ -406,11 +407,14 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       expectHeld(await hold(karim));
     });
 
-    it('refuses when the time is over', async () => {
-      const booking = expectHeld(await hold(rahim));
-      waitMs(8 * MINUTE);
+    it('counts the last millisecond, but not the exact end', async () => {
+      const early = expectHeld(await hold(rahim));
+      const late = expectHeld(await hold(karim, { numbers: [20] }));
+      waitMs(8 * MINUTE - 1);
+      expect((await act(rahim, early, 'payments')).status).toBe(200);
+      waitMs(1);
 
-      expectRefused(await act(rahim, booking, 'payments'), 'HOLD_OVER');
+      expectRefused(await act(karim, late, 'payments'), 'HOLD_OVER');
     });
 
     it.each(['CONFIRMED', 'CANCELLED', 'EXPIRED'])(

@@ -56,6 +56,7 @@ function createSeatAvailabilityService({ prisma, now }) {
       ticketCounterRepository.findUsedQuotas(
         prisma,
         journeys.map(({ tripId }) => tripId),
+        now(),
       ),
     ]);
     const takenByClass = new Map(

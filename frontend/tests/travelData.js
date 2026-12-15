@@ -31,21 +31,67 @@ export const NIGHT_TRAIN = {
   classes: [seats('AC_B', 151300, 0), seats('SNIGDHA', 85500, 0)],
 };
 
-const layout = (seatCount, rows) => [
-  200,
-  { layout: { seatCount, aisleAfterColumn: 2, gapsAfterRows: [1], rows } },
-];
-
 export const travelRoutes = {
-  'GET /coach-classes/SNIGDHA/layout': () =>
-    layout(3, [
-      ['3', '2', null],
-      [null, null, '1'],
-    ]),
-  'GET /coach-classes/SHOVAN/layout': () => layout(2, [['1', null, '2']]),
   'GET /stations': () => [200, { stations: STATIONS }],
   'GET /coach-classes': () => [200, { coachClasses: COACH_CLASSES }],
   'GET /trips': () => [200, { trips: [DAY_TRAIN, NIGHT_TRAIN] }],
   'GET /recent-searches': () => [200, { searches: [] }],
   'POST /recent-searches': () => [204],
 };
+
+/** Two rows with three seats, like a very small coach. */
+const LAYOUT = {
+  aisleAfterColumn: 1,
+  gapsAfterRows: [],
+  rows: [
+    [1, 2, 3],
+    [4, 5, null],
+  ].map((row) =>
+    row.map(
+      (seatNumber) => seatNumber && { seatNumber, place: `${seatNumber}` },
+    ),
+  ),
+};
+
+const coach = (id, code, seatCount, takenSeats) => ({
+  id,
+  code,
+  seatCount,
+  freeSeats: seatCount - Object.keys(takenSeats).length,
+  takenSeats,
+});
+
+/**
+ * The answer of GET /trips/1/seat-map.
+ *
+ * @param {string} classCode
+ * @param {Record<number, string>} taken - Seats of the coach NEO, for example { 1: 'BOOKED' }.
+ */
+export function createSeatMap(classCode, taken = {}) {
+  const { train, departureAt, arrivalAt } = DAY_TRAIN;
+  const full = {
+    1: 'BOOKED',
+    2: 'BOOKED',
+    3: 'BOOKED',
+    4: 'BOOKED',
+    5: 'BOOKED',
+  };
+
+  return {
+    train,
+    departureAt,
+    arrivalAt,
+    phase: 'OPEN',
+    ticketsLeftToday: 4,
+    classes: [seats('SNIGDHA', 85500, 5), seats('SHOVAN', 28500, 5)],
+    layout: LAYOUT,
+    coaches:
+      classCode === 'SNIGDHA'
+        ? [
+            coach(11, 'JA', 5, full),
+            coach(12, 'NEO', 5, taken),
+            coach(13, 'TA', 5, { 3: 'BOOKED', 4: 'BOOKED', 5: 'BOOKED' }),
+          ]
+        : [coach(21, 'KA', 5, {})],
+  };
+}

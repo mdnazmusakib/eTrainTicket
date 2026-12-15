@@ -49,13 +49,22 @@ const NOT_ON_SALE = {
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../lib/seatLock').createSeatLock>} needs.seatLock
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
+ * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
  * @param {() => Date} needs.now
  */
-function createBookingService({ prisma, seatLock, bookingLifecycle, now }) {
+function createBookingService({
+  prisma,
+  seatLock,
+  bookingLifecycle,
+  events,
+  now,
+}) {
   /** The booking as the user sees it. */
   function toBookingInfo(booking) {
     const { id, status, classCode, expiresAt, trip } = booking;
     const { fromStopIndex, toStopIndex } = booking;
+    // Never below 0.
+    const remainingMs = Math.max(0, expiresAt - now());
     const { stops, ...train } = trip.train;
     const { departureAt, arrivalAt } = describeJourney(
       { serviceDate: trip.serviceDate, stops },
@@ -72,8 +81,10 @@ function createBookingService({ prisma, seatLock, bookingLifecycle, now }) {
     return {
       id,
       // The job may come up to one minute later. The user sees the truth now.
-      status: isHold(status) && expiresAt <= now() ? 'EXPIRED' : status,
+      status: isHold(status) && remainingMs === 0 ? 'EXPIRED' : status,
       expiresAt,
+      // WHY not only expiresAt: the clock of the user may be wrong.
+      remainingMs: isHold(status) ? remainingMs : 0,
       trip: { id: trip.id, train },
       class: classCode,
       from: stops[fromStopIndex].station.code,
@@ -293,7 +304,10 @@ function createBookingService({ prisma, seatLock, bookingLifecycle, now }) {
       );
     });
 
-    return get(userId, id);
+    const booking = await get(userId, id);
+    events.emit('seats.changed', { tripId });
+    events.emit('hold.saved', { tripId, expiresAt: booking.expiresAt });
+    return booking;
   }
 
   /**

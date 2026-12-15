@@ -17,6 +17,16 @@ export function toSearchUrl(search) {
 }
 
 /**
+ * The page where people choose their seats.
+ *
+ * @param {number} tripId
+ * @param {{ from: string, to: string, class: string }} journey
+ */
+export function toSeatsUrl(tripId, { from, to, class: classCode }) {
+  return `/trips/${tripId}/seats?${new URLSearchParams({ from, to, class: classCode })}`;
+}
+
+/**
  * The same search for the backend. It answers with all classes.
  *
  * @param {Omit<Search, 'class'>} search

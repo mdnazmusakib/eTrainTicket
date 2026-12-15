@@ -73,11 +73,11 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
 }
 
 /**
- * Finds one trip, with the coaches of one class.
+ * Finds one trip with its coaches.
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number} id
- * @param {string} classCode
+ * @param {string} [classCode] only coaches of this class; without it, all
  */
 function findTripWithCoaches(db, id, classCode) {
   return db.trip.findUnique({
@@ -85,9 +85,10 @@ function findTripWithCoaches(db, id, classCode) {
     select: {
       ...TRIP_WITH_STOPS,
       coaches: {
+        // For Prisma, undefined means "no condition".
         where: { classCode },
         orderBy: { position: 'asc' },
-        select: { id: true, code: true, seatCount: true },
+        select: { id: true, code: true, classCode: true, seatCount: true },
       },
     },
   });

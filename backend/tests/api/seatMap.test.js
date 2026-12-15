@@ -44,6 +44,8 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
       class: 'SHOVAN',
       ...change,
     });
+  const classOf = ({ classes }, code = 'SHOVAN') =>
+    classes.find((item) => item.code === code);
   async function getSeatMap(change, options) {
     const { status, body } = await askSeatMap(change, options);
     expect(status).toBe(200);
@@ -103,9 +105,27 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
     it('shows an empty train', async () => {
       const seatMap = await getSeatMap({ class: 'SNIGDHA' });
 
-      expect(seatMap).toMatchObject({ phase: 'OPEN', freeSeats: 165 });
+      expect(seatMap).toMatchObject({
+        train: { number: 703, nameEn: expect.any(String) },
+        departureAt: '2026-12-15T09:00:00.000Z',
+        phase: 'OPEN',
+        ticketsLeftToday: 4,
+      });
       // 283 km x 3.20 = 905.6 -> 906 + 20
-      expect(seatMap.farePaisa).toBe(92_600);
+      expect(classOf(seatMap, 'SNIGDHA')).toEqual({
+        code: 'SNIGDHA',
+        freeSeats: 165,
+        farePaisa: 92_600,
+      });
+      // The tabs of the other classes. 703 is a day train, so it has no berths.
+      expect(seatMap.classes.map(({ code }) => code)).toEqual([
+        'SHOVAN',
+        'S_CHAIR',
+        'F_SEAT',
+        'F_CHAIR',
+        'SNIGDHA',
+        'AC_S',
+      ]);
       expect(seatMap.layout.rows[0]).toEqual([
         { seatNumber: 1, place: '1' },
         null,
@@ -117,6 +137,7 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
           id: expect.any(Number),
           code,
           seatCount: 55,
+          freeSeats: 55,
           takenSeats: {},
         })),
       );
@@ -137,7 +158,12 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
         4: 'BOOKED',
       });
       expect(seatMap.coaches[1].takenSeats).toEqual({});
-      expect(seatMap.freeSeats).toBe(336 - 4);
+      expect(seatMap.coaches.map(({ freeSeats }) => freeSeats)).toEqual([
+        52, 56, 56, 56, 56, 56,
+      ]);
+      expect(classOf(seatMap).freeSeats).toBe(336 - 4);
+      // Rahim has 2 tickets today.
+      expect(seatMap.ticketsLeftToday).toBe(2);
     });
 
     it('never says who the other person is', async () => {
@@ -145,7 +171,7 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
 
       const { text } = await askSeatMap();
 
-      expect(text).not.toMatch(/userId|nid|phone|name/i);
+      expect(text).not.toMatch(/userId|nid"|phone|"name"|Passenger/i);
     });
 
     it('shows a seat only for the part of the route where it is taken', async () => {
@@ -161,10 +187,10 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
       await pay((await hold(karim, [1], { from: 'LKS' })).id);
       await hold(rahim, [1], { to: 'LKS' });
 
-      const { coaches, freeSeats } = await getSeatMap();
+      const seatMap = await getSeatMap();
 
-      expect(coaches[0].takenSeats).toEqual({ 1: 'BOOKED' });
-      expect(freeSeats).toBe(335);
+      expect(seatMap.coaches[0].takenSeats).toEqual({ 1: 'BOOKED' });
+      expect(classOf(seatMap).freeSeats).toBe(335);
     });
 
     it('shows a seat as free when the time of the hold is over', async () => {
@@ -174,6 +200,15 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
       expect((await getSeatMap()).coaches[0].takenSeats).not.toEqual({});
       currentTime = new Date(NOON.getTime() + 8 * MINUTE);
       expect((await getSeatMap()).coaches[0].takenSeats).toEqual({});
+    });
+
+    it('allows 120 requests per minute for each user', async () => {
+      const ask = async () => (await askSeatMap({ class: 'VIP' })).status;
+      for (let index = 0; index < 120; index += 1) {
+        await ask();
+      }
+
+      expect(await ask()).toBe(429);
     });
 
     it('needs a login (Sakib, 2026-12-15)', async () => {
@@ -242,7 +277,15 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
         { from: 'FNN' },
         { tripId: target.tripId },
       );
-      expect(seatMap).toMatchObject({ phase: 'QUOTA', freeSeats: 60 });
+      expect(seatMap.phase).toBe('QUOTA');
+      expect(classOf(seatMap).freeSeats).toBe(60);
+
+      // At the end of the hold, also before any job has run.
+      currentTime = new Date(NOON.getTime() + 8 * MINUTE);
+      expect(await searchFreeSeats('FNN', 'DAC', IN_SIX_DAYS)).toBe(62);
+      expect(await prisma.quotaAllocation.findFirst()).toMatchObject({
+        used: 2,
+      });
     });
   });
 });

@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { apiRequest } from '../api/apiClient';
-
-const NOTHING = {};
 
 /**
  * Loads data from the backend, and again when the path changes.
  *
  * @param {string | null} path - null = load nothing
  * @param {typeof apiRequest} [request] - authorizedRequest for data of the user
- * @returns {{ data?: any, error?: Error }} Both are empty while it is loading.
+ * @returns {{ data?: any, error?: Error, lastData?: any, reload: () => void }}
+ *   data and error are empty while a new path is loading. lastData is still the
+ *   old data then. reload asks again, and keeps the data until the answer is here.
  */
 export function useApi(path, request = apiRequest) {
   const [answer, setAnswer] = useState({ path: null });
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((old) => old + 1), []);
 
   useEffect(() => {
     if (!path) {
@@ -22,7 +24,12 @@ export function useApi(path, request = apiRequest) {
     const save = (result) => {
       // WHY: a slow old answer must never replace the answer of the new path.
       if (!controller.signal.aborted) {
-        setAnswer({ path, ...result });
+        setAnswer((old) => ({
+          path,
+          // A failed reload keeps the data. An old picture is better than none.
+          data: old.path === path ? old.data : undefined,
+          ...result,
+        }));
       }
     };
 
@@ -32,8 +39,9 @@ export function useApi(path, request = apiRequest) {
     );
 
     return () => controller.abort();
-  }, [path, request]);
+  }, [path, request, version]);
 
   // Until the new answer is here, the old one belongs to another path.
-  return answer.path === path ? answer : NOTHING;
+  const { data, error } = answer.path === path ? answer : {};
+  return { data, error, lastData: answer.data, reload };
 }

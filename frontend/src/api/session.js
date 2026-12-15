@@ -33,6 +33,11 @@ export function saveSession(session) {
   return session.user;
 }
 
+/** @returns {string | null} for the live connection, which is no normal request */
+export function getAccessToken() {
+  return accessToken;
+}
+
 /** Forgets the access token. It waits for a running refresh, which would bring a new one. */
 export async function forgetSession() {
   await runningRefresh?.catch(() => {});

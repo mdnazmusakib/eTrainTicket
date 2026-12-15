@@ -37,7 +37,7 @@
 |---|---|---|---|---|---|---|---|---|
 | R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | In Progress | `auth.service.js`, `seedAdmin.service.js`, `middleware/`, `frontend/src/features/auth/`, `guards.jsx` | `auth.test.js`, `authMiddleware.test.js`, `seedAdmin.test.js`, `auth.test.jsx`, `account.spec.js` |
 | R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js`, `tripSearch.service.js`, `features/search/` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js`, `travel.test.js`, `SearchPage.test.jsx`, `search.spec.js` |
-| R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | In Progress | `booking.service.js`, `seatMap.service.js`, `seatLock.js` | `booking.test.js`, `bookingRaces.test.js`, `seatMap.test.js` |
+| R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | In Progress | `booking.service.js`, `seatMap.service.js`, `seatLock.js`, `SeatPage.jsx`, `BookingPage.jsx` | `booking.test.js`, `bookingRaces.test.js`, `seatMap.test.js`, `SeatPage.test.jsx`, `BookingPage.test.jsx`, `booking.spec.js` |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | In Progress | `ticketCounter.repository.js`, `booking.service.js` | `booking.test.js`, `bookingRaces.test.js`, `bookingRules.test.js` |
 | R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | In Progress | `domain/bookingStateMachine.js`, `bookingLifecycle.service.js` | `bookingStateMachine.test.js`, `bookingRules.test.js` |
 | R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1, P3 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js`, `ClassField.jsx` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js`, `SearchForm.test.jsx` |
@@ -47,7 +47,7 @@
 | R10 | SSLCommerz payment, hold, idempotency, webhook + polling, auto-release | R10.1 to R10.7 | R3, R5, R9 | U, I, API, C | P5 | Not Started | none | none |
 | R11 | Purchase email, post-journey feedback email, public train rating (BR-27) | R11.1 to R11.6 | R5, R10, R20 | U, I | P6 | Not Started | none | none |
 | R12 | Standing tickets only in SHOVAN, max 5 per coach | R12.1 to R12.3 | R6, R8, R24 | U, I, C | P8 | Not Started | none | none |
-| R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | Not Started | none | none |
+| R13 | Real-time seat map update | R13.1 to R13.3 | R3, R5, R26 | I, E2E | P4 | In Progress | `seatUpdates.js`, `holdTimers.js`, `liveSeats.js` | `seatUpdates.test.js`, `holdTimers.test.js`, `liveSeats.test.js`, `booking.spec.js` |
 | R14 | Redis caching where necessary | R14.1 to R14.3 | R2, R20 | U, I, L | P3, P9 | In Progress | `lib/cache.js`, `lib/redisCacheStore.js` | `cache.test.js`, `redisCacheStore.test.js`, `travel.test.js` |
 | R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | In Progress | `rateLimiter.js`, `redisWindowStore.js` | `rateLimit.test.js`, `windowStore.test.js` |
 | R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
@@ -60,7 +60,7 @@
 | R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
 | R24 | Coach composition per train (BR-42 default counts, berths night only) | R24.1 to R24.3 | R6, R27 | U, I | P1 | Done | `domain/coachComposition.js`, `config/business.js` | `coachComposition.test.js`, `tripGeneration.test.js` |
 | R25 | Extra coach on special occasions with 20% / 30% surcharge | R25.1 to R25.3 | R2, R9, R24 | U, I, API | P8 | Not Started | none | none |
-| R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | Not Started | none | none |
+| R26 | Seat colours: orange booked, green in progress, white available, dark selected | R26.1 | R3, R13 | U, E2E | P4 | In Progress | `SeatGrid.jsx` | `SeatPage.test.jsx`, `booking.spec.js` |
 | R27 | Seat layouts for 8 categories (rows, columns, totals) | R27.1 to R27.8 | none | U | P1 | Done | `domain/seatLayouts.js` | `seatLayouts.test.js` |
 | R28 | Engineering: layers, patterns, SOLID, unit tests, coverage, CI, CD | R28.1 to R28.6 | all | U, M | P0, P9 | In Progress | `backend/src/`, `frontend/src/`, `eslint.config.js` and `.prettierrc.json` in both, `.gitattributes`, `.github/workflows/ci.yml` | `backend/tests/api/health.test.js` |
 | R29 | Repository: public repo, branching, Conventional Commits, README, ARCHITECTURE | R29.1 to R29.5 | R28 | M | P0, P9 | In Progress | `README.md`, `CLAUDE.md`, `.github/workflows/ci.yml` | none |
@@ -114,11 +114,11 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R3.1 | Select seats on the seat map | A logged-in user can select only seats that are free for every segment of their journey. **Note (2026-12-15):** the seat layout can already be seen on the results page, only to look at (`SeatLayout.jsx`). Choosing seats comes in P4. | E2E | Not Started |
-| R3.2 | Create a hold | Holding free seats creates a `HELD` booking that ends after 8 minutes. Starting the payment sets the end once to 10 minutes from that moment (BR-09, changed 2026-12-15; both in config). A user can have several holds at the same time, but only for the same trip. One booking = one trip + one class (BR-25). Those seats show "in progress" (green) to other users (BR-44). **Note (2026-12-15, P4):** the API is built: `POST /api/bookings` (`booking.test.js`). The pages come in part 2. | U, I, API | In Progress |
+| R3.1 | Select seats on the seat map | A logged-in user can select only seats that are free for every segment of their journey. **Note (2026-12-15):** the seat layout can already be seen on the results page, only to look at (`SeatLayout.jsx`). Choosing seats comes in P4. **Note (2026-12-15, P4 part 2):** built: `SeatPage.jsx` (`SeatPage.test.jsx`, `booking.spec.js`). It replaces the view-only layout. | E2E | In Progress |
+| R3.2 | Create a hold | Holding free seats creates a `HELD` booking that ends after 8 minutes. Starting the payment sets the end once to 10 minutes from that moment (BR-09, changed 2026-12-15; both in config). A user can have several holds at the same time, but only for the same trip. One booking = one trip + one class (BR-25). Those seats show "in progress" (green) to other users (BR-44). **Note (2026-12-15, P4):** the API is built: `POST /api/bookings` (`booking.test.js`). The pages come in part 2. **Note (2026-12-15, P4 part 2):** the pages are built: `SeatPage.jsx`, `BookingPage.jsx`. | U, I, API | In Progress |
 | R3.3 | No double hold | Two users holding the same seat for overlapping segments at the same time: exactly one succeeds, the other gets 409. Guaranteed by the database (unique trip + seat + segment for active bookings, row locks) and a Redis lock (R30). **Note (2026-12-15, P4):** built: `booking.service.js`, `seatLock.js` (`bookingRaces.test.js`, with and without Redis). | C, I | In Progress |
-| R3.4 | Hold expiry | After `expires_at`, the hold is treated as expired at booking time AND released by a cleanup job. Tested with fake time, no real waiting. **Note (2026-12-15, P4):** built: a job every minute, and a check before every hold (`bookingRules.test.js`, `booking.test.js`). | U, I | In Progress |
-| R3.5 | Release a hold | The user can release their own hold before paying. Seats become available immediately. **Note (2026-12-15, P4):** built: `POST /api/bookings/:id/release` (`booking.test.js`). | API | In Progress |
+| R3.4 | Hold expiry | After `expires_at`, the hold is treated as expired at booking time AND released by a cleanup job. Tested with fake time, no real waiting. **Note (2026-12-15, P4):** built: a job every minute, and a check before every hold (`bookingRules.test.js`, `booking.test.js`). **Note (2026-12-15, P4 part 2):** a timer for each hold tells open pages (`holdTimers.test.js`, `seatUpdates.test.js`). | U, I | In Progress |
+| R3.5 | Release a hold | The user can release their own hold before paying. Seats become available immediately. **Note (2026-12-15, P4):** built: `POST /api/bookings/:id/release` (`booking.test.js`). **Note (2026-12-15, P4 part 2):** the button is on the booking page (`BookingPage.test.jsx`, `booking.spec.js`). | API | In Progress |
 
 - **FE:** seat map component, hold countdown timer, "seat taken" error message.
 - **BE:** hold service, Redis lock helper (own `SET NX PX` lock, BR-31), expiry cleanup job with node-cron (BR-37).
@@ -202,7 +202,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R9.2 | Minimum billable distance | `billable = max(actual km, 0.60 × total route km)`. Example from the document: route 300 km, trip 15 km → billable 180 km. "Total route" = the train's full route, origin → terminal (BR-24). Data example: train 701 is 260 km, so the floor is 156 km. The floor applies to all ticket types. **Note (2026-12-15):** built and tested (`fare.js`, `fare.test.js`). **Confirmed by Sakib (2026-12-15).** | U | Done |
 | R9.3 | Total fare | Order (BR-24): billable km × class rate → + extra-coach surcharge (BR-43) → + BDT 20 service charge → rounded up to whole taka. Example: train 701 CGP → DAC SHOVAN = 260 × 1.35 = 351 + 20 = **371 BDT**. Rounding up to whole taka happens on the fare before the service charge is added (BR-24, U2 answered). **Note (2026-12-15):** built and tested for every journey of every train (`fare.test.js`). The extra-coach surcharge comes in P8. | U | In Progress |
 | R9.4 | Money as integers | All amounts are stored and computed as integers (paisa or whole taka), never floats. **Note (2026-12-15):** built and tested: paisa, no decimals (`fare.js`). **Confirmed by Sakib (2026-12-15).** | U | Done |
-| R9.5 | Fare shown = fare charged | The fare in search results, the seat map and the payment request are the same number. **Note (2026-12-15, P4):** search, seat map and booking use the same function (`booking.test.js`, `seatMap.test.js`). The payment follows in P5. | I, E2E | In Progress |
+| R9.5 | Fare shown = fare charged | The fare in search results, the seat map and the payment request are the same number. **Note (2026-12-15, P4):** search, seat map and booking use the same function (`booking.test.js`, `seatMap.test.js`). The payment follows in P5. **Note (2026-12-15, P4 part 2):** compared in a real browser (`booking.spec.js`). | I, E2E | In Progress |
 | R9.6 | Standing ticket price | A standing ticket costs exactly 50% of the SHOVAN seat fare for the same journey (BR-23), in search, online booking, counter sales and tests. The 50% is taken **before the service charge**: standing = round up(50% × SHOVAN seat fare after floor and any extra-coach surcharge) + BDT 20 (U2 answered). Example: train 701 CGP → DAC SHOVAN seat base 351 → 175.5 → 176 + 20 = **196 BDT**. **Note (2026-12-15):** the calculation is built and tested (`fare.test.js`). Standing tickets are sold in P8. | U, I | In Progress |
 
 - **FE:** fare breakdown display.
@@ -214,7 +214,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
 | R10.1 | Start payment | From a HELD booking, the backend creates an SSLCommerz **sandbox** session and the booking moves to PENDING_PAYMENT. | I, API | Not Started |
-| R10.2 | Timed hold during payment | Seats stay reserved only until the hold/payment deadline. The payment has 10 minutes from its start. A second start after a failed payment gives no new time (BR-09, changed 2026-12-15). | U, I | Not Started |
+| R10.2 | Timed hold during payment | Seats stay reserved only until the hold/payment deadline. The payment has 10 minutes from its start. A second start after a failed payment gives no new time (BR-09, changed 2026-12-15). **Note (2026-12-15, P4 part 2):** the countdown and the 10 minutes are built (`BookingPage.test.jsx`). The payment itself is P5: its page closes after 9 minutes. | U, I | In Progress |
 | R10.3 | Idempotency keys | Repeating the same "start payment" or "confirm" request with the same idempotency key returns the same result and never creates a second charge or second booking. | U, API, C | Not Started |
 | R10.4 | Webhook (IPN) | A valid gateway notification for a successful payment confirms the booking exactly once. The backend always re-validates the payment with the gateway's validation API before confirming. Fake or replayed notifications are rejected. | I, API | Not Started |
 | R10.5 | Polling fallback | If no webhook arrives, a polling job checks the payment status and applies the same confirm / cancel / expire logic. | I | Not Started |
@@ -256,9 +256,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R13.1 | Live updates | When any user holds, buys, or releases a seat, other users viewing the same trip and coach see the new colour within a few seconds, using Socket.IO (BR-29). The exact delay target is set when the task is planned. | I, E2E | Not Started |
-| R13.2 | Correct after reconnect | After a lost connection, the seat map reloads the true state from the server. | E2E | Not Started |
-| R13.3 | Server is the source of truth | Even if a stale map lets a user click a taken seat, the hold is rejected by the server (R3.3). | API | Not Started |
+| R13.1 | Live updates | When any user holds, buys, or releases a seat, other users viewing the same trip and coach see the new colour within a few seconds, using Socket.IO (BR-29). The exact delay target is set when the task is planned. **Note (2026-12-15, P4 part 2):** built: `seatUpdates.js`, `liveSeats.js`. The target is 2 seconds (`seatUpdates.test.js`, `booking.spec.js`). | I, E2E | In Progress |
+| R13.2 | Correct after reconnect | After a lost connection, the seat map reloads the true state from the server. **Note (2026-12-15, P4 part 2):** built (`SeatPage.test.jsx`, `booking.spec.js` with a lost connection). | E2E | In Progress |
+| R13.3 | Server is the source of truth | Even if a stale map lets a user click a taken seat, the hold is rejected by the server (R3.3). **Note (2026-12-15, P4 part 2):** built: the server refuses, and the page shows the pop-up (`booking.test.js`, `SeatPage.test.jsx`). | API | In Progress |
 
 - **FE:** subscription to seat updates, re-render of seat colours.
 - **BE:** event publisher after each seat change (Observer pattern candidate).
@@ -292,7 +292,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R16.3 | API tests (Supertest) | Every endpoint has success, validation, 401, 403, 404/409 tests (api-testing skill). | API | In Progress |
 | R16.4 | Concurrency tests | Double booking, quota, standing limit and 4-ticket limit are tested with parallel requests. Exactly one winner where required. **Note (2026-12-15, P4):** double booking, quota and the 4-ticket limit are tested (`bookingRaces.test.js`). Standing follows. | C | In Progress |
 | R16.5 | Load tests | Search and hold endpoints are load-tested with k6 (BR-33) and results are recorded. | L | Not Started |
-| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. **Note (2026-12-15):** register, email code, login and logout are tested in a real browser (`account.spec.js`). Also the profile, the admin page and two tabs (`profile.spec.js`, `tabs.spec.js`). | E2E | In Progress |
+| R16.6 | E2E tests (Playwright) | Main flows: register → login → search → select seat → pay (sandbox) → ticket → cancel. **Note (2026-12-14):** only a sample exists (home page, not-found page); the main flows come with their features. **Note (2026-12-15):** register, email code, login and logout are tested in a real browser (`account.spec.js`). Also the profile, the admin page and two tabs (`profile.spec.js`, `tabs.spec.js`). **Note (2026-12-15, P4 part 2):** search, seat, hold and release are tested with two browsers (`booking.spec.js`). Payment, ticket and cancel follow. | E2E | In Progress |
 
 ### R17. "Use grapify for graph representation of work"
 
@@ -382,7 +382,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R26.1 | Four seat states with colours | White = available, dark = selected by me, green = in progress (seats held by anyone else, HELD / PENDING_PAYMENT, BR-44), orange = booked. A legend is shown. The colours match the screenshots in `docs/seat-layouts/`. Colour is not the only signal (label or icon too, for accessibility). | U, E2E | Not Started |
+| R26.1 | Four seat states with colours | White = available, dark = selected by me, green = in progress (seats held by anyone else, HELD / PENDING_PAYMENT, BR-44), orange = booked. A legend is shown. The colours match the screenshots in `docs/seat-layouts/`. Colour is not the only signal (label or icon too, for accessibility). **Note (2026-12-15, P4 part 2):** built: `SeatGrid.jsx` (`SeatPage.test.jsx`). Every state has a sign and a word too. | U, E2E | In Progress |
 
 ### R27. Seat layouts
 

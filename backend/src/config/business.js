@@ -132,6 +132,12 @@ const RATE_LIMITS = Object.freeze({
   // Tries of the current password by a logged-in user.
   PASSWORD: { name: 'password', limit: 5, windowMs: MINUTE_MS },
   SEARCH: { name: 'search', limit: 60, windowMs: MINUTE_MS },
+  // One seat page asks at most once a second, also when many seats change.
+  SEAT_MAP: {
+    name: 'seat-map',
+    limit: 120,
+    windowMs: 60_000,
+  },
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
 });
 
