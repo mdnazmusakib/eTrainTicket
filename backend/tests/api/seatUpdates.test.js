@@ -67,6 +67,7 @@ describe('live seat updates (R13, BR-29)', () => {
     request(server)
       .post(`/api/bookings${path}`)
       .set('Authorization', `Bearer ${createToken(user.id, currentTime)}`)
+      .set('Idempotency-Key', 'a-key-for-this-test')
       .send(body);
   const hold = (user, seatNumber) =>
     post(user, '', {

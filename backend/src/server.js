@@ -1,3 +1,4 @@
+const { createTestGateway } = require('./adapters/payment/testGateway');
 const { createApp } = require('./app');
 const { readServerSettings } = require('./config/env');
 const { loadEnv } = require('./config/loadEnv');
@@ -27,6 +28,10 @@ const services = createServices({
   windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
   cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
   lockStore: createRedisLockStore(redis, 'etrain:lock:'),
+  paymentGateway: createTestGateway({
+    now,
+    isProduction: process.env.NODE_ENV === 'production',
+  }),
   now,
 });
 

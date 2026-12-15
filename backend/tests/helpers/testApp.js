@@ -1,3 +1,4 @@
+const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createApp } = require('../../src/app');
 const { createServices } = require('../../src/container');
 const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
@@ -36,6 +37,7 @@ function createTestApp({
     windowStore: createMemoryWindowStore(),
     cacheStore,
     lockStore,
+    paymentGateway: createTestGateway({ now, isProduction: false }),
     now,
   });
 

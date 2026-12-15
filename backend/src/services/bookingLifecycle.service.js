@@ -1,14 +1,16 @@
-const { PAYMENT_MINUTES } = require('../config/business');
 const {
   assertCanMove,
   isHold,
   keepsSeats,
 } = require('../domain/bookingStateMachine');
-const { ConflictError, NotFoundError } = require('../lib/errors');
+const { describeJourney, getSegments } = require('../domain/journey');
+const {
+  ConflictError,
+  NotFoundError,
+  SeatsGoneError,
+} = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
-
-const MINUTE_MS = 60_000;
 
 /** @typedef {Awaited<ReturnType<typeof bookingRepository.lockBooking>>} LockedBooking */
 
@@ -50,26 +52,87 @@ function createBookingLifecycle({ prisma, events, now }) {
   }
 
   /**
+   * Takes everything that the booking has given back, with the same guards as a
+   * hold: the money came after the end (BR-15).
+   *
+   * @throws {SeatsGoneError} when one guard says no. The transaction must end then.
+   */
+  async function takeAgain(tx, booking) {
+    const { tripId, classCode, fromStopIndex, purchaseDate, user } = booking;
+    const { seats, trip } = await bookingRepository.findSeatsAndTrip(
+      tx,
+      booking.id,
+    );
+    const journey = describeJourney(
+      { serviceDate: trip.serviceDate, stops: trip.train.stops },
+      fromStopIndex,
+      booking.toStopIndex,
+    );
+    if (journey.departureAt <= now()) {
+      throw new SeatsGoneError('The train has left.');
+    }
+
+    // The same order as in the hold: coaches, ticket count, quota.
+    const segments = getSegments(journey);
+    await bookingRepository.lockCoaches(
+      tx,
+      seats.map(({ coachId }) => coachId),
+    );
+    const taken = await bookingRepository.findTakenSeats(tx, seats, segments);
+    if (taken.length > 0) {
+      throw new SeatsGoneError('Somebody else has the seats.');
+    }
+    const isWithinLimit = await ticketCounterRepository.addTickets(
+      tx,
+      { nid: user.nid, purchaseDate },
+      seats.length,
+    );
+    if (!isWithinLimit) {
+      throw new SeatsGoneError('The user has other tickets for this day.');
+    }
+    const isInQuota =
+      !booking.usesQuota ||
+      (await ticketCounterRepository.takeQuotaAgain(
+        tx,
+        { tripId, classCode, boardingStopIndex: fromStopIndex },
+        seats.length,
+      ));
+    if (!isInQuota) {
+      throw new SeatsGoneError('The station has no seats left.');
+    }
+    await bookingRepository.insertReservations(tx, seats, segments);
+  }
+
+  /** When the waiting time of the user starts (BR-32). */
+  function getEndedAt(booking, status) {
+    if (status === 'CANCELLED') {
+      return now();
+    }
+    // WHY not now: the job may come later than the real end.
+    return status === 'EXPIRED' ? booking.expiresAt : null;
+  }
+
+  /**
    * Changes the status, and everything that belongs to it.
    *
    * @param {import('@prisma/client').Prisma.TransactionClient} tx
    * @param {LockedBooking} booking locked in the same transaction
    * @param {import('@prisma/client').BookingStatus} status
    * @param {{ expiresAt?: Date, paymentStartedAt?: Date }} [changes]
+   * @throws {SeatsGoneError} only for EXPIRED -> CONFIRMED
    */
   async function transition(tx, booking, status, changes = {}) {
     assertCanMove(booking.status, status);
-    if (!keepsSeats(booking.status)) {
-      // BR-15: a late payment must take the seats again. Until that is built, a
-      // booking without seats must never become a paid one.
-      throw new Error('Taking the seats again comes with the payment (P5)');
-    }
 
+    if (!keepsSeats(booking.status)) {
+      await takeAgain(tx, booking);
+    }
     if (!keepsSeats(status)) {
       await giveBack(tx, booking);
     }
     await bookingRepository.updateBooking(tx, booking.id, {
       status,
+      endedAt: getEndedAt(booking, status),
       ...changes,
     });
   }
@@ -100,33 +163,6 @@ function createBookingLifecycle({ prisma, events, now }) {
       }
       return work(tx, booking);
     });
-  }
-
-  /**
-   * The user goes on to the payment, and gets the payment time (BR-09). A second
-   * click changes nothing.
-   *
-   * @param {number} userId
-   * @param {number} id
-   */
-  async function startPayment(userId, id) {
-    const hold = await withOwnHold(userId, id, async (tx, booking) => {
-      if (booking.status === 'PENDING_PAYMENT') {
-        return booking;
-      }
-      const startedAt = now();
-      const paymentTime = {
-        paymentStartedAt: startedAt,
-        expiresAt: new Date(startedAt.getTime() + PAYMENT_MINUTES * MINUTE_MS),
-      };
-      // WHY only the first time: with a failed payment every 10 minutes, someone
-      // could keep a seat forever.
-      const changes = booking.paymentStartedAt ? {} : paymentTime;
-      await transition(tx, booking, 'PENDING_PAYMENT', changes);
-      return { ...booking, ...changes };
-    });
-
-    events.emit('hold.saved', hold);
   }
 
   /**
@@ -190,7 +226,7 @@ function createBookingLifecycle({ prisma, events, now }) {
     return count;
   }
 
-  return { expireOverdue, release, startPayment, transition };
+  return { expireOverdue, release, transition, withOwnHold };
 }
 
 module.exports = { createBookingLifecycle };

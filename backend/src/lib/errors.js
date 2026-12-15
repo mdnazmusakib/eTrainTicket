@@ -97,12 +97,30 @@ class EmailNotSentError extends AppError {
   }
 }
 
+class PaymentNotStartedError extends AppError {
+  constructor() {
+    super(
+      503,
+      'PAYMENT_NOT_STARTED',
+      'The payment page does not answer right now. You were not charged, and your seats are still held. Please try again.',
+    );
+  }
+}
+
+/**
+ * A booking wants its seats back, but they are gone. Only for our own code: the
+ * payment gives the money back then.
+ */
+class SeatsGoneError extends Error {}
+
 module.exports = {
   AppError,
   ConflictError,
   EmailNotSentError,
   ForbiddenError,
   NotFoundError,
+  PaymentNotStartedError,
+  SeatsGoneError,
   TooManyRequestsError,
   UnauthorizedError,
   ValidationError,

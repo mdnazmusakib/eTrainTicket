@@ -10,6 +10,7 @@ import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
+import TestPaymentPage from '../features/payment/TestPaymentPage';
 import ProfilePage from '../features/profile/ProfilePage';
 import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
@@ -22,6 +23,8 @@ import { ROLE_PAGES } from './rolePages';
 export default function AppRoutes() {
   return (
     <Routes>
+      {/* The page of "another company", so it has not our layout. */}
+      <Route path="/test-payment/:tranId" element={<TestPaymentPage />} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="/trains/:number?" element={<TrainInfoPage />} />

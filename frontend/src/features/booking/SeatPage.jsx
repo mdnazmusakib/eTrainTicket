@@ -7,7 +7,9 @@ import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
 import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
+import { useCountdown } from '../../hooks/useCountdown';
 import { toDhakaDay } from '../../lib/dates';
+import { formatMinutes } from '../../lib/formatMinutes';
 import { toSearchUrl } from '../search/searchUrls';
 import { useTravelInfo } from '../search/useTravelInfo';
 import { countSeats, formatFare, getSaleNote } from './bookingText';
@@ -26,8 +28,24 @@ function Note({ children }) {
   );
 }
 
+/** After unpaid holds, the user must wait for this train (BR-32). */
+function WaitNote({ waitMs, onEnd }) {
+  const secondsLeft = useCountdown(waitMs, onEnd);
+
+  return (
+    <Note>
+      You did not pay for your last seats on this train. You can hold seats here
+      again in{' '}
+      <strong role="timer" className="tabular-nums">
+        {formatMinutes(secondsLeft)}
+      </strong>
+      .
+    </Note>
+  );
+}
+
 /** The price and the next step. On a small screen, it stays at the bottom. */
-function ContinueBar({ seats, farePaisa, isSending, onContinue }) {
+function ContinueBar({ seats, farePaisa, isSending, isWaiting, onContinue }) {
   const { user } = useAuth();
 
   return (
@@ -43,7 +61,7 @@ function ContinueBar({ seats, farePaisa, isSending, onContinue }) {
       {user.isVerified ? (
         <button
           type="button"
-          disabled={seats.length === 0 || isSending}
+          disabled={seats.length === 0 || isSending || isWaiting}
           onClick={onContinue}
           className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
         >
@@ -106,6 +124,7 @@ function SeatChooser({ tripId, from, to, info }) {
   const chosenClass = trip.classes.find(({ code }) => code === classCode);
   const freeSeats = chosenClass?.freeSeats ?? 0;
   const maxSeats = Math.min(trip.ticketsLeftToday, freeSeats);
+  const isWaiting = trip.waitMs > 0;
 
   function changeClass(code) {
     if (code === classCode) {
@@ -220,6 +239,7 @@ function SeatChooser({ tripId, from, to, info }) {
       {coach && (
         <>
           {saleNote && <Note>{saleNote}</Note>}
+          {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
           {trip.ticketsLeftToday === 0 && (
             <Note>
               You have 4 tickets today. This is the limit for one day, so you
@@ -243,7 +263,8 @@ function SeatChooser({ tripId, from, to, info }) {
               onToggle={toggle}
             />
           </section>
-          {holdError && (
+          {/* The note above already says how long to wait. */}
+          {holdError && !isWaiting && (
             <p role="alert" className="mt-4 font-medium text-red-700">
               {toMessage(holdError)}{' '}
               {holdError.code === 'HOLD_ON_OTHER_TRAIN' && (
@@ -257,6 +278,7 @@ function SeatChooser({ tripId, from, to, info }) {
             seats={free}
             farePaisa={chosenClass.farePaisa}
             isSending={isSending}
+            isWaiting={isWaiting}
             onContinue={() => hold(free)}
           />
         </>

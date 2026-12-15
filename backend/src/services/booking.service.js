@@ -1,6 +1,11 @@
-const { HOLD_MINUTES, MAX_TICKETS_PER_DAY } = require('../config/business');
+const {
+  HOLD_MINUTES,
+  MAX_TICKETS_PER_DAY,
+  PAYMENT_CLOSE_MINUTES,
+} = require('../config/business');
 const { isHold } = require('../domain/bookingStateMachine');
 const { calculateFare } = require('../domain/fare');
+const { getWaitUntil } = require('../domain/holdWait');
 const {
   describeJourney,
   findJourney,
@@ -65,6 +70,11 @@ function createBookingService({
     const { fromStopIndex, toStopIndex } = booking;
     // Never below 0.
     const remainingMs = Math.max(0, expiresAt - now());
+    // After the first start of the payment, the last minute is for the
+    // confirmation (BR-09).
+    const closedMs = booking.paymentStartedAt
+      ? PAYMENT_CLOSE_MINUTES * MINUTE_MS
+      : 0;
     const { stops, ...train } = trip.train;
     const { departureAt, arrivalAt } = describeJourney(
       { serviceDate: trip.serviceDate, stops },
@@ -76,6 +86,7 @@ function createBookingService({
       coachId: seat.coachId,
       seatNumber: seat.seatNumber,
       farePaisa: seat.basePaisa + seat.serviceChargePaisa,
+      serviceChargePaisa: seat.serviceChargePaisa,
     }));
 
     return {
@@ -85,6 +96,11 @@ function createBookingService({
       expiresAt,
       // WHY not only expiresAt: the clock of the user may be wrong.
       remainingMs: isHold(status) ? remainingMs : 0,
+      // How long the user can still start to pay.
+      payRemainingMs: isHold(status) ? Math.max(0, remainingMs - closedMs) : 0,
+      // The newest try, or null.
+      payment: booking.payments.at(-1)?.status ?? null,
+      refunds: booking.payments.flatMap(({ refund }) => refund ?? []),
       trip: { id: trip.id, train },
       class: classCode,
       from: stops[fromStopIndex].station.code,
@@ -234,6 +250,17 @@ function createBookingService({
       );
     }
 
+    const waitUntil = getWaitUntil(
+      await bookingRepository.findOldBookings(tx, { userId, tripId }),
+    );
+    if (waitUntil && waitUntil > createdAt) {
+      const minutes = Math.ceil((waitUntil - createdAt) / MINUTE_MS);
+      throw new ConflictError(
+        'MUST_WAIT',
+        `You did not pay for your last seats on this train. You can hold seats here again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+      );
+    }
+
     await bookingRepository.lockCoaches(
       tx,
       seats.map(({ coachId }) => coachId),
@@ -347,17 +374,12 @@ function createBookingService({
     };
   }
 
-  async function startPayment(userId, id) {
-    await bookingLifecycle.startPayment(userId, id);
-    return get(userId, id);
-  }
-
   async function release(userId, id) {
     await bookingLifecycle.release(userId, id);
     return get(userId, id);
   }
 
-  return { get, hold, list, release, startPayment };
+  return { get, hold, list, release };
 }
 
 module.exports = { createBookingService };

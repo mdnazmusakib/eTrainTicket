@@ -269,11 +269,15 @@ model Booking {
   /// The first start of the payment. Only this one gives new time (BR-09).
   paymentStartedAt DateTime?     @db.Timestamptz(3)
   createdAt        DateTime      @db.Timestamptz(3)
+  /// When an unpaid booking ended: released, or its time was over. The waiting
+  /// time for the next hold counts from here (BR-32).
+  endedAt          DateTime?     @db.Timestamptz(3)
 
   // Restrict: a user or a trip with bookings cannot be deleted.
-  user  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  trip  Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
-  seats BookingSeat[]
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  seats    BookingSeat[]
+  payments Payment[]
 
   // "The bookings of this user"
   @@index([userId, id])
@@ -341,4 +345,65 @@ model QuotaAllocation {
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@id([tripId, classCode, boardingStopIndex])
+}
+
+enum PaymentStatus {
+  /// The user is on the payment page, or we are waiting for the result.
+  PENDING
+  /// The money has paid for the booking. At most one for each booking.
+  PAID
+  FAILED
+  CANCELLED
+  /// Our payment service did not answer, so nobody could pay.
+  NOT_STARTED
+  /// The money came, but it could not pay for the booking. There is a Refund.
+  REFUNDED
+}
+
+/// One try to pay for a booking (R10).
+model Payment {
+  id             Int           @id @default(autoincrement())
+  bookingId      Int
+  /// From the page of the user. The same key always means the same payment (R10.3).
+  idempotencyKey String
+  /// Our number, for the payment service.
+  tranId         String        @unique
+  /// The number of the payment service, known after the money has come. Unique,
+  /// so one payment there can never pay for two bookings here.
+  valId          String?       @unique
+  amountPaisa    Int
+  status         PaymentStatus @default(PENDING)
+  /// The payment page. Empty until the payment service has answered.
+  gatewayUrl     String?
+  createdAt      DateTime      @db.Timestamptz(3)
+  finishedAt     DateTime?     @db.Timestamptz(3)
+
+  // Restrict: a booking with money can never be deleted.
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  refund  Refund?
+  // The migration also has: only one PAID payment for each booking.
+
+  @@unique([bookingId, idempotencyKey])
+  // "All payments without a result", asked every minute
+  @@index([status, createdAt])
+}
+
+enum RefundReason {
+  /// The time was over, and somebody else has the seats.
+  LATE_PAYMENT_NO_SEAT
+  /// The user has released the seats before the money came.
+  RELEASED
+  /// Another payment has already paid for this booking.
+  SECOND_PAYMENT
+}
+
+/// Money that goes back to the user (BR-11). The payout comes in P7.
+model Refund {
+  id          Int          @id @default(autoincrement())
+  paymentId   Int          @unique
+  reason      RefundReason
+  amountPaisa Int
+  createdAt   DateTime     @db.Timestamptz(3)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 }

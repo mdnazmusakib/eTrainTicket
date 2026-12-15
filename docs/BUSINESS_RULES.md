@@ -169,7 +169,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-29 | Real-time seat map (R13) | Socket.IO. Target: other users see a change within 2 seconds (2026-12-15). | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user (2026-12-15). | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | The last 5 searches of the user, in the database. **Changed on 2026-12-15: guests have no list any more, because the search needs a login (section 4).** | Works on every device. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -374,8 +374,29 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
 | Limits that the test report asked for? | **10 open seat pages (live connections) for one user, and 30 new access tokens per minute for one IP address.** | Nobody can use up the memory or the database. The second limit must be checked in P9: in a very large network with one IP address, a page load over the limit looks like a logout until the next reload. |
-| **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The P5 plan proposes the steps, when the count starts again at zero, and if "Release seats" counts too. | Nobody can block a train without paying. |
+| **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The steps are in the table "Payment" below. | Nobody can block a train without paying. |
 | **For P5:** how do we stop a double payment? | **An idempotency key** for "start payment" (from our page), **and** the transaction number of the payment service, unique in the database, for its confirmations. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
+
+### Payment: BR-09, BR-11, BR-15, BR-32, BR-37 (2026-12-15)
+
+Sakib approved part 1 of P5 on 2026-12-15 ("approved and go with your recommendation"), and wants it to work like the payment of well-known ticket sites.
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| How long is the waiting time after an unpaid hold? | **5, 10, 20, and then always 30 minutes**, for one user and one trip (one train on one date). The time counts from the end of the last unpaid hold. | Short for an accident, long for somebody who blocks seats. |
+| When does the count go back to zero? | **After a paid ticket on this trip, or after 2 hours without an unpaid hold.** | An honest user is never blocked for long. |
+| Does "Release seats" count as unpaid? | **Not within 2 minutes after the hold, at most 3 times per trip and day** (day in Bangladesh). Every other release counts. | A wrong seat costs nothing. But nobody can hold, release and hold again without an end. |
+| What never counts as unpaid? | A hold whose payment could not start because **our payment service failed**, and a hold whose **money arrived too late**. | It was not the fault of the user. |
+| How often can one booking be paid? | **Once.** The database allows only one successful payment per booking. Any further one gets a **full refund**. | Nobody pays twice. |
+| How do we stop a double payment? | **Three guards:** an **idempotency key** for "start payment"; one open payment per booking, so a second tab goes to the same payment; and the **number of the payment service**, unique in the database. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
+| When do we believe that somebody has paid? | **Only after our server has asked the payment service.** Number, amount and currency must be the same as ours. A message from outside is only a reason to ask. | A message can be false. |
+| How long is the payment page open? | **Until 1 minute before the seats are free again:** 9 of the 10 minutes. A second try gives no new time, and cannot start in the last minute. | Time for the confirmation. |
+| The payment fails, or the user cancels it? | The seats stay held until the same end, with "Try again" (BR-15). | Like big ticket sites. |
+| The money comes after the end? | **The same seats are still free and the train has not left: the booking is confirmed.** It takes the seats, the daily tickets and the seats of the station again, with the same checks as a hold. One check says no: **full refund**. | Nobody pays without a seat or a refund. |
+| The user has released the seats, and then pays in another tab? | **Full refund.** | A released booking stays released. |
+| No confirmation comes? | **A job asks the payment service every minute.** After 24 hours without a payment, it stops. | Messages can get lost. |
+| What happens with a refund in P5? | It is **saved and shown** ("Your refund is on its way"). The simulated payout comes in P7 (BR-41). | The refund rules are one task of their own. |
+| Which payment service? | **Part 1: our own test page,** clearly marked as a test. **The server refuses to start with it in production.** Part 2: the sandbox of SSLCommerz. No real money in both. | The tests must not depend on another company. |
 
 ### Still open
 

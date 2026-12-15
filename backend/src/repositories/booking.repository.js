@@ -16,6 +16,7 @@ const DETAILS = {
   fromStopIndex: true,
   toStopIndex: true,
   expiresAt: true,
+  paymentStartedAt: true,
   trip: { select: TRIP_WITH_STOPS },
   seats: {
     orderBy: { id: 'asc' },
@@ -25,6 +26,13 @@ const DETAILS = {
       basePaisa: true,
       serviceChargePaisa: true,
       coach: { select: { code: true } },
+    },
+  },
+  payments: {
+    orderBy: { id: 'asc' },
+    select: {
+      status: true,
+      refund: { select: { reason: true, amountPaisa: true } },
     },
   },
 };
@@ -134,8 +142,21 @@ async function insertBooking(tx, booking, seats, segments) {
       seats: { select: { id: true, coachId: true, seatNumber: true } },
     },
   });
-  await tx.seatReservation.createMany({
-    data: savedSeats.flatMap(({ id: bookingSeatId, coachId, seatNumber }) =>
+  await insertReservations(tx, savedSeats, segments);
+
+  return id;
+}
+
+/**
+ * One row for each seat and part of the route.
+ *
+ * @param {Tx} tx
+ * @param {(Seat & { id: number })[]} seats rows of BookingSeat
+ * @param {number[]} segments
+ */
+function insertReservations(tx, seats, segments) {
+  return tx.seatReservation.createMany({
+    data: seats.flatMap(({ id: bookingSeatId, coachId, seatNumber }) =>
       segments.map((segmentIndex) => ({
         bookingSeatId,
         coachId,
@@ -144,8 +165,44 @@ async function insertBooking(tx, booking, seats, segments) {
       })),
     ),
   });
+}
 
-  return id;
+/**
+ * @param {Tx} tx
+ * @param {number} id
+ */
+function findSeatsAndTrip(tx, id) {
+  return tx.booking.findUnique({
+    where: { id },
+    select: {
+      seats: { select: { id: true, coachId: true, seatNumber: true } },
+      trip: { select: TRIP_WITH_STOPS },
+    },
+  });
+}
+
+/** @param {Db} db @param {number} id */
+function findTripId(db, id) {
+  return db.booking.findUnique({ where: { id }, select: { tripId: true } });
+}
+
+/**
+ * Finds what decides about the waiting time of a user on one trip (BR-32).
+ *
+ * @param {Db} db
+ * @param {{ userId: number, tripId: number }} search
+ * @returns {Promise<import('../domain/holdWait').OldBooking[]>}
+ */
+function findOldBookings(db, { userId, tripId }) {
+  return db.booking.findMany({
+    where: { userId, tripId, status: { notIn: HOLD_STATUSES } },
+    select: {
+      status: true,
+      createdAt: true,
+      endedAt: true,
+      payments: { select: { status: true, finishedAt: true } },
+    },
+  });
 }
 
 /**
@@ -163,7 +220,7 @@ function deleteReservations(tx, bookingId) {
 /**
  * @param {Tx} tx
  * @param {number} id
- * @param {{ status: string, expiresAt?: Date, paymentStartedAt?: Date }} data
+ * @param {{ status: string, endedAt: Date | null, expiresAt?: Date, paymentStartedAt?: Date }} data
  */
 function updateBooking(tx, id, data) {
   return tx.booking.update({ where: { id }, data, select: { id: true } });
@@ -285,11 +342,15 @@ module.exports = {
   deleteReservations,
   findBooking,
   findNewestBookings,
+  findOldBookings,
   findOverdueIds,
   findReservations,
+  findSeatsAndTrip,
   findTakenSeats,
+  findTripId,
   hasHoldOnOtherTrip,
   insertBooking,
+  insertReservations,
   lockBooking,
   lockCoaches,
   lockUser,

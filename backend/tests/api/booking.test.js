@@ -1,3 +1,5 @@
+const { randomUUID } = require('node:crypto');
+
 const request = require('supertest');
 
 const {
@@ -53,7 +55,8 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       })),
       ...change,
     });
-  const act = (user, { id }, action) => send('post', `/${id}/${action}`, user);
+  const act = (user, { id }, action) =>
+    send('post', `/${id}/${action}`, user).set('Idempotency-Key', randomUUID());
   const setStatus = (id, status) =>
     prisma.booking.update({ where: { id }, data: { status } });
 
@@ -97,6 +100,9 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         status: 'HELD',
         expiresAt: '2026-12-14T06:08:00.000Z',
         remainingMs: 480_000,
+        payRemainingMs: 480_000,
+        payment: null,
+        refunds: [],
         trip: {
           id: tomorrow.tripId,
           train: {
@@ -117,6 +123,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
           seatNumber,
           // 283 km x 1.35 = 382.05 -> 383 + 20
           farePaisa: 40_300,
+          serviceChargePaisa: 2_000,
         })),
         totalPaisa: 80_600,
       });
@@ -284,7 +291,8 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       const first = expectHeld(await hold(rahim, { numbers: [1, 2, 3, 4] }));
       await act(rahim, first, 'release');
       expectHeld(await hold(rahim, { numbers: [1, 2, 3, 4] }));
-      waitMs(8 * MINUTE);
+      // The hold, and then the waiting time after an unpaid hold (BR-32).
+      waitMs((8 + 5) * MINUTE);
 
       expectHeld(await hold(rahim, { numbers: [1, 2, 3, 4] }));
     });
@@ -383,12 +391,15 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       const first = await act(rahim, booking, 'payments');
       waitMs(MINUTE);
       const again = await act(rahim, booking, 'payments');
-      // The payment failed, and the user tries again (BR-15).
-      await setStatus(booking.id, 'HELD');
+      // The payment fails, and the user tries again (BR-15).
+      const { body } = await request(app)
+        .post(`/api/test-gateway/payments/${first.body.paymentUrl.slice(-24)}`)
+        .send({ action: 'FAIL' });
+      expect(body.returnUrl).toContain(`/bookings/${booking.id}`);
       const afterFailure = await act(rahim, booking, 'payments');
 
       for (const { status, body } of [first, again, afterFailure]) {
-        expect(status).toBe(200);
+        expect(status).toBe(201);
         expect(body.booking).toMatchObject({
           status: 'PENDING_PAYMENT',
           expiresAt: '2026-12-14T06:17:00.000Z',
@@ -411,7 +422,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       const early = expectHeld(await hold(rahim));
       const late = expectHeld(await hold(karim, { numbers: [20] }));
       waitMs(8 * MINUTE - 1);
-      expect((await act(rahim, early, 'payments')).status).toBe(200);
+      expect((await act(rahim, early, 'payments')).status).toBe(201);
       waitMs(1);
 
       expectRefused(await act(karim, late, 'payments'), 'HOLD_OVER');

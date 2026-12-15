@@ -1,5 +1,6 @@
 const express = require('express');
 
+const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createApp } = require('../../src/app');
 const { loadEnv } = require('../../src/config/loadEnv');
 const { createServices } = require('../../src/container');
@@ -66,6 +67,10 @@ async function startE2eServer() {
     windowStore: NO_LIMITS,
     cacheStore: NO_CACHE,
     lockStore: createMemoryLockStore(),
+    paymentGateway: createTestGateway({
+      now: () => new Date(),
+      isProduction: false,
+    }),
   });
   app.use(createApp(services));
 

@@ -1,28 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-const { createPerson, getDay, register, verifyEmail } = require('../helpers');
-
-/** Opens the seats of train 741 (Turna) tomorrow. All free seats are on sale then. */
-async function openSeats(page, className) {
-  await page.goto(`/search?from=CGP&to=DAC&date=${getDay(1)}&class=SHOVAN`);
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: '(741)' })
-    .getByRole('link', { name: className })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Select seats' }),
-  ).toBeVisible();
-}
-
-async function registerAndVerify(page, request) {
-  const person = createPerson();
-  await register(page, person);
-  await verifyEmail(page, request, person.email);
-}
-
-const getSeat = (page, label, state) =>
-  page.getByRole('button', { name: `${label}, ${state}`, exact: true });
+const { getSeat, openSeats, registerAndVerify } = require('../helpers');
 
 /** The number of a "<n> free" class button. */
 async function readFreeSeats(page, className) {
@@ -81,9 +59,16 @@ test('two users: live colours, the pop-up, the payment time, and release', async
 
   await test.step('the payment gives 10 minutes, also after a reload', async () => {
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
+    // The payment page closes 1 minute earlier than the seats are free again.
+    await expect(page.getByText('TEST PAGE')).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveText(/^(9:00|8:\d\d)$/);
+    await page.goBack();
     await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:\d\d)$/);
     await page.reload();
     await expect(page.getByRole('timer')).toHaveText(/^9:\d\d$/);
+    await expect(
+      page.getByRole('button', { name: 'Continue to payment' }),
+    ).toBeVisible();
   });
 
   await test.step('a released seat is free for the other one at once', async () => {

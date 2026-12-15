@@ -10,6 +10,7 @@ const { createBookingRoutes } = require('./routes/booking.routes');
 const healthRoutes = require('./routes/health.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
+const { createTestGatewayRoutes } = require('./routes/testGateway.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 
 /**
@@ -23,6 +24,8 @@ function createApp({
   adminService,
   authService,
   bookingService,
+  paymentGateway,
+  paymentService,
   profileService,
   rateLimiter,
   recentSearchService,
@@ -65,7 +68,17 @@ function createApp({
 
   app.use(
     '/api/bookings',
-    createBookingRoutes({ authService, bookingService, rateLimiter }),
+    createBookingRoutes({
+      authService,
+      bookingService,
+      paymentService,
+      rateLimiter,
+    }),
+  );
+
+  app.use(
+    '/api/test-gateway',
+    createTestGatewayRoutes({ paymentGateway, paymentService }),
   );
 
   // No route above has answered. Without this, Express answers with an HTML page,

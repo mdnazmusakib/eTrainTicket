@@ -121,6 +121,22 @@ describe('SeatPage', () => {
     });
   });
 
+  it('shows the waiting time after an unpaid hold, and then goes on (BR-32)', async () => {
+    const backend = openSeats({ change: { waitMs: 1_200 } });
+    await choose('NEO-1');
+
+    expect(screen.getByRole('timer')).toHaveTextContent('0:02');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    backend.change = { waitMs: 0 };
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled(),
+      { timeout: 3_000 },
+    );
+    expect(screen.queryByRole('timer')).toBeNull();
+  });
+
   it('clears the seats with a message when the class changes (Sakib, 2026-12-15)', async () => {
     openSeats();
     await choose('NEO-1');

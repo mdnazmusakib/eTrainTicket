@@ -7,6 +7,21 @@ export const STATUS_TEXT = {
   CANCELLED: 'Released',
 };
 
+/** A payment without money -> the title on the page of the booking. */
+export const FAILED_PAYMENT_TEXT = {
+  FAILED: 'The payment did not work',
+  CANCELLED: 'The payment was cancelled',
+  NOT_STARTED: 'The payment page could not be opened',
+};
+
+/** Why money goes back (BR-15). */
+export const REFUND_TEXT = {
+  LATE_PAYMENT_NO_SEAT:
+    'Your payment came after the end of your time, and your seats were not free any more.',
+  RELEASED: 'You had released these seats before your payment came.',
+  SECOND_PAYMENT: 'This booking was already paid, so you have paid twice.',
+};
+
 /** @param {number} paisa fares are always whole taka (BR-24) */
 export function formatFare(paisa) {
   return `৳${(paisa / 100).toLocaleString('en')}`;

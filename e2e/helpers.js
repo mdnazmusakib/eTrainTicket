@@ -70,13 +70,38 @@ async function logIn(page, { phone, password = PASSWORD }) {
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 }
 
+/** Opens the seats of train 741 (Turna) tomorrow. All free seats are on sale then. */
+async function openSeats(page, className) {
+  await page.goto(`/search?from=CGP&to=DAC&date=${getDay(1)}&class=SHOVAN`);
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: '(741)' })
+    .getByRole('link', { name: className })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Select seats' }),
+  ).toBeVisible();
+}
+
+async function registerAndVerify(page, request) {
+  const person = createPerson();
+  await register(page, person);
+  await verifyEmail(page, request, person.email);
+}
+
+const getSeat = (page, label, state) =>
+  page.getByRole('button', { name: `${label}, ${state}`, exact: true });
+
 module.exports = {
   ADMIN,
   PASSWORD,
   createPerson,
   getDay,
+  getSeat,
   logIn,
+  openSeats,
   readCode,
   register,
+  registerAndVerify,
   verifyEmail,
 };

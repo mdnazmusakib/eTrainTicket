@@ -92,6 +92,23 @@ async function takeQuota(
 }
 
 /**
+ * Like takeQuota, for a booking that had these seats before. So the row exists.
+ *
+ * @param {Tx} tx
+ * @param {QuotaKey} key
+ * @param {number} amount
+ * @returns {Promise<boolean>} false when there are not enough; then nothing changes
+ */
+async function takeQuotaAgain(tx, key, amount) {
+  const { total } = await tx.quotaAllocation.findUniqueOrThrow({
+    where: { tripId_classCode_boardingStopIndex: key },
+    select: { total: true },
+  });
+
+  return takeQuota(tx, key, total, amount);
+}
+
+/**
  * @param {Tx} tx
  * @param {QuotaKey} key
  * @param {number} amount
@@ -136,4 +153,5 @@ module.exports = {
   removeTickets,
   returnQuota,
   takeQuota,
+  takeQuotaAgain,
 };

@@ -238,3 +238,15 @@ Full explanation: [docs/learn/18-quality-fixes/explanation.md](learn/18-quality-
 - **Check and act without a pause:** nothing may run between "are there 10?" and "add one"
 - **After a refusal, wait longer:** trying again every 2 seconds makes the problem bigger
 - **Planted bugs also test the tests:** one check was true for the whole page, so it could never fail
+
+## Task 19 (2026-12-15): payment with our own test page (P5 part 1)
+
+Full explanation: [docs/learn/19-payment/explanation.md](learn/19-payment/explanation.md)
+
+- **Idempotency key:** the same key = the same try, so a double click never pays twice
+- **Adapter:** our code knows only the form of a payment service. A test page and a real company fit into the same place
+- **A message is only a reason to ask:** the server asks the payment service itself, and compares number, amount and currency
+- **One way for three callers:** message, browser and job call the same function, so a lost message changes nothing
+- **Compensation:** money cannot be rolled back, so a refund does the opposite. It needs a second transaction
+- **Never wait for another company inside a transaction:** locks and connections would wait too
+- **Partial unique index:** only one PAID payment per booking, guarded by the database
