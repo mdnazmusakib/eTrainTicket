@@ -386,7 +386,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
 ## 10. Payment architecture (SSLCommerz and shurjoPay sandboxes)
 
 - **Adapter (AD-15).** `adapters/payment/` hides the payment service behind two functions: `createSession(payment)` gives the address of the payment page and the number of the company, and `findResult({ tranId, reference })` says what has become of a payment. The service does not know which payment service it uses. Built in part 1 of P5: `testGateway`, our own payment page for development, tests and CI. It refuses to run in production. Built in part 2: `sslcommerz` and `shurjopay` (real HTTP with Node's built-in `fetch`, so no SDK package). `createPaymentGateways` gives the service one adapter for each company that has settings.
-- **The user chooses (AD-54).** `GET /api/payments/providers` lists the companies. `Payment.provider` saves the choice, so the same company is asked about the result. Changing the company closes the open payment only when nobody has tried to pay there.
+- **The user chooses (AD-54).** `GET /api/payments/providers` lists the companies, and the ones that do not answer right now (AD-56). `Payment.provider` saves the choice, so the same company is asked about the result. Changing the company closes the open payment only when nobody has tried to pay there.
 - **Addresses for the companies:** `ALL /api/payments/:tranId/return/:result` (the browser of the user, answer 303) and `POST /api/payments/:tranId/message` (server to server; only online, because a company cannot reach `localhost`). Nothing in these requests is believed.
 - **Setup:** `docs/setup/payment-sandboxes.md`.
 - **Flow:**
@@ -570,6 +570,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-53 | The waiting time is calculated from the old bookings. Alternative: a counter in Redis or in a table; but it could be lost, or not fit to the bookings (2026-12-15) | 10 |
 | AD-54 | Two payment companies, and the user chooses. The company is a column of `Payment`. Alternative: one company in the settings; but then everything stops when its server is down, and old payments would ask the wrong company after a change (2026-12-15) | 10 |
 | AD-55 | The server refuses to start with the address for real money, and with half of the settings of a company. Alternative: a warning in the log; but nobody reads it in time (2026-12-15) | 10, 14 |
+| AD-56 | A payment company that does not answer is paused (circuit breaker, BR-50). The count is in the memory of each server. Alternative: in Redis, so all servers know it at once; but it is only a hint, and it must also work when Redis is down (2026-12-15) | 10 |
 
 ## 18. Open points
 

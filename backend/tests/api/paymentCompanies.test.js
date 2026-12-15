@@ -330,9 +330,119 @@ describe('paying with a real company, from the click to the ticket (R10)', () =>
       const answer = await tryPayment(booking);
 
       expect(answer.status).toBe(503);
+      expect(answer.body.error.message).toBe(
+        'SSLCommerz does not answer right now. You were not charged, and your seats are still held. Please try again, or choose another payment company.',
+      );
       expect(await read(booking)).toMatchObject({
         status: 'HELD',
         payment: 'NOT_STARTED',
+      });
+      // One clear sentence, and not a long technical error.
+      expect(log).toHaveBeenLastCalledWith(
+        expect.stringMatching(
+          /^Payment \w+ has no page\. The seats are still held\.$/,
+        ),
+        'SSLCommerz did not answer in 1.5 seconds.',
+      );
+    });
+
+    describe('2 times in a row (BR-50)', () => {
+      const listUnavailable = async () =>
+        (await request(app).get('/api/payments/providers')).body.unavailable;
+      const countPayments = () => prisma.payment.count();
+
+      /** @returns the booking after 2 tries without an answer */
+      async function failTwice() {
+        const { booking, tranId } = await holdAndStart();
+        await comeBack(tranId, 'cancelled');
+        fake.failWith(silence);
+        await tryPayment(booking);
+        expect(await listUnavailable()).toEqual([]);
+        await tryPayment(booking);
+        return booking;
+      }
+
+      it('refuses the next try at once, and the other company still works', async () => {
+        const booking = await failTwice();
+        const calls = fake.calls.length;
+        const payments = await countPayments();
+
+        const answer = await tryPayment(booking);
+
+        expect(await listUnavailable()).toEqual(['SSLCOMMERZ']);
+        expect(answer.status).toBe(503);
+        expect(answer.body.error.message).toMatch(/^SSLCommerz does not/);
+        // Nobody had to wait, and nothing was saved.
+        expect(fake.calls).toHaveLength(calls);
+        expect(await countPayments()).toBe(payments);
+        expect((await read(booking)).status).toBe('HELD');
+        await startPayment(booking, 'SHURJOPAY');
+      });
+
+      it('asks the company again after 2 minutes', async () => {
+        const booking = await failTwice();
+        fake.failWith(null);
+
+        waitMs(2 * MINUTE - 1);
+        expect((await tryPayment(booking)).status).toBe(503);
+        waitMs(1);
+
+        expect(await listUnavailable()).toEqual([]);
+        await startPayment(booking);
+      });
+
+      it('keeps a page that is already open', async () => {
+        const { booking } = await holdAndStart('SHURJOPAY');
+        shurjopay.failWith(silence);
+        const other = await as(request(app).post('/api/bookings')).send({
+          tripId: coach.tripId,
+          from: 'CGP',
+          to: 'DAC',
+          class: 'SHOVAN',
+          seats: [{ coachId: coach.id, seatNumber: 3 }],
+        });
+        expect(other.body.error).toBeUndefined();
+        await tryPayment(other.body.booking, 'SHURJOPAY');
+        await tryPayment(other.body.booking, 'SHURJOPAY');
+        expect(await listUnavailable()).toEqual(['SHURJOPAY']);
+
+        // Back to the open page: it needs no new answer.
+        expect((await tryPayment(booking, 'SHURJOPAY')).status).toBe(201);
+      });
+
+      it('does not close the open page when the other company is down', async () => {
+        const booking = await failTwice();
+        const { tranId } = await startPayment(booking, 'SHURJOPAY');
+
+        expect((await tryPayment(booking)).status).toBe(503);
+
+        expect(
+          (await prisma.payment.findUnique({ where: { tranId } })).status,
+        ).toBe('PENDING');
+      });
+
+      it('pauses nobody when all companies are down, so the user can try', async () => {
+        const booking = await failTwice();
+        shurjopay.failWith(silence);
+        await tryPayment(booking, 'SHURJOPAY');
+        await tryPayment(booking, 'SHURJOPAY');
+
+        expect(await listUnavailable()).toEqual([]);
+        const calls = fake.calls.length;
+        await tryPayment(booking);
+        expect(fake.calls.length).toBeGreaterThan(calls);
+      });
+
+      it('does not pause a company that answers "no"', async () => {
+        const { booking, tranId } = await holdAndStart();
+        await comeBack(tranId, 'cancelled');
+        fake.failWith((res) => {
+          res.statusCode = 500;
+          res.end();
+        });
+        for (let i = 0; i < 3; i += 1) await tryPayment(booking);
+
+        expect(await listUnavailable()).toEqual([]);
       });
     });
 
@@ -419,7 +529,10 @@ describe('paying with a real company, from the click to the ticket (R10)', () =>
     it('lists only the companies that have settings', async () => {
       const { body } = await request(app).get('/api/payments/providers');
 
-      expect(body).toEqual({ providers: ['SSLCOMMERZ', 'SHURJOPAY'] });
+      expect(body).toEqual({
+        providers: ['SSLCOMMERZ', 'SHURJOPAY'],
+        unavailable: [],
+      });
     });
 
     it.each(['TEST', 'OTHER', undefined])('refuses %s', async (provider) => {

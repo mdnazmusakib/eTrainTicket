@@ -1,3 +1,8 @@
+const { NoAnswerError } = require('../../lib/errors');
+
+/** The server in front says that the real one is down. 500 is not here: one strange request can cause it. */
+const DOWN = [502, 503, 504];
+
 /**
  * Asks the server of a payment company. Both companies need the same care, so it
  * is written once.
@@ -16,17 +21,39 @@ function createCompanyApi({ company, baseUrl, domain, timeoutMs }) {
    * @param {string} path
    * @param {RequestInit} [options]
    * @returns {Promise<any>} the JSON answer
+   * @throws {NoAnswerError} when the company is down or cannot be reached
    */
   async function ask(path, options) {
-    const response = await fetch(new URL(path, baseUrl), {
-      ...options,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      // Not the address: it can contain our password.
-      throw new Error(`${company} answered with status ${response.status}`);
+    const url = new URL(path, baseUrl);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (DOWN.includes(response.status)) {
+        throw new NoAnswerError(
+          `${company} is out of order (status ${response.status}).`,
+        );
+      }
+      if (!response.ok) {
+        // Not the address: it can contain our password.
+        throw new Error(`${company} answered with status ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      if (error.name === 'TimeoutError') {
+        throw new NoAnswerError(
+          `${company} did not answer in ${timeoutMs / 1000} seconds.`,
+        );
+      }
+      // This is how fetch reports a problem with the network.
+      if (error.name === 'TypeError') {
+        throw new NoAnswerError(
+          `${company} cannot be reached (${error.cause?.code ?? 'no connection'}).`,
+        );
+      }
+      throw error;
     }
-    return response.json();
   }
 
   /**

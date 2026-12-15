@@ -20,7 +20,7 @@ function createPaymentRoutes({ paymentService }) {
   const router = express.Router();
 
   router.get('/providers', (req, res) => {
-    res.json({ providers: paymentService.listProviders() });
+    res.json(paymentService.listProviders());
   });
 
   // The browser of the user comes back. SSLCommerz sends it with POST, and 303

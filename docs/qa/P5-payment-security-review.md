@@ -12,9 +12,9 @@ Date: 2026-12-15. Branch: `feature/payment`. Requirements: R10.1 to R10.7, R15.2
 
 1. The browser sends only **which** seats: train, coach, seat number. A field like `"totalPaisa": 100` is refused (`backend/src/validators/booking.validator.js:22-25`, `strictObject`).
 2. The server calculates the price from its own rates, and saves it with the seats when they are held.
-3. "Pay" sends only the name of the company. The amount comes from the database (`payment.service.js:167`, `sumPrice`).
+3. "Pay" sends only the name of the company. The amount comes from the database (`payment.service.js:188`, `sumPrice`).
 4. The server sends this amount directly to the company. The browser is not in between.
-5. Afterwards, our server asks the company: how much did you **really receive**? A different amount, currency or number gives no ticket (`payment.service.js:404-407`).
+5. Afterwards, our server asks the company: how much did you **really receive**? A different amount, currency or number gives no ticket (`payment.service.js:444-447`).
 
 A changed **answer** only changes the hacker's own screen, like painting another number on your own bank statement.
 
@@ -23,24 +23,24 @@ A changed **answer** only changes the hacker's own screen, like painting another
 | Attack | Result | Evidence |
 |---|---|---|
 | Own price in "hold seats", in a seat, or in "pay" | Blocked: 400 | `booking.validator.js:22-25`, `:53` |
-| Pay 1 taka at the company | Blocked: no ticket | `payment.service.js:404-407` |
-| **Company says "ordered 423, received 1"** | **WEAK, fixed (W1)** | `shurjopay.js:39`, `:153` |
-| Pay in another currency | Blocked | `payment.service.js:407` |
-| Use the proof of another payment | Blocked | `payment.service.js:404`, `schema.prisma:386` (`valId` unique) |
+| Pay 1 taka at the company | Blocked: no ticket | `payment.service.js:444-447` |
+| **Company says "ordered 423, received 1"** | **WEAK, fixed (W1)** | `shurjopay.js:41`, `:155` |
+| Pay in another currency | Blocked | `payment.service.js:447` |
+| Use the proof of another payment | Blocked | `payment.service.js:444`, `schema.prisma:386` (`valId` unique) |
 | Type the "success" address by hand, or send a false message (IPN) | Blocked: we ask the company ourselves | `payment.routes.js:28`, `:43` |
 | Pay a shurjoPay payment on our test page | Blocked: 404 | the test page knows only its own payments |
 | Read, pay, release or change the booking of another user, also with the user's key | Blocked: 404 | `bookingLifecycle.service.js:155`, `payment.repository.js:14`, `:42` |
 | Without login | Blocked: 401 | `middleware/auth.js:13` |
-| 20 confirmations at the same time | Blocked: 1 ticket, 0 refunds | `payment.service.js:95`, `:333`, index `Payment_one_paid_key` |
+| 20 confirmations at the same time | Blocked: 1 ticket, 0 refunds | `payment.service.js:116`, `:373`, index `Payment_one_paid_key` |
 | Pay a paid booking again | Blocked: 409 | `bookingLifecycle.service.js:158` |
 | The same key 10 times at once, or for another booking | 1 payment page; keys count only for one booking | `schema.prisma:399` |
 | Send the user to another website with the return address | Blocked: always our own page | `payment.routes.js:35` |
 | CSRF: another website sends "pay" in the name of the user | Blocked: 401. The login is a header, and a browser never adds it by itself | `middleware/auth.js:13` |
 | Find passwords, names or internal errors in answers and logs | Nothing found | `errorHandler.js:43` |
-| **100 messages for one payment, without login** | **WEAK, fixed (W2)** | `payment.service.js:428-435` |
+| **100 messages for one payment, without login** | **WEAK, fixed (W2)** | `payment.service.js:468-475` |
 | Pay in the last second, or after the end (code read) | Safe: confirmed if the seats are free, or a full refund | `payment.test.js` |
-| Pay at both companies (code read) | Safe: the second money goes back | `payment.service.js:144`, `:231`, `paymentCompanies.test.js` |
-| Get a refund and keep the ticket (code read) | Not possible: one payment has either a ticket or a refund, saved in one transaction | `payment.service.js:333`, `Refund_paymentId_key` |
+| Pay at both companies (code read) | Safe: the second money goes back | `payment.service.js:165`, `:259`, `paymentCompanies.test.js` |
+| Get a refund and keep the ticket (code read) | Not possible: one payment has either a ticket or a refund, saved in one transaction | `payment.service.js:373`, `Refund_paymentId_key` |
 | Use the address for real money (code read) | The server does not start | `config/env.js:12` |
 | Secrets in the website or in Git (code read) | None. The website gets only the names of the companies | `payment.routes.js:22` |
 
@@ -57,7 +57,7 @@ A changed **answer** only changes the hacker's own screen, like painting another
 
 ## Is it dangerous that the rules are in the code?
 
-The hold time, the waiting time and the 4 tickets per day are in `backend/src/config/business.js` (lines 97 to 128). **This is safe and normal.**
+The hold time, the waiting time and the 4 tickets per day are in `backend/src/config/business.js` (lines 97 to 135). **This is safe and normal.**
 
 - The file runs only on the server. The website shows the time, but the server decides. Somebody who changes the clock in the browser gets no second more.
 - `.env` is for **secrets** and for things that are **different on each computer**. A rule is neither: it must be the same everywhere, and every change should be visible in Git and checked by tests.

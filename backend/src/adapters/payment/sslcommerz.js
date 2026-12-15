@@ -49,6 +49,8 @@ const moneyAnswer = z.object({
 const toReason = (answer) =>
   answer?.failedreason || answer?.APIConnect || answer?.status;
 
+const NAME = 'SSLCommerz';
+
 /**
  * The payment service SSLCommerz (R10.1). Written after its documentation v4:
  * https://developer.sslcommerz.com/doc/v4/
@@ -74,7 +76,7 @@ function createSslcommerzGateway({
   const store = { store_id: storeId, store_passwd: storePassword };
 
   const { ask, check, checkPage } = createCompanyApi({
-    company: 'SSLCommerz',
+    company: NAME,
     baseUrl,
     domain: 'sslcommerz.com',
     timeoutMs,
@@ -166,7 +168,7 @@ function createSslcommerzGateway({
     };
   }
 
-  return { createSession, findResult };
+  return { name: NAME, createSession, findResult };
 }
 
 module.exports = { createSslcommerzGateway };

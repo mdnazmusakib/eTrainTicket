@@ -8,8 +8,10 @@ const {
   PAYMENT_RECHECK_HOURS,
   RATE_LIMITS,
 } = require('../config/business');
+const { createCompanyPause } = require('../lib/companyPause');
 const {
   ConflictError,
+  NoAnswerError,
   PaymentNotStartedError,
   SeatsGoneError,
   TooManyRequestsError,
@@ -39,6 +41,10 @@ const REFUND_REASONS = Object.freeze({
 
 const addMinutes = (date, minutes) =>
   new Date(date.getTime() + minutes * MINUTE_MS);
+
+/** A company that is down is no bug of ours, so one sentence is enough. */
+const toLog = (error) =>
+  error instanceof NoAnswerError ? error.message : error;
 
 /** The payment page closes before the seats are free again (BR-09). */
 const getClosingTime = ({ expiresAt }) =>
@@ -72,8 +78,23 @@ function createPaymentService({
   rateLimiter,
   now,
 }) {
-  /** @returns {string[]} the companies that the user can choose, the suggestion first */
-  const listProviders = () => Object.keys(gateways);
+  const pause = createCompanyPause({ now });
+
+  /**
+   * WHY nobody is paused when all are down: the user must be able to try. After
+   * a failed try, the hold does not count as unpaid (BR-32).
+   *
+   * @returns {{ providers: string[], unavailable: string[] }} all companies, the
+   *   suggestion first, and the ones that do not answer right now
+   */
+  function listProviders() {
+    const providers = Object.keys(gateways);
+    const paused = providers.filter(pause.isPaused);
+    return {
+      providers,
+      unavailable: paused.length < providers.length ? paused : [],
+    };
+  }
 
   /** @param {Payment} payment */
   function askCompany({ provider, tranId, reference }) {
@@ -177,36 +198,43 @@ function createPaymentService({
    * @throws {PaymentNotStartedError} when the payment service does not answer
    */
   async function openPage(payment, booking, ip) {
+    const { provider } = payment;
+    const gateway = gateways[provider];
     try {
       const { user, trip, _count } = await paymentRepository.findOrder(
         prisma,
         booking.id,
       );
       const { number, nameEn } = trip.train;
-      const { url, reference } = await gateways[payment.provider].createSession(
-        {
-          tranId: payment.tranId,
-          amountPaisa: payment.amountPaisa,
-          closesAt: getClosingTime(booking),
-          returnUrl: `/bookings/${booking.id}?payment=return`,
-          customer: { ...user, ip },
-          productName: `Train ticket: ${nameEn} (${number}), seats: ${_count.seats}`,
-        },
-      );
+      const { url, reference } = await gateway.createSession({
+        tranId: payment.tranId,
+        amountPaisa: payment.amountPaisa,
+        closesAt: getClosingTime(booking),
+        returnUrl: `/bookings/${booking.id}?payment=return`,
+        customer: { ...user, ip },
+        productName: `Train ticket: ${nameEn} (${number}), seats: ${_count.seats}`,
+      });
+      pause.clear(provider);
       await paymentRepository.updatePayment(prisma, payment.id, {
         gatewayUrl: url,
         reference,
       });
       return url;
     } catch (error) {
-      console.error(`Payment ${payment.tranId} has no page:`, error);
+      if (error instanceof NoAnswerError) {
+        pause.addMiss(provider);
+      }
       await endWithoutMoney(payment, 'NOT_STARTED');
-      throw new PaymentNotStartedError();
+      console.error(
+        `Payment ${payment.tranId} has no page. The seats are still held.`,
+        toLog(error),
+      );
+      throw new PaymentNotStartedError(gateway.name);
     }
   }
 
   /** Another request has started this payment, maybe a moment ago. */
-  async function waitForPage({ id }) {
+  async function waitForPage({ id, provider }) {
     for (let i = 0; i < PAGE_WAIT.tries; i += 1) {
       const { gatewayUrl, status } = await paymentRepository.findById(
         prisma,
@@ -220,7 +248,7 @@ function createPaymentService({
       }
       await sleep(PAGE_WAIT.pauseMs);
     }
-    throw new PaymentNotStartedError();
+    throw new PaymentNotStartedError(gateways[provider]?.name ?? provider);
   }
 
   /**
@@ -243,7 +271,7 @@ function createPaymentService({
       }
     } catch (error) {
       // We know nothing, so the payment stays open and savePayment refuses.
-      console.error(`Payment ${open.tranId} was not checked:`, error);
+      console.error(`Payment ${open.tranId} was not checked:`, toLog(error));
     }
   }
 
@@ -271,6 +299,18 @@ function createPaymentService({
     });
     if (answered) {
       return waitForPage(answered);
+    }
+    // Before we leave the other company: its page may still work. An open page of
+    // this company is fine, because we don't need a new one.
+    if (
+      listProviders().unavailable.includes(provider) &&
+      !(await paymentRepository.hasOpenPage(prisma, {
+        userId,
+        bookingId,
+        provider,
+      }))
+    ) {
+      throw new PaymentNotStartedError(gateways[provider].name);
     }
     await leaveOtherCompany(userId, bookingId, provider);
 
@@ -456,7 +496,7 @@ function createPaymentService({
     } catch (error) {
       // The user must not see an error page now. The job asks again.
       if (!(error instanceof TooManyRequestsError)) {
-        console.error(`Payment ${tranId} was not checked:`, error);
+        console.error(`Payment ${tranId} was not checked:`, toLog(error));
       }
     }
     return payment.bookingId;
@@ -497,7 +537,10 @@ function createPaymentService({
         await checkOne(payment);
       } catch (error) {
         // One problem must not stop the others. The next run tries again.
-        console.error(`Payment ${payment.tranId} was not checked:`, error);
+        console.error(
+          `Payment ${payment.tranId} was not checked:`,
+          toLog(error),
+        );
       }
     }
   }

@@ -44,6 +44,8 @@ const orderAnswer = z.tuple([
   }),
 ]);
 
+const NAME = 'shurjoPay';
+
 /**
  * The payment service shurjoPay (R10.1). Written after its documentation, and
  * checked with its real sandbox:
@@ -69,7 +71,7 @@ function createShurjopayGateway({
   timeoutMs = 10_000,
 }) {
   const { ask, check, checkPage } = createCompanyApi({
-    company: 'shurjoPay',
+    company: NAME,
     baseUrl,
     domain: 'shurjopayment.com',
     timeoutMs,
@@ -156,7 +158,7 @@ function createShurjopayGateway({
     };
   }
 
-  return { createSession, findResult };
+  return { name: NAME, createSession, findResult };
 }
 
 module.exports = { createShurjopayGateway };

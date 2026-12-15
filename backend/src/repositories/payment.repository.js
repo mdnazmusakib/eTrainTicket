@@ -46,6 +46,24 @@ function findOpenElsewhere(db, { userId, bookingId, provider }) {
   });
 }
 
+/**
+ * @param {Db} db
+ * @param {{ userId: number, bookingId: number, provider: import('@prisma/client').PaymentProvider }} search
+ * @returns {Promise<boolean>} can the user go back to an open page of this company?
+ */
+async function hasOpenPage(db, { userId, bookingId, provider }) {
+  const count = await db.payment.count({
+    where: {
+      bookingId,
+      booking: { userId },
+      status: 'PENDING',
+      provider,
+      gatewayUrl: { not: null },
+    },
+  });
+  return count > 0;
+}
+
 /** @param {Db} db @param {number} id */
 function findById(db, id) {
   return db.payment.findUniqueOrThrow({ where: { id } });
@@ -147,6 +165,7 @@ module.exports = {
   findOrder,
   findReusable,
   findToCheck,
+  hasOpenPage,
   insertPayment,
   insertRefund,
   sumPrice,

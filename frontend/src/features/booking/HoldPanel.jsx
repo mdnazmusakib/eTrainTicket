@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { ApiError } from '../../api/apiClient';
@@ -17,6 +17,9 @@ import { FAILED_PAYMENT_TEXT, formatFare } from './bookingText';
  * gone by then (Sakib, 2026-12-15). The server checks the time itself.
  */
 const LAST_SECONDS = 5;
+
+/** A company that does not answer may be back soon, so we look again. */
+const LIST_MS = 30_000;
 
 function getTexts({ status, payment, refunds }) {
   if (status === 'PENDING_PAYMENT') {
@@ -61,16 +64,33 @@ export default function HoldPanel({ booking, onChange, children }) {
   const [error, setError] = useState(null);
   const [isSending, setIsSending] = useState(false);
   // The same key = the same try. After a lost answer, a second click must not
-  // start a second payment (R10.3).
+  // start a second payment (R10.3). Another company is always a new try.
   const key = useRef(null);
   const { title, text, button } = getTexts(booking);
 
   const { data, error: listError, reload } = useApi('/payments/providers');
   const [choice, setChoice] = useState(null);
   const last = booking.paymentProvider;
+  const hasOpenPage = booking.status === 'PENDING_PAYMENT';
+  // An open page needs no new answer of the company.
+  const unavailable = (data?.unavailable ?? []).filter(
+    (name) => !(hasOpenPage && name === last),
+  );
+  const available = (data?.providers ?? []).filter(
+    (name) => !unavailable.includes(name),
+  );
   const provider =
-    choice ?? (data?.providers.includes(last) ? last : data?.providers[0]);
-  const isOtherPage = booking.status === 'PENDING_PAYMENT' && provider !== last;
+    [choice, last].find((name) => available.includes(name)) ?? available[0];
+  const isOtherPage = hasOpenPage && provider !== last;
+  const isSomeoneDown = unavailable.length > 0;
+
+  useEffect(() => {
+    if (!isSomeoneDown) {
+      return undefined;
+    }
+    const timer = setInterval(reload, LIST_MS);
+    return () => clearInterval(timer);
+  }, [isSomeoneDown, reload]);
 
   // The payment page closes a little before the seats are free again.
   const closedSeconds = (booking.remainingMs - booking.payRemainingMs) / 1000;
@@ -90,6 +110,8 @@ export default function HoldPanel({ booking, onChange, children }) {
       if (caught instanceof ApiError) {
         key.current = null;
       }
+      // Maybe this company cannot be chosen any more.
+      reload();
       onChange();
       return null;
     } finally {
@@ -97,17 +119,13 @@ export default function HoldPanel({ booking, onChange, children }) {
     }
   }
 
-  function choose(next) {
-    setChoice(next);
-    // Another company is a new try. With the old key, the server would open the
-    // page of the old company again.
-    key.current = null;
-  }
-
   async function pay() {
-    key.current ??= crypto.randomUUID();
+    // With the key of another company, the server would open the old page again.
+    if (key.current?.provider !== provider) {
+      key.current = { provider, id: crypto.randomUUID() };
+    }
     const answer = await send('payments', {
-      headers: { 'Idempotency-Key': key.current },
+      headers: { 'Idempotency-Key': key.current.id },
       body: { provider },
     });
     if (answer) {
@@ -151,11 +169,12 @@ export default function HoldPanel({ booking, onChange, children }) {
         </button>
       </section>
       {canPay &&
-        (provider ? (
+        (data ? (
           <PaymentMethods
             providers={data.providers}
+            unavailable={unavailable}
             selected={provider}
-            onSelect={choose}
+            onSelect={setChoice}
             isDisabled={isSending}
           />
         ) : (

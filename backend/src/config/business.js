@@ -114,6 +114,13 @@ const PAYMENT_CHECK_HOURS = 24;
  */
 const PAYMENT_RECHECK_HOURS = 1;
 
+/**
+ * After so many tries in a row without an answer, a payment company cannot be
+ * chosen for some minutes (BR-50).
+ */
+const COMPANY_PAUSE_TRIES = 2;
+const COMPANY_PAUSE_MINUTES = 2;
+
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
 
@@ -180,6 +187,8 @@ module.exports = {
   COACH_CODES,
   CODE_MAX_TRIES,
   CODE_MINUTES,
+  COMPANY_PAUSE_MINUTES,
+  COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
   FREE_RELEASE_MINUTES,
   FREE_RELEASES_PER_DAY,

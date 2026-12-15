@@ -68,6 +68,7 @@ function openBooking(change, url = '/bookings/9') {
     keys: [],
     chosen: [],
     providers: ['SSLCOMMERZ', 'SHURJOPAY'],
+    unavailable: [],
   };
   const set = (changes) => () => {
     backend.booking = { ...backend.booking, ...changes };
@@ -77,7 +78,10 @@ function openBooking(change, url = '/bookings/9') {
     ...asUser(RAHIM),
     'GET /bookings/9': () => [200, { booking: backend.booking }],
     'GET /payments/providers': () =>
-      backend.list?.() ?? [200, { providers: backend.providers }],
+      backend.list?.() ?? [
+        200,
+        { providers: backend.providers, unavailable: backend.unavailable },
+      ],
     'POST /bookings/9/payments': ({ idempotencyKey, body }) => {
       backend.keys.push(idempotencyKey);
       backend.chosen.push(body.provider);
@@ -215,6 +219,52 @@ describe('the payment (R10)', () => {
     expect(second).toBe(first);
     expect(third).not.toBe(second);
     expect(goTo).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a company that does not answer (BR-50)', () => {
+    const radio = (name) => screen.getByRole('radio', { name });
+
+    it('cannot be chosen after the failed try, and the other one is chosen', async () => {
+      const backend = openBooking();
+      await opened();
+      backend.pay = () => {
+        backend.unavailable = ['SSLCOMMERZ'];
+        return error(503, 'SSLCommerz does not answer right now.');
+      };
+      clickButton('Proceed to payment');
+      await wait(0);
+
+      expect(screen.getByRole('alert')).toHaveTextContent('SSLCommerz does');
+      expect(radio(/SSLCommerz.*Not available right now/)).toBeDisabled();
+      expect(radio(/shurjoPay/)).toBeChecked();
+      backend.pay = null;
+      clickButton('Proceed to payment');
+      await wait(0);
+      expect(backend.chosen).toEqual(['SSLCOMMERZ', 'SHURJOPAY']);
+    });
+
+    it('can be chosen again without a reload', async () => {
+      const backend = openBooking();
+      backend.unavailable = ['SSLCOMMERZ'];
+      await opened();
+      expect(radio(/SSLCommerz/)).toBeDisabled();
+
+      backend.unavailable = [];
+      await wait(30_000);
+
+      expect(radio(/SSLCommerz/)).toBeEnabled();
+    });
+
+    it('still opens the page that the user already has', async () => {
+      const backend = openBooking(waiting);
+      backend.unavailable = [backend.booking.paymentProvider];
+      await heading('Your payment is not finished');
+
+      clickButton('Continue to payment');
+      await wait(0);
+
+      expect(goTo).toHaveBeenCalledWith('/test-payment/abc');
+    });
   });
 
   it('goes back to an open payment page', async () => {

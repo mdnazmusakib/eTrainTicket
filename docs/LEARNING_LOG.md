@@ -265,3 +265,6 @@ Full explanation: [docs/learn/20-payment-companies/explanation.md](learn/20-paym
 - **Send little personal data:** only what is required, never the NID, never into logs
 - **Never trust the browser:** the server takes the price from its own database, so a changed price in the browser has no effect ([security review](qa/P5-payment-security-review.md))
 - **Rules in code, secrets in `.env`:** rules are the same everywhere and checked by tests
+- **Circuit breaker:** after 2 tries without an answer, stop asking for 2 minutes. The other company still works
+- **"No answer" and "no" are different:** only the first one means that a company is down
+- **Keep-alive:** a small signal every minute, because a quiet connection gets closed

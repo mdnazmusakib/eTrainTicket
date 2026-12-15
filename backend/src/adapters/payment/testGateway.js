@@ -21,6 +21,7 @@ const RESULTS = Object.freeze({
  * @property {boolean} [isRisky] the payment company says that the card may be stolen
  *
  * @typedef {object} PaymentGateway every payment service must look like this (AD-15)
+ * @property {string} name for people
  * @property {(session: { tranId: string, amountPaisa: number, closesAt: Date, returnUrl: string, customer: { name: string, email: string, phone: string, ip: string }, productName: string }) => Promise<{ url: string, reference: string | null }>} createSession returns the address of the payment page, and the number that the company has given to this payment
  * @property {(payment: { tranId: string, reference: string | null }) => Promise<PaymentResult>} findResult
  */
@@ -114,7 +115,13 @@ function createTestGateway({ now, isProduction }) {
     return session.returnUrl;
   }
 
-  return { createSession, findResult, finish, getPage };
+  return {
+    name: 'The test page',
+    createSession,
+    findResult,
+    finish,
+    getPage,
+  };
 }
 
 module.exports = { RESULTS, createTestGateway };

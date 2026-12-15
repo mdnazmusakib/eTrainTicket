@@ -93,14 +93,14 @@ The beginner versions are in `beginner/`. Both pass the same tests (SSLCommerz 2
 
 | File | Lines | What |
 |---|---|---|
-| `backend/src/adapters/payment/companyApi.js` (new) | 20, 38, 47 | `ask`: HTTP with a time limit. `check`: the answer has the right form. `checkPage`: really a page of this company |
-| | 64, 70, 78 | `toPaisa`, `NO_ADDRESS`, `getAddresses` |
-| `backend/src/adapters/payment/sslcommerz.js` (new) | 17, 89, 135 | Table of the results, `createSession`, `findResult` |
-| `backend/src/adapters/payment/shurjopay.js` (new) | 17, 91, 97, 134 | Table of the codes, `logIn`, `createSession`, `findResult` |
+| `backend/src/adapters/payment/companyApi.js` (new) | 26, 65, 74 | `ask`: HTTP with a time limit. `check`: the answer has the right form. `checkPage`: really a page of this company |
+| | 91, 97, 105 | `toPaisa`, `NO_ADDRESS`, `getAddresses` |
+| `backend/src/adapters/payment/sslcommerz.js` (new) | 17, 91, 137 | Table of the results, `createSession`, `findResult` |
+| `backend/src/adapters/payment/shurjopay.js` (new) | 17, 93, 99, 136 | Table of the codes, `logIn`, `createSession`, `findResult` |
 | `backend/src/adapters/payment/createPaymentGateways.js` (new) | 19 | Only companies with settings. The test page never in production |
-| `backend/src/services/payment.service.js` | 76, 79 | List of the companies, and asking the company of this payment |
-| | 131, 231 | No second page while the first one may be paid. Leaving a company |
-| | 363, 428, 446, 466 | Risky money goes back. A message from outside, with a limit. The browser is back. The job |
+| `backend/src/services/payment.service.js` | 90, 100 | List of the companies, and asking the company of this payment |
+| | 152, 259 | No second page while the first one may be paid. Leaving a company |
+| | 403, 468, 486, 506 | Risky money goes back. A message from outside, with a limit. The browser is back. The job |
 | `backend/src/routes/payment.routes.js` (new) | 22, 28, 43 | List, return of the browser, message of the company |
 | `backend/src/config/env.js` | 12, 42, 48 | Only sandbox addresses. All lines of a company, or none |
 | `backend/src/repositories/payment.repository.js` | 38, 67, 90 | Open payment elsewhere, payments to check, data for the company |
@@ -131,7 +131,26 @@ Four places became stronger. All attacks and reasons: [P5-payment-security-revie
 - A dangerous thing (the test page) must not depend on one setting that somebody can forget.
 - A test for "not allowed" must also look into the database, not only at the answer.
 
-## 11. Questions to check yourself
+## 11. When a company is down (2026-12-15)
+
+Sakib saw `TimeoutError` and `ECONNRESET` in the terminal. Both were problems of the network, and the app handled them. Four things became better.
+
+| What | File | How |
+|---|---|---|
+| Clear log | `adapters/payment/companyApi.js`: `ask` | No answer is a `NoAnswerError` with one sentence. Every other problem keeps its long error, because it can be a bug of ours |
+| Clear message for the user | `lib/errors.js`: `PaymentNotStartedError` | It names the company and says what to do |
+| Pause of 2 minutes (BR-50) | `lib/companyPause.js`, `payment.service.js`: `listProviders`, `start` | After 2 tries without an answer. The website shows "Not available right now" and looks again every 30 seconds |
+| Redis stays connected | `lib/redis.js` | A small signal (`PING`) every minute. After a cut, the log says "Redis is connected again." |
+
+**New word: circuit breaker.** Like the fuse in a house: after a problem it switches off for a moment, and then one careful try shows if everything is fine again.
+
+**Why only one version of the code:** a beginner version of `companyPause.js` would be almost the same.
+
+**Why 500 does not count as "down":** one strange request can cause it. Then one user could switch off the company for everybody.
+
+**Why never all companies:** the user could not even try. Then the hold would count as unpaid, although it was not the fault of the user.
+
+## 12. Questions to check yourself
 
 1. Why do we ask the company, although the browser came back to `/return/success`?
 2. Why must the website make a **new** key when you choose another company?
