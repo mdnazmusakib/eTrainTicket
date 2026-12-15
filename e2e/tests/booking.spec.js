@@ -57,18 +57,30 @@ test('two users: live colours, the pop-up, the payment time, and release', async
     ).toContainText(fare);
   });
 
-  await test.step('the payment gives 10 minutes, also after a reload', async () => {
+  await test.step('the payment adds 2 minutes, also after a reload', async () => {
+    const readSeconds = async () => {
+      const text = await page.getByRole('timer').textContent();
+      const [minutes, seconds] = text.split(':').map(Number);
+      return minutes * 60 + seconds;
+    };
+    /** The time goes on during the test, so some seconds less are fine. */
+    const expectAbout = async (seconds) => {
+      const left = await readSeconds();
+      expect(left).toBeLessThanOrEqual(seconds);
+      expect(left).toBeGreaterThan(seconds - 30);
+    };
+    const before = await readSeconds();
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
     // The payment page closes 1 minute earlier than the seats are free again.
     await expect(page.getByText('TEST PAGE')).toBeVisible();
-    await expect(page.getByRole('timer')).toHaveText(/^(9:00|8:\d\d)$/);
+    await expectAbout(before + 60);
+    const goOn = page.getByRole('button', { name: 'Continue to payment' });
     await page.goBack();
-    await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:\d\d)$/);
+    await expect(goOn).toBeVisible();
+    await expectAbout(before + 120);
     await page.reload();
-    await expect(page.getByRole('timer')).toHaveText(/^9:\d\d$/);
-    await expect(
-      page.getByRole('button', { name: 'Continue to payment' }),
-    ).toBeVisible();
+    await expect(goOn).toBeVisible();
+    await expectAbout(before + 120);
   });
 
   await test.step('a released seat is free for the other one at once', async () => {

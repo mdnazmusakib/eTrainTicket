@@ -96,8 +96,8 @@ const SALES_CLOSE_MINUTES = 30;
 /** How long chosen seats are kept, from the click on "Continue" (BR-09). */
 const HOLD_MINUTES = 8;
 
-/** Starting the payment sets the end to this many minutes later, only once (BR-09). */
-const PAYMENT_MINUTES = 10;
+/** Starting the payment adds this to the time that is left, only once (BR-09). */
+const PAYMENT_EXTRA_MINUTES = 2;
 
 /**
  * The payment page closes this long before the seats are free again (BR-09), so
@@ -184,7 +184,7 @@ module.exports = {
   OPEN_POOL_HOURS,
   PAYMENT_CHECK_HOURS,
   PAYMENT_CLOSE_MINUTES,
-  PAYMENT_MINUTES,
+  PAYMENT_EXTRA_MINUTES,
   QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
   RATES_PAISA_PER_KM,

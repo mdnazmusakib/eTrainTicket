@@ -280,6 +280,28 @@ describe('payment (R10)', () => {
       },
     );
 
+    it('opens the page also in the last millisecond, for 1 minute', async () => {
+      const booking = await hold(rahim);
+      waitMs(8 * MINUTE - 1);
+      const tranId = await startPayment(rahim, booking);
+      const getStatus = async () =>
+        (await request(app).get(`/api/test-gateway/payments/${tranId}`)).body
+          .payment;
+
+      // 1 ms + 2 minutes, and 1 of them is for the confirmation.
+      expect(await getStatus()).toMatchObject({
+        status: 'PENDING',
+        remainingMs: MINUTE + 1,
+      });
+      waitMs(MINUTE);
+      expect(await getStatus()).toMatchObject({
+        status: 'PENDING',
+        remainingMs: 1,
+      });
+      waitMs(1);
+      expect((await getStatus()).status).toBe('CANCELLED');
+    });
+
     it('a second try cannot start in the last minute', async () => {
       const booking = await hold(rahim);
       await click(await startPayment(rahim, booking), 'FAIL');

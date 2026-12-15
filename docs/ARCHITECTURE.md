@@ -126,7 +126,7 @@ Database    commits all or nothing
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
 - **Composition root (`container.js`).** Services are created by factory functions that receive what they need, for example `createBookingService({ prisma, seatLock, bookingLifecycle, events, now })`. `createServices()` in `container.js` builds and connects all of them. `createApp(services)` adds only HTTP. So the API, the live updates and the jobs use the same services (AD-44), and tests pass another clock or mailer. This is plain Dependency Inversion without any library (AD-03).
-- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_MINUTES = 10`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
+- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_EXTRA_MINUTES = 2`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
 
@@ -319,7 +319,7 @@ Why both a lock (step 6) and a unique constraint (step 12)? The **constraint is 
 
 | From | To | When |
 |---|---|---|
-| HELD | PENDING_PAYMENT | the user goes on to the payment. Only the first time, the end moves to 10 minutes from now (BR-09) |
+| HELD | PENDING_PAYMENT | the user goes on to the payment. Only the first time, the end moves 2 minutes later (BR-09) |
 | HELD | EXPIRED | 8 minutes passed (timer, lazy check or job) |
 | HELD | CANCELLED | user releases the hold (R3.5) |
 | PENDING_PAYMENT | CONFIRMED | validated payment success |
@@ -392,7 +392,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
   4. A message is **only a reason to ask** (AD-52): `settle(tranId)` asks the payment service itself, and compares `tranId`, amount and currency with our `Payment` (R10.4). The answer of the payment service, and nothing from the message, changes the booking.
   5. Paid: section 8.6. Failed or cancelled: PENDING_PAYMENT → HELD while time remains (BR-15).
   6. **The job (R10.5)** calls the same `settle` every minute for every open payment. So a lost message changes nothing. After 24 hours without a payment it stops.
-- **The deadline:** a hold lasts 8 minutes. Starting the payment sets `expiresAt` once to 10 minutes from that moment (BR-09, changed 2026-12-15). A second try does not give more time.
+- **The deadline:** a hold lasts 8 minutes. Starting the payment moves `expiresAt` 2 minutes later, once (BR-09, corrected 2026-12-15). So a seat is never blocked for more than 10 minutes. A second try does not give more time.
 - **Idempotency (AD-50):** the key is a column of `Payment`, unique for each booking. The saved payment is the saved answer. Two tabs with two keys get the same open payment.
 - **Waiting time (BR-32):** `domain/holdWait.js` gets the old bookings of a user on one trip, and says until when the user must wait. Nothing is counted in a table of its own (AD-53).
 - **Refunds:** refund amounts come from `domain/refundPolicy.js` (slabs as a data table, boundary = cheaper slab, BR-38). Settlement is simulated behind `refundSettlementAdapter` (BR-41), so a real refund API can be added later.

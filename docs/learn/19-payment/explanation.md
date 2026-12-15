@@ -20,11 +20,11 @@ You click "Proceed to payment". Another page takes the money (here: our own test
 
 ## 3. One example from start to end
 
-Rahim holds KA-12 at 12:00.
+Rahim holds KA-12 at 12:00, so until 12:08.
 
-1. 12:05: "Proceed to payment". The website makes a key and sends `POST /api/bookings/9/payments`.
-2. `savePayment()` locks the booking, changes HELD to PENDING_PAYMENT, sets the end to 12:15, and saves a `Payment` with its own `tranId`.
-3. **After** the transaction, `openPage()` asks the payment service for a page. The browser goes there. It closes at 12:14.
+1. 12:02, 6 minutes are left: "Proceed to payment". The website makes a key and sends `POST /api/bookings/9/payments`.
+2. `savePayment()` locks the booking, changes HELD to PENDING_PAYMENT, moves the end **2 minutes later**, to 12:10, and saves a `Payment` with its own `tranId`.
+3. **After** the transaction, `openPage()` asks the payment service for a page. The browser goes there. It closes at 12:09.
 4. Rahim clicks "Pay". The payment service tells our server: "look at payment abc".
 5. `settle('abc')` does not believe this message. It asks the payment service itself: paid? which amount? which currency?
 6. Everything is the same as in our `Payment`, so `takeMoney()` locks the booking, reads the payment again, and saves CONFIRMED and PAID in **one** transaction.
@@ -52,14 +52,14 @@ Rahim holds KA-12 at 12:00.
 
 | File | Lines | What it does |
 |---|---|---|
-| `src/services/payment.service.js` | 186-206 | `start()`: same key = same answer. Calls `savePayment()` (103) and `openPage()` (141) |
-| | 87-100 | `getPaymentTime()`: new time only for the first start |
-| | 159-174 | `waitForPage()`: a second request waits until the first one has the page |
-| | 214-228 | `endWithoutMoney()`: failed or cancelled, back to HELD while there is time |
-| | 247-272 | `takeMoney()`: confirm or refund, in one transaction |
-| | 275-290 | `takeMoneyOrRefund()`: the second transaction when the seats are gone |
-| | 302-330 | `settle()`: the only way from a message to a result |
-| | 333-365 | `checkOne()` and `checkOpenPayments()`: the job |
+| `src/services/payment.service.js` | 189-209 | `start()`: same key = same answer. Calls `savePayment()` (106) and `openPage()` (144) |
+| | 87-103 | `getPaymentTime()`: 2 more minutes, only for the first start |
+| | 162-177 | `waitForPage()`: a second request waits until the first one has the page |
+| | 217-231 | `endWithoutMoney()`: failed or cancelled, back to HELD while there is time |
+| | 250-275 | `takeMoney()`: confirm or refund, in one transaction |
+| | 278-293 | `takeMoneyOrRefund()`: the second transaction when the seats are gone |
+| | 305-333 | `settle()`: the only way from a message to a result |
+| | 336-368 | `checkOne()` and `checkOpenPayments()`: the job |
 | `src/services/bookingLifecycle.service.js` | 60-104 | `takeAgain()`: a late payment takes the seats again |
 | | 107-113 | `getEndedAt()`: from when the waiting time counts |
 | `src/domain/holdWait.js` | 56-97 | `getWaitUntil()`: reads old bookings and returns until when a user waits |
@@ -84,18 +84,19 @@ Snapshot: [beginner/payment.service.beginner.js](beginner/payment.service.beginn
 
 | | Beginner | Industrial | Why |
 |---|---|---|---|
-| Result | Passes the same 43 tests | Passes the same 43 tests | The rules are the same. The difference is how easy it is to change them |
+| Result | Passes the same 44 tests | Passes the same 44 tests | The rules are the same. The difference is how easy it is to change them |
 | `settle` | One function with about 100 lines and a loop that runs at most twice | `settle`, `takeMoneyOrRefund`, `takeMoney`, `confirm` | Each name says what happens. The loop hid the most important rule |
 | Database | Prisma calls everywhere in the service | `payment.repository.js` | The service shows only rules. SQL changes in one place |
 | Lock and "read again" | Written twice | `withLock()` once | Nobody can forget the second reading |
 | Why money goes back | `if / else if` | The table `REFUND_REASONS` | A new reason is one line |
-| Numbers (10, 1, 24) | In the code | In `config/business.js` | One place for business rules |
+| Numbers (2, 1, 24) | In the code | In `config/business.js` | One place for business rules |
 | The number of another payment | Asks first, then saves | The unique `valId` in the database says no | Between asking and saving, another request could be faster |
 
 **The pattern here is the adapter.** Problem: tests must not depend on another company, and part 2 changes the company. For: the rules do not change in part 2. Against: one more file. The simpler way, `if (isTest)` in the service, would mix test code with the code that handles money.
 
 ## 7. Details that are easy to miss
 
+- **The 2 minutes are added to the old end, not to "now".** This way a seat is never blocked for more than 10 minutes, however late you click.
 - **The payment service is never asked inside a transaction.** A slow answer would keep a lock and a database connection, and everybody waits.
 - **FAILED is not final for money.** A payment service can say "failed" and later "paid". If money is there, it counts.
 - **PAID and REFUNDED are final.** So a repeated message changes nothing.
@@ -111,19 +112,19 @@ Snapshot: [beginner/payment.service.beginner.js](beginner/payment.service.beginn
 |---|---|
 | `backend/tests/unit/holdWait.test.js` | 5, 10, 20, 30 minutes, every reset, 2 minutes to the millisecond, midnight in Bangladesh |
 | `backend/tests/unit/testGateway.test.js` | First click counts, closing time, not in production |
-| `backend/tests/api/payment.test.js` | Start (line 123), result (238), late money (368), job (539), waiting time (616) |
+| `backend/tests/api/payment.test.js` | Start (line 123), result (238), late money (390), job (561), waiting time (638) |
 | `frontend/.../BookingPage.test.jsx` | Every message, the key after a lost answer |
 | `frontend/.../TestPaymentPage.test.jsx` | Buttons, closing, unknown payment |
 | `e2e/tests/payment.spec.js` | A phone: fail, late confirmation, pay, seat is sold |
 
 **How a test catches a bug:** "10 equal confirmations at the same moment" starts `settle()` 10 times with `Promise.all`. Without the second reading after the lock, the second one tries to confirm a paid booking.
 
-**Planted bugs:** 12, one after the other, in a copy of the project. 11 were caught. Bug 10 (the first look for the key is gone) was **missed**: the key is checked a second time in the transaction, so nothing happened while the booking was still held. The test now also repeats the key after the payment. All 12 are caught now.
+**Planted bugs:** 12, one after the other, in a copy of the project. 11 were caught. Bug 10 (the first look for the key is gone) was **missed**: the key is checked a second time in the transaction, so nothing happened while the booking was still held. The test now also repeats the key after the payment. All 12 are caught now. After the correction of the payment time: 3 more bugs (10 minutes from the click, 2 minutes after every try, the page closes too late), all caught.
 
 **Changed older tests:** the waiting time is a new rule, so one test now waits 5 minutes longer. "Never pays for a booking that has lost its seats" expected the error "comes in P5". Now it checks the real rule.
 
 ## 9. Not built yet
 
-- SSLCommerz (part 2). Its page must also close after 9 minutes. I could not check this yet.
+- SSLCommerz (part 2). Its page must also close 1 minute before the end. I could not check this yet.
 - The payout of refunds (P7) and the email with the ticket (P6).
 - The test page forgets its payments when the server restarts. Then an open payment becomes "cancelled", and you can try again.

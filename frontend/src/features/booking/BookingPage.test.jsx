@@ -99,6 +99,7 @@ describe('BookingPage (R3.2, R3.5, R10.2)', () => {
     expect(screen.getByText('Fare for 2 seats')).toBeInTheDocument();
     expect(screen.getByText('৳1,670')).toBeInTheDocument();
     expect(screen.getByText('৳40')).toBeInTheDocument();
+    expect(screen.getByText(/you get 2 more minutes, once/)).toBeVisible();
     expect(screen.getByRole('timer')).toHaveTextContent('8:00');
     await wait(61_000);
     expect(screen.getByRole('timer')).toHaveTextContent('6:59');

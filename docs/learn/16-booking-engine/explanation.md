@@ -4,7 +4,7 @@ Branch: `feature/seat-booking`. Requirements: R2.2, R2.6, R2.7, R3.2 to R3.5, R4
 
 ## 1. The idea
 
-You choose seats and click "Continue". From that moment, the seats are yours for 8 minutes. Nobody else can take them. When you start the payment, you get 10 minutes, once. If you do not pay, the seats are free again.
+You choose seats and click "Continue". From that moment, the seats are yours for 8 minutes. Nobody else can take them. When you start the payment, you get 2 more minutes, once (corrected on 2026-12-15). If you do not pay, the seats are free again.
 
 The hard part: 10 people can click on the same seat in the same millisecond. Exactly one of them may get it.
 
@@ -12,7 +12,7 @@ The hard part: 10 people can click on the same seat in the same millisecond. Exa
 |---|---|
 | `GET /api/trips/:tripId/seat-map?from=CGP&to=DAC&class=SHOVAN` | All seats, and which ones are taken |
 | `POST /api/bookings` | Holds 1 to 4 seats for 8 minutes |
-| `POST /api/bookings/:id/payments` | Starts the payment: 10 minutes from now |
+| `POST /api/bookings/:id/payments` | Starts the payment: 2 more minutes |
 | `POST /api/bookings/:id/release` | Gives the seats back |
 | `GET /api/bookings`, `GET /api/bookings/:id` | My bookings, and how many tickets I can still buy today |
 
@@ -127,7 +127,7 @@ Checking and adding are one step. No other request can come in between. The answ
 
 | From | To | When |
 |---|---|---|
-| HELD | PENDING_PAYMENT | The payment starts. Only now the end moves to 10 minutes |
+| HELD | PENDING_PAYMENT | The payment starts. Only now the end moves 2 minutes later |
 | HELD, PENDING_PAYMENT | EXPIRED | The time is over |
 | HELD, PENDING_PAYMENT | CANCELLED | The user gives the seats back |
 | PENDING_PAYMENT | CONFIRMED or HELD | Comes with the payment (P5) |

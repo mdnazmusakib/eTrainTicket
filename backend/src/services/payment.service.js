@@ -4,7 +4,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const {
   PAYMENT_CHECK_HOURS,
   PAYMENT_CLOSE_MINUTES,
-  PAYMENT_MINUTES,
+  PAYMENT_EXTRA_MINUTES,
 } = require('../config/business');
 const {
   ConflictError,
@@ -79,16 +79,19 @@ function createPaymentService({
   }
 
   /**
-   * Only the first start gives new time (BR-09). With 10 minutes after every
+   * Only the first start adds time (BR-09). With 2 more minutes after every
    * failed try, someone could keep a seat forever.
    *
    * @throws {ConflictError} when the payment page would already be closed
    */
   function getPaymentTime(booking) {
     if (!booking.paymentStartedAt) {
-      const paymentStartedAt = now();
-      const expiresAt = addMinutes(paymentStartedAt, PAYMENT_MINUTES);
-      return { paymentStartedAt, expiresAt };
+      return {
+        paymentStartedAt: now(),
+        // Added to the old end, not to "now": waiting before the click gives
+        // nobody more time.
+        expiresAt: addMinutes(booking.expiresAt, PAYMENT_EXTRA_MINUTES),
+      };
     }
     if (getClosingTime(booking) <= now()) {
       throw new ConflictError(

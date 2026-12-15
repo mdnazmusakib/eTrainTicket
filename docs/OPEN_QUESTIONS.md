@@ -99,7 +99,7 @@ Reply with the question number and your choice, for example "Q-09: B" or "Q-09: 
 - Example: 10 minutes to choose and start payment, extended to 15 minutes once the gateway session starts.
 - **Recommendation:** one total limit of 15 minutes from the first hold, stored in config.
 - ✅ **APPROVED (2026-12-11):** Sakib approved the recommendation above exactly as written. Recorded in BUSINESS_RULES.md.
-- 🔁 **CHANGED (Sakib, 2026-12-15):** 8 minutes, then 10 minutes from the start of the payment (BR-09).
+- 🔁 **CHANGED (Sakib, 2026-12-15):** 8 minutes, and starting the payment adds 2 minutes to the time that is left, once (BR-09).
 
 **Q-11 · Missing rule · R5** Lifecycle after a confirmed ticket is cancelled: add `REFUND_PENDING` and `REFUNDED` states (the architecture skill lists `refunded`), or keep refund status in a separate `Refund` table?
 - **Recommendation:** booking becomes `CANCELLED`; refund progress lives in the `Refund` table. Keeps the booking state machine small.

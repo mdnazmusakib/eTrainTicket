@@ -384,11 +384,16 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
   });
 
   describe('POST /bookings/:id/payments (R5, BR-09)', () => {
-    it('gives 10 minutes from the start of the payment, only once', async () => {
+    it('adds 2 minutes to the time that is left, only once', async () => {
       const booking = expectHeld(await hold(rahim));
-      waitMs(7 * MINUTE);
+      waitMs(2 * MINUTE);
 
+      // 6 minutes are left, so 8 after the click.
       const first = await act(rahim, booking, 'payments');
+      expect(first.body.booking).toMatchObject({
+        remainingMs: 8 * MINUTE,
+        payRemainingMs: 7 * MINUTE,
+      });
       waitMs(MINUTE);
       const again = await act(rahim, booking, 'payments');
       // The payment fails, and the user tries again (BR-15).
@@ -402,7 +407,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         expect(status).toBe(201);
         expect(body.booking).toMatchObject({
           status: 'PENDING_PAYMENT',
-          expiresAt: '2026-12-14T06:17:00.000Z',
+          expiresAt: '2026-12-14T06:10:00.000Z',
         });
       }
     });
@@ -412,7 +417,8 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       waitMs(7 * MINUTE);
       await act(rahim, booking, 'payments');
 
-      waitMs(10 * MINUTE - 1);
+      // 1 + 2 minutes. A seat is never blocked for more than 10 minutes.
+      waitMs(3 * MINUTE - 1);
       expectRefused(await hold(karim), 'SEAT_TAKEN');
       waitMs(1);
       expectHeld(await hold(karim));

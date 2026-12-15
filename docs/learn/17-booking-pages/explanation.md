@@ -118,6 +118,6 @@ Both beginner versions work when you try them quickly by hand. The same tests sh
 
 ## 9. Not built yet
 
-- The payment. "Proceed to payment" gives the 10 minutes and shows a text. It comes in P5.
+- The payment. "Proceed to payment" gives 2 more minutes and shows a text. It comes in P5.
 - One server only. With two servers, Socket.IO needs an adapter (Redis), because each server knows only its own open lines.
 - The website online (P9) needs the address of the API for the live line: Vercel cannot pass on WebSockets.

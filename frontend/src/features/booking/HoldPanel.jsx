@@ -32,7 +32,7 @@ function getTexts({ status, payment }) {
   }
   return {
     title: 'Your seats are held for you',
-    text: 'When you go to the payment, you get 10 minutes from that moment, once.',
+    text: 'When you go to the payment, you get 2 more minutes, once.',
     button: 'Proceed to payment',
   };
 }

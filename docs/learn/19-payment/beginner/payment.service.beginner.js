@@ -51,7 +51,9 @@ function createPaymentService({
           const changes = {};
           if (!booking.paymentStartedAt) {
             changes.paymentStartedAt = now();
-            changes.expiresAt = new Date(now().getTime() + 10 * MINUTE);
+            changes.expiresAt = new Date(
+              booking.expiresAt.getTime() + 2 * MINUTE,
+            );
           } else if (booking.expiresAt.getTime() - 1 * MINUTE <= now()) {
             throw new ConflictError(
               'TOO_LATE_TO_PAY',

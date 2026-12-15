@@ -262,7 +262,7 @@ Seat KA-12 reservation rows (UNIQUE trip+coach+seat+segment):
 ```mermaid
 stateDiagram-v2
   [*] --> HELD: hold seats (8 min)
-  HELD --> PENDING_PAYMENT: start payment (once 10 min)
+  HELD --> PENDING_PAYMENT: start payment (once 2 min more)
   HELD --> EXPIRED: deadline passed
   HELD --> CANCELLED: user releases hold
   PENDING_PAYMENT --> CONFIRMED: validated success
