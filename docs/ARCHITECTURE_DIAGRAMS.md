@@ -283,9 +283,9 @@ Seat reservation rows and counters exist only in HELD, PENDING_PAYMENT and CONFI
 ```mermaid
 flowchart LR
   DEV["feature/name branch"] -->|push| CI1["ci.yml"]
-  DEV -->|"PR to dev (Sakib approves merge)"| CI2["ci.yml + Playwright"]
+  DEV -->|"PR to dev (Sakib approves merge)"| CI2["ci.yml + e2e.yml"]
   CI2 --> DEVB["dev"]
-  DEVB -->|"PR to main (Sakib approves)"| CI3["ci.yml + Playwright"]
+  DEVB -->|"PR to main (Sakib approves)"| CI3["ci.yml + e2e.yml"]
   CI3 --> MAIN["main"]
   MAIN --> DEP["deploy.yml (only after green CI)"]
   DEP --> RH["Render deploy hook<br/>build + prisma migrate deploy"]
