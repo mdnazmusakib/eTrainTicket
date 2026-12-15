@@ -1,6 +1,7 @@
 const { RATE_LIMITS } = require('../config/business');
 const { ConflictError, WrongPasswordError } = require('../lib/errors');
 const { changeEmail, codeSms } = require('../lib/messages');
+const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const smsLogRepository = require('../repositories/smsLog.repository');
 const userRepository = require('../repositories/user.repository');
 const { sendCodeEmail } = require('./verification.service');
@@ -107,9 +108,14 @@ function createProfileService({
 
     await oneTimeCodeService.use(
       { userId, purpose: 'CHANGE_EMAIL', code },
-      (tx, email) =>
+      async (tx, email) => {
         // The code arrived, so the new address is also verified (R1.3).
-        userRepository.updateUser(tx, userId, { email, isVerified: true }),
+        await userRepository.updateUser(tx, userId, {
+          email,
+          isVerified: true,
+        });
+        await emailOutboxRepository.changeAddress(tx, userId, email);
+      },
     );
     await tellOwner(before, 'email address');
 

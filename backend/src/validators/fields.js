@@ -55,12 +55,25 @@ const existingPassword = text()
   .min(1, 'is required')
   .refine(...fitsInBcrypt);
 
+// The largest number that fits into an INTEGER column. A larger one would make
+// the database fail, and the user would see 500 and not 400.
+const MAX_ID = 2_147_483_647;
+
+const id = z.int('must be a whole number').min(1).max(MAX_ID);
+
+/** An id in a web address. */
+const idText = text()
+  .regex(/^[1-9]\d{0,9}$/, 'must be a number')
+  .refine((value) => Number(value) <= MAX_ID, 'must be a number');
+
 const code = text().regex(/^\d{6}$/, 'must have 6 digits');
 
 module.exports = {
   code,
   email,
   existingPassword,
+  id,
+  idText,
   name,
   newPassword,
   nid,

@@ -230,8 +230,21 @@ erDiagram
     int bookingId "UNIQUE(bookingId, type)"
     string type
     timestamptz sendAfter
-    string status "PENDING, SENT, FAILED"
+    string status "PENDING, SENT, FAILED, CANCELLED"
     int attempts
+  }
+  FEEDBACK {
+    int id PK
+    int bookingId "UNIQUE: one per booking"
+    int stars "CHECK 1..5, or empty"
+    string review "only for the admin"
+    string complaint "only for the admin"
+    timestamptz createdAt
+  }
+  TRAIN_RATING {
+    int trainId PK
+    int starsSum
+    int ratingCount
   }
   DAILY_TICKET_COUNT {
     string nid PK

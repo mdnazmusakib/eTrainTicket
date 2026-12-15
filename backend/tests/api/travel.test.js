@@ -201,6 +201,7 @@ describe('stations, trains and trip search', () => {
           number: 701,
           nameEn: expect.any(String),
           nameBn: expect.any(String),
+          rating: null,
         },
         // 07:00 in Dhaka
         departureAt: '2026-12-15T01:00:00.000Z',

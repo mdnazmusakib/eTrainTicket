@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
+import { countStars } from '../feedback/starText';
 import { STATUS_TEXT, formatFare } from './bookingText';
 
 /**
- * One booking in the list, with its ticket or its refund.
+ * One booking in the list, with its ticket, its refund and its rating.
  *
  * @param {object} props
  * @param {object} props.booking
@@ -12,6 +13,7 @@ import { STATUS_TEXT, formatFare } from './bookingText';
  */
 export default function BookingRow({ booking, names }) {
   const { id, trip, departureAt, pnr, seats, totalPaisa, status } = booking;
+  const { phase, stars } = booking.feedback;
   const { from, to, className } = names(booking);
   const refundPaisa = booking.refunds.reduce(
     (sum, { amountPaisa }) => sum + amountPaisa,
@@ -50,6 +52,21 @@ export default function BookingRow({ booking, names }) {
           >
             View ticket
           </Link>
+        </p>
+      )}
+      {phase === 'OPEN' && (
+        <Link
+          to={`/bookings/${id}/feedback`}
+          className="inline-flex min-h-11 items-center font-medium text-emerald-800 underline"
+        >
+          Rate this journey
+        </Link>
+      )}
+      {phase === 'DONE' && (
+        <p className="mt-1 text-sm text-slate-700">
+          {stars
+            ? `You gave this journey ${countStars(stars)}.`
+            : 'You have sent feedback.'}
         </p>
       )}
     </li>

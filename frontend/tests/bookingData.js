@@ -37,6 +37,7 @@ export const BOOKING = {
   totalPaisa: 171_000,
   pnr: null,
   passenger: { name: 'Rahim Uddin', nid: '******7890', phone: '*******5678' },
+  feedback: { phase: 'NONE', stars: null },
 };
 
 /** The same seats, paid. */
@@ -48,6 +49,7 @@ export const PAID = {
   payment: 'PAID',
   paymentProvider: 'TEST',
   pnr: PNR,
+  feedback: { phase: 'TOO_EARLY', stars: null },
 };
 
 /** The answer of GET /bookings. */

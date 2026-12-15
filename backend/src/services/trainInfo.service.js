@@ -11,8 +11,9 @@ const trainRepository = require('../repositories/train.repository');
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../lib/cache').createCache>} needs.cache
+ * @param {ReturnType<import('./feedback.service').createFeedbackService>} needs.feedbackService
  */
-function createTrainInfoService({ prisma, cache }) {
+function createTrainInfoService({ prisma, cache, feedbackService }) {
   /** @returns {Promise<{ code: string, nameEn: string, nameBn: string }[]>} sorted by English name */
   function listStations() {
     return cache.getOrLoad('stations', CACHE_SECONDS.TIMETABLE, () =>
@@ -57,13 +58,8 @@ function createTrainInfoService({ prisma, cache }) {
     };
   }
 
-  /**
-   * The timetable and the route of one train (R20.1, R20.2).
-   *
-   * @param {number} number
-   * @throws {NotFoundError}
-   */
-  function getTrain(number) {
+  /** @throws {NotFoundError} */
+  function getTimetable(number) {
     return cache.getOrLoad(
       `train:${number}`,
       CACHE_SECONDS.TIMETABLE,
@@ -76,6 +72,20 @@ function createTrainInfoService({ prisma, cache }) {
         return { ...train, stops: train.stops.map(toStopInfo) };
       },
     );
+  }
+
+  /**
+   * The timetable and the route of one train (R20.1, R20.2), and its rating
+   * (R11.5).
+   *
+   * @param {number} number
+   * @throws {NotFoundError}
+   */
+  async function getTrain(number) {
+    const train = await getTimetable(number);
+    const getRating = await feedbackService.getRatings([number]);
+
+    return { ...train, rating: getRating(number) };
   }
 
   return { checkStations, getTrain, listStations, listTrains };

@@ -1,6 +1,7 @@
 const { EMAIL_RETRY_MINUTES } = require('../config/business');
 const { describeBooking } = require('../domain/bookingDetails');
-const { ticketEmail } = require('../lib/messages');
+const { getFeedbackPhase } = require('../domain/feedback');
+const { feedbackEmail, ticketEmail } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 
@@ -31,7 +32,20 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
         pnr: booking.pnr,
         ticketUrl: `${websiteUrl}/bookings/${booking.id}/ticket`,
       }),
+    FEEDBACK_REQUEST: (booking) =>
+      feedbackEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        feedbackUrl: `${websiteUrl}/bookings/${booking.id}/feedback`,
+      }),
   };
+
+  /**
+   * WHY only now: this email waits for days. The ticket can be cancelled in
+   * between, or the passenger has already rated the journey.
+   */
+  const isStillNeeded = (type, booking) =>
+    type !== 'FEEDBACK_REQUEST' || getFeedbackPhase(booking, now()) === 'OPEN';
 
   // After the last try there is no next one, but the row needs a time.
   const getNextTry = (attempts) =>
@@ -45,6 +59,12 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
   async function send({ id, type, toEmail, bookingId, attempts }) {
     try {
       const booking = await bookingRepository.findById(prisma, bookingId);
+      if (!isStillNeeded(type, booking)) {
+        await emailOutboxRepository.updateEmail(prisma, id, {
+          status: 'CANCELLED',
+        });
+        return;
+      }
       await mailer.send({ to: toEmail, ...WRITERS[type](booking) });
     } catch (error) {
       const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;

@@ -1,3 +1,5 @@
+import TrainRating from '../../components/TrainRating';
+
 // The position is the number in our data: 0 = Sunday.
 const OFF_DAYS = [
   'Sunday',
@@ -62,7 +64,7 @@ function Fact({ name, children }) {
  * @param {object} props.train - The answer of GET /api/trains/:number.
  */
 export default function Timetable({ train }) {
-  const { number, nameEn, nameBn, offDay, stops } = train;
+  const { number, nameEn, nameBn, offDay, rating, stops } = train;
   const first = stops[0];
   const last = stops.at(-1);
 
@@ -75,6 +77,7 @@ export default function Timetable({ train }) {
         <p lang="bn" className="text-slate-700">
           {nameBn}
         </p>
+        <TrainRating rating={rating} />
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Fact name="Route">
             {first.nameEn} to {last.nameEn}

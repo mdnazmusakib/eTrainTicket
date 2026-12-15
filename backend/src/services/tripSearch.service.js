@@ -28,6 +28,7 @@ const tripRepository = require('../repositories/trip.repository');
  * @param {ReturnType<import('../lib/cache').createCache>} needs.cache
  * @param {ReturnType<import('./trainInfo.service').createTrainInfoService>} needs.trainInfoService
  * @param {ReturnType<import('./seatAvailability.service').createSeatAvailabilityService>} needs.seatAvailabilityService
+ * @param {ReturnType<import('./feedback.service').createFeedbackService>} needs.feedbackService
  * @param {() => Date} needs.now
  */
 function createTripSearchService({
@@ -35,6 +36,7 @@ function createTripSearchService({
   cache,
   trainInfoService,
   seatAvailabilityService,
+  feedbackService,
   now,
 }) {
   /** @throws {ValidationError} when there can be no trip with these values */
@@ -96,14 +98,14 @@ function createTripSearchService({
     }));
   }
 
-  /** Adds the fares, and leaves out what only the backend needs. */
-  function toSearchResult(journey) {
+  /** Adds the fares and the rating, and leaves out what only the backend needs. */
+  function toSearchResult(journey, getRating) {
     const { tripId, train, departureAt, arrivalAt, classes } = journey;
     const { stopKms, fromIndex, toIndex } = journey;
 
     return {
       id: tripId,
-      train,
+      train: { ...train, rating: getRating(train.number) },
       departureAt,
       arrivalAt,
       classes: classes.map(({ code, freeSeats }) => ({
@@ -131,7 +133,8 @@ function createTripSearchService({
     await checkSearch({ from, to, date });
 
     // WHY the free seats are not saved: they change with every booking and with
-    // the time. They are counted for each request (R14.2).
+    // the time. They are counted for each request (R14.2). The ratings are not
+    // saved either (R11.6).
     const journeys = await cache.getOrLoad(
       `search:${from}:${to}:${dateText}`,
       CACHE_SECONDS.SEARCH,
@@ -148,7 +151,11 @@ function createTripSearchService({
       .filter(({ departureAt }) => departureAt > now());
     const withFreeSeats = await seatAvailabilityService.addFreeSeats(upcoming);
 
-    return withFreeSeats.map(toSearchResult);
+    const getRating = await feedbackService.getRatings(
+      upcoming.map(({ train }) => train.number),
+    );
+
+    return withFreeSeats.map((journey) => toSearchResult(journey, getRating));
   }
 
   return { search };

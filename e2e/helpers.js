@@ -36,6 +36,13 @@ async function readLastMail(request, email) {
   return response.json();
 }
 
+/** The paid journeys of this user are over now, and 1 hour has passed. */
+async function finishJourney(request, email) {
+  await request.post('http://127.0.0.1:3100/test/finish-journey', {
+    params: { email },
+  });
+}
+
 async function readCode(request, email) {
   const { text } = await readLastMail(request, email);
 
@@ -124,6 +131,7 @@ module.exports = {
   PASSWORD,
   createPerson,
   expectFits,
+  finishJourney,
   getDay,
   getSeat,
   holdFirstSeat,

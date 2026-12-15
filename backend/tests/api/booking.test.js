@@ -137,6 +137,8 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
           nid: '******0000',
           phone: '*******0000',
         },
+        // Only a paid journey can be rated (BR-27).
+        feedback: { phase: 'NONE', stars: null },
       });
     });
 

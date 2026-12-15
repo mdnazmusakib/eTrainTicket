@@ -291,3 +291,15 @@ Full explanation: [docs/learn/22-database-time/explanation.md](learn/22-database
 - **`timestamptz`:** stores a moment. Without a zone in the text, PostgreSQL uses the zone of its settings
 - **Two mistakes can hide each other:** wrong when saving and wrong when reading looks right
 - **Data migration:** a migration can also correct rows, not only change tables. Backup first
+
+## Task 23 (2026-12-16): feedback and train rating (P6 part 2)
+
+Full explanation: [docs/learn/23-feedback/explanation.md](learn/23-feedback/explanation.md)
+
+- **Lost update:** two people read the same old sum, and one change disappears. Let the database add in one statement
+- **`INSERT ... ON CONFLICT DO UPDATE`:** create the row, or add to it, in one step
+- **Saved totals:** sum and count are fast to read. The single ratings stay the source
+- **Check again when it is time:** a job that waits for days must look at the data of now
+- **New enum value:** PostgreSQL cannot use it in the same transaction, so it needs two migrations
+- **Not everything belongs into the cache:** a value that must be new at once, and is cheap to read, stays outside
+- **Radio buttons under pictures:** keyboard and screen reader work without own code

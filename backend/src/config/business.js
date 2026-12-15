@@ -130,6 +130,18 @@ const PAST_BOOKINGS_PER_PAGE = 10;
  */
 const EMAIL_RETRY_MINUTES = Object.freeze([1, 5, 15, 60, 240]);
 
+/** The feedback email comes so long after the arrival of the passenger (BR-27). */
+const FEEDBACK_EMAIL_MINUTES = 60;
+
+/** A journey can be rated for so many days after the arrival (BR-27). */
+const FEEDBACK_DAYS = 30;
+
+/** For the review and for the complaint. The database checks it too. */
+const FEEDBACK_TEXT_LENGTH = 1_000;
+
+/** How many the admin sees at a time. */
+const FEEDBACK_PER_PAGE = 20;
+
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
 
@@ -202,6 +214,10 @@ module.exports = {
   COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
   EMAIL_RETRY_MINUTES,
+  FEEDBACK_DAYS,
+  FEEDBACK_EMAIL_MINUTES,
+  FEEDBACK_PER_PAGE,
+  FEEDBACK_TEXT_LENGTH,
   FREE_RELEASE_MINUTES,
   FREE_RELEASES_PER_DAY,
   HOLD_MINUTES,

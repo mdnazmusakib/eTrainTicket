@@ -15,6 +15,7 @@ const {
   pastSchema,
   paymentSchema,
 } = require('../validators/booking.validator');
+const { feedbackSchema } = require('../validators/feedback.validator');
 
 /**
  * The bookings of the logged-in user (R3, R5). The /api/bookings prefix is added
@@ -23,6 +24,7 @@ const {
  * @param {object} services
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/booking.service').createBookingService>} services.bookingService
+ * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
  * @returns {import('express').Router}
@@ -30,12 +32,14 @@ const {
 function createBookingRoutes({
   authService,
   bookingService,
+  feedbackService,
   paymentService,
   rateLimiter,
 }) {
   const router = express.Router();
   const controller = createBookingController({
     bookingService,
+    feedbackService,
     paymentService,
   });
   const rateLimit = createRateLimit(rateLimiter);
@@ -63,6 +67,12 @@ function createBookingRoutes({
     controller.startPayment,
   );
   router.post('/:id/release', checkId, controller.release);
+  router.post(
+    '/:id/feedback',
+    checkId,
+    validate(feedbackSchema),
+    controller.sendFeedback,
+  );
 
   return router;
 }

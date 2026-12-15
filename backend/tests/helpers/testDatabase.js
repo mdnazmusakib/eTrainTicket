@@ -40,6 +40,8 @@ function createTestClient() {
  * @param {import('@prisma/client').PrismaClient} prisma
  */
 async function clearBookings(prisma) {
+  await prisma.feedback.deleteMany();
+  await prisma.trainRating.deleteMany();
   // A booking with money cannot be deleted, so the money goes first.
   await prisma.refund.deleteMany();
   await prisma.payment.deleteMany();

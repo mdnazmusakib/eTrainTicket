@@ -54,7 +54,7 @@ const RATE_PER_KM = {
 - **Who sees feedback:** ADMIN can view all passenger feedback (ratings, reviews, complaints).
 - **Public rating:** the website shows a train journey experience rating based on passenger feedback. It shows **the overall rating and the number of submitted ratings** (for example "4.3 out of 5 · 128 ratings"), and it updates when new feedback is received.
 - **Aggregation logic (confirmed by Sakib, U4, 2026-12-11):**
-  1. One rating per confirmed ticket, submitted only after the journey (through the email link or purchase history).
+  1. One rating per paid **booking** (not per seat), submitted only after the journey (through the email link or purchase history). More details: "Feedback and train rating" in section 4.
   2. Rating scale: whole stars 1 to 5 (**confirmed by Sakib**, U4).
   3. Ratings are grouped by **train** (train number). Each train has its own rating (**confirmed by Sakib**, U4).
   3b. The rating is shown **before purchase**: on search results and on the train information page (**confirmed by Sakib**, U4).
@@ -439,6 +439,28 @@ Details that follow from these rules, chosen by me and shown to Sakib in the pla
 | An email cannot be sent? | The ticket stays valid. **5 more tries: after 1, 5, 15, 60 and 240 minutes.** Then the email is marked as failed, with the reason. | A mail server can be down for some hours. |
 | What is in the email? | PNR, train, times, seats, price and a link to the ticket. **No NID and no phone.** | Emails get forwarded. |
 | Standing tickets? | They come in P8. The answer of the check already has a **type for each place** (`SEAT` now, `STANDING` later). | The page and its address stay the same. |
+
+### Feedback and train rating: BR-27, BR-30 (2026-12-15, P6 part 2)
+
+Sakib chose the recommended answers on 2026-12-15 ("for part 2 use ur recommendation").
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Must the passenger log in to rate? | **Yes.** The link in the email opens the login first, and then the form. Alternative: a secret link that works without a login. | An email can be forwarded. Nobody else can rate in your name. |
+| One rating for what? | **One for each booking,** also when it has 4 seats. Alternative: one for each seat. | All seats belong to one account (BR-14), so one person cannot count 4 times. |
+| Until when? | **30 days after the arrival** at the station of the passenger. | After that, people do not remember the journey well. |
+| Who reads the texts? | **Only the ADMIN** reads reviews and complaints. Everybody else sees the average and the count. Alternative: public reviews. | Public texts need somebody who checks them first. |
+| Tickets that were paid before this version? | **Only journeys that are not over** get the feedback email. | Nobody gets an email about an old journey. |
+
+Details that follow from these rules, chosen by me and shown to Sakib in the plan or the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| The ticket is cancelled, or the journey is already rated? | **No feedback email.** It is checked when the email must go out. | The email waits for days, and much can happen. |
+| The user changes the email address before the journey? | The waiting emails **go to the new address.** | The old mailbox may belong to somebody else by now. |
+| How long can the texts be? | **1,000 letters** for the review and 1,000 for the complaint. Stars are not required when there is a text. | Enough for a problem, too short to fill the database. |
+| What does the passenger see after sending? | The own **stars**, not the texts. | The texts are only for the admin. |
+| What does the admin see? | Stars, texts, train, journey, name and PNR, the newest first, **20 at a time.** Filters: one train, only with a complaint. | Enough to find the ticket and to answer. |
 
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 

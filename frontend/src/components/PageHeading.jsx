@@ -18,11 +18,13 @@ let focusedVisit = null;
  * @param {object} props
  * @param {string} [props.title] - for the browser tab, when it says more than the heading
  * @param {string} [props.className]
+ * @param {boolean} [props.takesFocus] - for a heading that comes after a click, when the website was opened with this page
  * @param {import('react').ReactNode} props.children
  */
 export default function PageHeading({
   title,
   className = 'text-2xl font-bold',
+  takesFocus = false,
   children,
 }) {
   const heading = useRef(null);
@@ -35,7 +37,7 @@ export default function PageHeading({
 
   useEffect(() => {
     // "default" = the website has just opened. The browser does the work then.
-    if (key === 'default') {
+    if (key === 'default' && !takesFocus) {
       return;
     }
     // In the same visit, the focus stays where the user is. But when the clicked

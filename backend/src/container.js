@@ -11,6 +11,7 @@ const {
   createBookingLifecycle,
 } = require('./services/bookingLifecycle.service');
 const { createEmailOutboxService } = require('./services/emailOutbox.service');
+const { createFeedbackService } = require('./services/feedback.service');
 const { createPaymentService } = require('./services/payment.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
@@ -89,7 +90,12 @@ function createServices({
   });
   const adminService = createAdminService({ prisma });
   const cache = createCache({ store: cacheStore });
-  const trainInfoService = createTrainInfoService({ prisma, cache });
+  const feedbackService = createFeedbackService({ prisma, now });
+  const trainInfoService = createTrainInfoService({
+    prisma,
+    cache,
+    feedbackService,
+  });
   const seatAvailabilityService = createSeatAvailabilityService({
     prisma,
     now,
@@ -99,6 +105,7 @@ function createServices({
     cache,
     trainInfoService,
     seatAvailabilityService,
+    feedbackService,
     now,
   });
 
@@ -146,6 +153,7 @@ function createServices({
     bookingService,
     emailOutboxService,
     events,
+    feedbackService,
     paymentGateways,
     paymentService,
     profileService,

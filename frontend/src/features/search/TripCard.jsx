@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 
+import TrainRating from '../../components/TrainRating';
 import { formatDuration, formatTime } from '../../lib/dates';
 import { toSeatsUrl } from './searchUrls';
 
@@ -39,6 +40,7 @@ export default function TripCard({ trip, search, classNames }) {
           {train.nameEn} ({train.number})
         </Link>
       </h2>
+      <TrainRating rating={train.rating} />
       <p className="mt-1">
         <span className="font-medium">{formatTime(departureAt, day)}</span> to{' '}
         <span className="font-medium">{formatTime(arrivalAt, day)}</span>,{' '}

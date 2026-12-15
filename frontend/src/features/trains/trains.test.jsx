@@ -21,6 +21,7 @@ const SUBARNA = { number: 701, nameEn: 'Subarna Express', nameBn: 'সুবর�
 const TIMETABLE = {
   ...TURNA,
   offDay: null,
+  rating: { average: 5, count: 1 },
   stops: [
     {
       code: 'CGP',
@@ -77,6 +78,19 @@ describe('train information (R20)', () => {
 
     expect(suggestions()).toEqual([]);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ average: 5, count: 1 }, '5.0 out of 5 · 1 rating'],
+    [null, 'No ratings yet'],
+  ])('shows the rating %j (R11.5)', async (rating, text) => {
+    openTrains('/trains/741', {
+      'GET /trains/741': () => [200, { train: { ...TIMETABLE, rating } }],
+    });
+
+    const header = (await heading('Turna (741)')).closest('header');
+
+    expect(header).toHaveTextContent(text);
   });
 
   it.each([
