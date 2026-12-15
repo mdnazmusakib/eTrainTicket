@@ -357,7 +357,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
 
 ### 8.7 Standing tickets and free upgrades (R8.4–R8.6, R12, BR-21, BR-22)
 
-> **The rules changed on 2026-12-15:** the sale starts 1 day before the journey, also with free seats; the price is between 60 and 120 taka; the upgrade costs 50 taka (BUSINESS_RULES.md, section 4). This section is updated when P8 is planned.
+> **The rules changed on 2026-12-15:** the sale starts 1 day before the journey, also with free seats; the price is between 60 and 120 taka + 20 taka service charge; the upgrade costs 50 taka, only while the train is running (BUSINESS_RULES.md, section 4). This section is updated when P8 is planned.
 
 - A standing ticket is a `BookingSeat` with `isStanding = true`, no seat number, and +1 in `StandingCount` for each of its segments. Price = round up(50% × SHOVAN base) + 20 BDT (BR-23), computed by the same `fare.calculate()` with a `standing` flag.
 - The TTE presses "train arrived at stop k" (CLAUDE.md section 10). The service updates `Trip.currentStopIndex`, finds SHOVAN seats with no reservation from segment `k` onward, and creates one `UpgradeOffer` per vacant seat for the standing passengers whose remaining journey fits. Upgrades stay in SHOVAN because class upgrades are out of scope (BR-07).
@@ -576,6 +576,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-57 | The PNR is a random number in the database. Alternative: a signed code that can be checked without the database; but then a cancelled ticket would still look real, and the code would be much longer (2026-12-15) | 9 |
 | AD-58 | An email is tried again when nobody knows if it was sent (a crash between sending and saving). So it may come twice, very rarely. Alternative: never try again; but then a ticket email could be lost (2026-12-15) | 11 |
 | AD-59 | Lists continue after the last row that the user sees (keyset). Alternative: page numbers (`OFFSET`); but when a journey ends between two clicks, one row appears twice, and the database reads all rows before it (2026-12-15) | 15 |
+| AD-60 | The app sets the time zone of every database connection to UTC (`lib/prisma.js`). Alternative: change the settings of PostgreSQL; but then each new computer must remember it, and a forgotten one saves wrong times without an error (2026-12-16) | 7.3 |
 
 ## 18. Open points
 
@@ -585,7 +586,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 **Technical points to settle in their phase:**
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. `qrcode.react` is **approved and added (2026-12-15)**. Payment needs **no** SDK (built-in `fetch`).
-- **O-7. Time zone of the database.** Prisma sends times without a zone, and PostgreSQL adds the zone of its own settings. On a PC with Bangladesh time, the saved value is 6 hours away from the real moment, and Prisma reads it back in the same way, so the app is always right. But raw SQL with `now()` would be wrong, and data cannot move between a PC and Supabase (UTC). Settle it before the deployment in P9.
+- **O-7. Time zone of the database. DONE (2026-12-16):** every connection of the app uses UTC (AD-60), and a migration corrected the old times. Check in P9 that the connection pooler of Supabase accepts this setting.
 - **O-6. Live updates online (P9).** Vercel cannot pass on WebSockets. The website must open the line to the address of the API directly, and the API must allow only our website there. With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
