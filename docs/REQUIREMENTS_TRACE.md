@@ -218,7 +218,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R10.3 | Idempotency keys | Repeating the same "start payment" or "confirm" request with the same idempotency key returns the same result and never creates a second charge or second booking. | U, API, C | Not Started |
 | R10.4 | Webhook (IPN) | A valid gateway notification for a successful payment confirms the booking exactly once. The backend always re-validates the payment with the gateway's validation API before confirming. Fake or replayed notifications are rejected. | I, API | Not Started |
 | R10.5 | Polling fallback | If no webhook arrives, a polling job checks the payment status and applies the same confirm / cancel / expire logic. | I | Not Started |
-| R10.6 | Auto-release expired holds | Unpaid bookings past their deadline become EXPIRED and their seats are freed. | U, I | Not Started |
+| R10.6 | Auto-release expired holds | Unpaid bookings past their deadline become EXPIRED and their seats are freed. **Note (2026-12-15):** built in P4 (R3.4): `bookingRules.test.js`, `holdTimers.test.js`. The payment messages that come too late follow in P5. | U, I | In Progress |
 | R10.7 | Gateway outcomes | Success → CONFIRMED; fail or cancel → back to HELD while the hold time remains (BR-15); timeout → EXPIRED. Each is shown clearly to the user. | API, E2E | Not Started |
 
 - **FE:** redirect to gateway, success / fail / cancel return pages, "checking payment" state.
@@ -411,8 +411,8 @@ Notes:
 | R28.1 | Clear layers | Route → Controller → Service → Repository → Database. Controllers have no business logic; services never touch `req`/`res` (CLAUDE.md section 8). | M (review) | In Progress |
 | R28.2 | Patterns where they fit | See R23.2. | M | In Progress |
 | R28.3 | SOLID visible | See R23.1. | M | In Progress |
-| R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. | U | Not Started |
-| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. **Confirmed by Sakib (2026-12-14):** `ci.yml` runs on GitHub and creates the report artifacts. | M (CI run) | Done |
+| R28.4 | Minimum unit tests | Unit tests exist at least for: booking status transitions, pricing strategies, hold expiry, refund rule. **Note (2026-12-15):** exist for the status (`bookingStateMachine.test.js`), prices (`fare.test.js`) and the end of a hold (`holdTimers.test.js`). The refund rule follows in P7. | U | In Progress |
+| R28.5 | CI | On every push and pull request: lint + build + unit tests, and a coverage report is produced. **Confirmed by Sakib (2026-12-14):** `ci.yml` runs on GitHub and creates the report artifacts. **Note (2026-12-15):** the browser tests have their own file, `e2e.yml`, only for pull requests. | M (CI run) | Done |
 | R28.6 | CD | On merge to `main`: automatic deployment of frontend and backend. Hosting: Vercel (frontend), Render (backend), Supabase (DB), Upstash (Redis) (BR-47). CD runs on `main`, which only receives `dev` through an approved pull request (BR-48). | M | Not Started |
 
 ### R29. Repository requirements
