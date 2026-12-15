@@ -172,3 +172,29 @@ Full explanation: [docs/learn/13-account-pages/explanation.md](learn/13-account-
 - **`undefined` in a Prisma filter:** it means "no condition", so check the value first
 - **Two-step change:** the old value counts until the code is right
 - **`key` in React:** a new key gives a fresh component
+
+## Task 14 (2026-12-15): search, fares and train info, backend (P3 subtask 1)
+
+Full explanation: [docs/learn/14-search-and-fares/explanation.md](learn/14-search-and-fares/explanation.md)
+
+- **Money without decimals:** 180 × 1.35 is 243.00000000000003 for a computer, so rounding up gives 244. Use whole paisa
+- **Pure function:** the same input always gives the same output. No database, no clock, so it is easy to test
+- **Limits to the millisecond:** test 1 ms before and exactly at the limit
+- **N+1 queries:** one query per train is slow. One query for all trains was about 10 times faster
+- **Cache with an end time (TTL):** save what rarely changes, and calculate what depends on the time
+- **Cache as a helper, not a need:** every Redis problem means "ask the database"
+
+## Task 15 (2026-12-15): search and train pages (P3 subtask 2)
+
+Full explanation: [docs/learn/15-search-pages/explanation.md](learn/15-search-pages/explanation.md)
+
+- **Search in the URL:** reload, back button and shared links work. But check every part, because people can change it
+- **Race condition in the browser:** a slow old answer must never replace a newer one
+- **Derived values:** calculate them from the state, do not save them a second time
+- **`datalist`:** suggestions without a package
+- **`localStorage`:** only for data without secrets, and the text in it may be broken
+- **File names on Windows:** `A.jsx` and `a.js` are the same name there, but not on Linux
+- **Planted bugs test the tests:** one bug was missed at first, so the test was too weak
+- **Day or exact time:** decide it once for every rule. Two right parts can still not fit together
+- **Simulated browser (jsdom):** it draws nothing. Only a real browser finds a seat in the wrong place
+- **`replace: true`:** changes the URL without a new step for the back button

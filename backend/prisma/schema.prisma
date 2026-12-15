@@ -19,7 +19,9 @@ model Station {
   nameEn String
   nameBn String
 
-  stops TrainStop[]
+  stops        TrainStop[]
+  searchesFrom RecentSearch[] @relation("from")
+  searchesTo   RecentSearch[] @relation("to")
 }
 
 /// A train in the timetable, for example 701. A train on one date is a Trip (added later).
@@ -149,6 +151,7 @@ model User {
   refreshTokens RefreshToken[]
   otpCodes      OtpCode[]
   smsLogs       SmsLog[]
+  searches      RecentSearch[]
 }
 
 /// Every refresh adds a new row. The rows of one login share the sessionId.
@@ -214,4 +217,21 @@ model SmsLog {
 
   // "The newest messages of this user"
   @@index([userId, id])
+}
+
+/// The last searches of a logged-in user (BR-35). Each route only once.
+model RecentSearch {
+  id         Int        @id @default(autoincrement())
+  userId     Int
+  fromCode   String
+  toCode     String
+  date       DateTime   @db.Date
+  classCode  CoachClass
+  searchedAt DateTime   @db.Timestamptz(3)
+
+  user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  from Station @relation("from", fields: [fromCode], references: [code], onDelete: Cascade)
+  to   Station @relation("to", fields: [toCode], references: [code], onDelete: Cascade)
+
+  @@unique([userId, fromCode, toCode])
 }

@@ -63,6 +63,45 @@ const CODE_MINUTES = 10;
 /** After this many wrong tries, a code no longer works (BR-01). */
 const CODE_MAX_TRIES = 5;
 
+/** Fare per km of each class, in paisa: 135 = 1.35 taka (BR-23). No other rates exist. */
+const RATES_PAISA_PER_KM = Object.freeze({
+  AC_B: 575,
+  AC_S: 385,
+  SNIGDHA: 320,
+  F_BERTH: 335,
+  F_SEAT: 225,
+  F_CHAIR: 205,
+  S_CHAIR: 165,
+  SHOVAN: 135,
+});
+
+/** A short journey pays for at least this part of the whole route (BR-24). */
+const MIN_DISTANCE_PERCENT = 60;
+
+/** Added to every ticket: 20 taka (BR-23). */
+const SERVICE_CHARGE_PAISA = 2_000;
+
+/** All trains of a day go on sale together at 00:00, this many days before (BR-17). */
+const SALES_OPEN_DAYS = 10;
+
+/** From this moment on, every journey can be booked (BR-17). */
+const OPEN_POOL_HOURS = 48;
+
+/** Online sales end this long before the train leaves the passenger's station (BR-17). */
+const SALES_CLOSE_MINUTES = 30;
+
+/** Only stations in this first part of the route get a quota (BR-19). */
+const QUOTA_CUTOFF_PERCENT = 65;
+
+/**
+ * How long saved answers may be used (BR-30). WHY the timetable is not longer:
+ * after a change, people see the new one at the latest in one hour.
+ */
+const CACHE_SECONDS = Object.freeze({ TIMETABLE: 60 * 60, SEARCH: 30 });
+
+/** How many of the last searches a user sees (BR-35). */
+const RECENT_SEARCHES = 5;
+
 const MINUTE_MS = 60 * 1000;
 
 /** At most "limit" requests in any period of "windowMs" (BR-32). */
@@ -77,16 +116,26 @@ const RATE_LIMITS = Object.freeze({
   CODE_ADDRESS: { name: 'code-address', limit: 5, windowMs: 60 * MINUTE_MS },
   // Tries of the current password by a logged-in user.
   PASSWORD: { name: 'password', limit: 5, windowMs: MINUTE_MS },
+  SEARCH: { name: 'search', limit: 60, windowMs: MINUTE_MS },
 });
 
 module.exports = {
   ACCESS_TOKEN_MINUTES,
+  CACHE_SECONDS,
   COACH_CODES,
   CODE_MAX_TRIES,
   CODE_MINUTES,
   DEFAULT_COACHES,
+  MIN_DISTANCE_PERCENT,
+  OPEN_POOL_HOURS,
+  QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
+  RATES_PAISA_PER_KM,
+  RECENT_SEARCHES,
   REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_DAYS,
+  SALES_CLOSE_MINUTES,
+  SALES_OPEN_DAYS,
+  SERVICE_CHARGE_PAISA,
   TRIP_DAYS,
 };

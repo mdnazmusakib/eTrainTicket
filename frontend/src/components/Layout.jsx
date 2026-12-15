@@ -11,6 +11,9 @@ export default function Layout() {
           <Link to="/" className="mr-auto text-xl font-bold">
             eTrainTicket
           </Link>
+          <Link to="/trains" className="underline">
+            Train information
+          </Link>
           <UserMenu />
         </div>
       </header>

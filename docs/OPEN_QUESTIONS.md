@@ -115,7 +115,7 @@ Reply with the question number and your choice, for example "Q-09: B" or "Q-09: 
 - Sales open "10 days prior": at 00:00 of day D-10, or 10 × 24 h before the departure time?
 - Open pool "exactly 48 hours before departure": departure from the train's origin, or from the passenger's boarding station? The document also says "Day 10 to Day 2", which can mean calendar days.
 - **Recommendation:** both counted from the train's departure time at its origin: open = departure − 10 days, pool = departure − 48 h.
-- ✅ **APPROVED (2026-12-11):** Sakib approved the recommendation above exactly as written. Recorded in BUSINESS_RULES.md.
+- ✅ **APPROVED (2026-12-11):** Sakib approved the recommendation above exactly as written. Recorded in BUSINESS_RULES.md. **Changed on 2026-12-15:** the sale opens at 00:00 of the day (BR-17).
 
 **Q-18 · Missing rule · R7.3** Quota formula details:
 - Quota share = station's distance to terminal ÷ sum of all eligible stations' distances to terminal?

@@ -2,10 +2,18 @@ const express = require('express');
 
 const { createApp } = require('../../src/app');
 const { loadEnv } = require('../../src/config/loadEnv');
+const {
+  seedReferenceData,
+} = require('../../src/services/seedReferenceData.service');
 const { seedAdmin } = require('../../src/services/seedAdmin.service');
+const { NO_CACHE } = require('./cacheStores');
+const { generateTrips } = require('../../src/services/tripGeneration.service');
 const migrateTestDatabase = require('./migrateTestDatabase');
 const { JWT_SECRET } = require('./testApp');
-const { createTestClient } = require('./testDatabase');
+const { clearReferenceData, createTestClient } = require('./testDatabase');
+const { FIVE_TRAINS } = require('./testTrains');
+
+const stations = require('../../../data/stations.json');
 
 const PORT = 3100;
 
@@ -38,6 +46,9 @@ async function startE2eServer() {
   const prisma = createTestClient();
   await prisma.user.deleteMany();
   await seedAdmin(prisma, ADMIN);
+  await clearReferenceData(prisma);
+  await seedReferenceData(prisma, { stations, trains: FIVE_TRAINS });
+  await generateTrips(prisma, new Date());
 
   const mails = [];
   const app = express();
@@ -50,6 +61,7 @@ async function startE2eServer() {
       jwtSecret: JWT_SECRET,
       mailer: { send: async (mail) => mails.push(mail) },
       windowStore: NO_LIMITS,
+      cacheStore: NO_CACHE,
     }),
   );
 

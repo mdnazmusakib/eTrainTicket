@@ -4,6 +4,7 @@ const { loadEnv } = require('./config/loadEnv');
 const { createMailer } = require('./lib/mailer');
 const { createPrismaClient } = require('./lib/prisma');
 const { connectRedis } = require('./lib/redis');
+const { createRedisCacheStore } = require('./lib/redisCacheStore');
 const { createRedisWindowStore } = require('./lib/redisWindowStore');
 
 loadEnv();
@@ -11,14 +12,13 @@ const { port, databaseUrl, jwtSecret, redisUrl, smtp } = readServerSettings(
   process.env,
 );
 
+const redis = connectRedis(redisUrl);
 const app = createApp({
   prisma: createPrismaClient(databaseUrl),
   jwtSecret,
   mailer: createMailer(smtp),
-  windowStore: createRedisWindowStore(
-    connectRedis(redisUrl),
-    'etrain:rate-limit:',
-  ),
+  windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
+  cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
 });
 
 app.listen(port, (error) => {

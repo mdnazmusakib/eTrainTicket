@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import HomePage from './HomePage';
+import BackendStatus from './BackendStatus';
 
 // Tests must not need a running backend, so a fake fetch decides every answer.
 const realFetch = global.fetch;
@@ -13,7 +13,7 @@ afterEach(() => {
   global.fetch = realFetch;
 });
 
-describe('HomePage backend status', () => {
+describe('BackendStatus', () => {
   it('shows "checking" first, then "online" when the backend answers ok', async () => {
     // Arrange
     global.fetch.mockResolvedValue({
@@ -23,7 +23,7 @@ describe('HomePage backend status', () => {
     });
 
     // Act
-    render(<HomePage />);
+    render(<BackendStatus />);
 
     // Assert
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -38,7 +38,7 @@ describe('HomePage backend status', () => {
     global.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
     // Act
-    render(<HomePage />);
+    render(<BackendStatus />);
 
     // Assert
     expect(await screen.findByText('Backend: offline')).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('HomePage backend status', () => {
     });
 
     // Act
-    render(<HomePage />);
+    render(<BackendStatus />);
 
     // Assert
     expect(await screen.findByText('Backend: offline')).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('HomePage backend status', () => {
     });
 
     // Act
-    render(<HomePage />);
+    render(<BackendStatus />);
 
     // Assert
     expect(await screen.findByText('Backend: offline')).toBeInTheDocument();

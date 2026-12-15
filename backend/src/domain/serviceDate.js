@@ -46,14 +46,19 @@ function runsOnDate(offDay, serviceDate) {
 }
 
 /**
+ * Turns a time of the timetable into an exact moment.
+ *
  * @param {ServiceDate} serviceDate
- * @param {number} departMin minutes after midnight in Bangladesh, for example 420 = 07:00
- * @returns {Date} the exact moment of departure
+ * @param {number} minutes after midnight in Bangladesh, for example 420 = 07:00
+ * @param {number} [dayOffset] 1 = on the day after the service date
+ * @returns {Date}
  */
-function toDepartureMoment(serviceDate, departMin) {
+function toMoment(serviceDate, minutes, dayOffset = 0) {
   return new Date(
-    serviceDate.getTime() + departMin * MS_PER_MINUTE - DHAKA_OFFSET_MS,
+    addDays(serviceDate, dayOffset).getTime() +
+      minutes * MS_PER_MINUTE -
+      DHAKA_OFFSET_MS,
   );
 }
 
-module.exports = { addDays, runsOnDate, toDepartureMoment, toServiceDate };
+module.exports = { addDays, runsOnDate, toMoment, toServiceDate };

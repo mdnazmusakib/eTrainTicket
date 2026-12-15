@@ -28,4 +28,75 @@ async function insertCoaches(tx, coaches) {
   return count;
 }
 
-module.exports = { insertCoaches, insertNewTrips };
+/**
+ * Finds the trips of some dates whose train stops at all of these stations, in
+ * any order. One query for everything, not one query per train.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {{ stationCodes: string[], serviceDates: Date[] }} filter
+ */
+function findTripsWithStops(db, { stationCodes, serviceDates }) {
+  return db.trip.findMany({
+    where: {
+      serviceDate: { in: serviceDates },
+      AND: stationCodes.map((code) => ({
+        train: { stops: { some: { station: { code } } } },
+      })),
+    },
+    select: {
+      id: true,
+      serviceDate: true,
+      departureAt: true,
+      train: {
+        select: {
+          number: true,
+          nameEn: true,
+          nameBn: true,
+          stops: {
+            orderBy: { stopIndex: 'asc' },
+            select: {
+              km: true,
+              arriveMin: true,
+              arriveDayOffset: true,
+              departMin: true,
+              departDayOffset: true,
+              station: { select: { code: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Adds up the seats of all coaches, for each trip and class.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number[]} tripIds
+ * @returns {Promise<Map<number, { code: string, seatCount: number }[]>>} by trip id, always in the same class order
+ */
+async function countSeatsByClass(db, tripIds) {
+  const groups = await db.coach.groupBy({
+    by: ['tripId', 'classCode'],
+    where: { tripId: { in: tripIds } },
+    orderBy: { classCode: 'asc' },
+    _sum: { seatCount: true },
+  });
+
+  const classesByTrip = new Map(tripIds.map((id) => [id, []]));
+  for (const { tripId, classCode, _sum } of groups) {
+    classesByTrip
+      .get(tripId)
+      .push({ code: classCode, seatCount: _sum.seatCount });
+  }
+
+  return classesByTrip;
+}
+
+module.exports = {
+  countSeatsByClass,
+  findTripsWithStops,
+  insertCoaches,
+  insertNewTrips,
+};

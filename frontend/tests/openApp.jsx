@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '../src/context/AuthContext';
 import AppRoutes from '../src/routes/AppRoutes';
 import { fakeBackend } from './fakeBackend';
+import { travelRoutes } from './travelData';
 
 /** A fictional user, as the backend sends it. */
 export const RAHIM = {
@@ -32,7 +33,11 @@ export const asUser = (user) => ({ 'POST /auth/refresh': () => session(user) });
 
 /** Opens the whole app at this URL, with a fake backend. */
 export function open(url, routes) {
-  fakeBackend({ 'GET /health': () => [200, { status: 'ok' }], ...routes });
+  fakeBackend({
+    'GET /health': () => [200, { status: 'ok' }],
+    ...travelRoutes,
+    ...routes,
+  });
   render(
     <MemoryRouter initialEntries={[url]}>
       <AuthProvider>

@@ -18,6 +18,7 @@ describe('coach classes (R6.1)', () => {
     (code, displayName, isAirConditioned, hasBerths) => {
       expect(getCoachClass(code)).toEqual({
         displayName,
+        description: expect.stringMatching(/\.$/),
         isAirConditioned,
         hasBerths,
       });

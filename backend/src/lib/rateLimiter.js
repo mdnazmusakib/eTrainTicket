@@ -1,4 +1,5 @@
 const { TooManyRequestsError } = require('./errors');
+const { withTimeout } = require('./withTimeout');
 
 /**
  * @typedef {object} Rule
@@ -16,20 +17,6 @@ const { TooManyRequestsError } = require('./errors');
  *   returns 0 when the request is allowed, or else how many milliseconds to wait
  * @property {(key: string) => Promise<unknown>} clear forgets all requests of one key
  */
-
-/** Rejects when the work takes too long. */
-async function withTimeout(work, ms) {
-  let timer;
-  const timeout = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms);
-  });
-
-  try {
-    return await Promise.race([work, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * Creates the rate limiter (R15.1, BR-32).

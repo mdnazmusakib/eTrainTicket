@@ -24,4 +24,24 @@ function parseStopTime(text) {
   };
 }
 
-module.exports = { STOP_TIME_PATTERN, parseStopTime };
+/**
+ * The way back: numbers from the database as a timetable time.
+ *
+ * @example formatStopTime(28, 1) // '00:28+1'
+ *
+ * @param {number | null} minutes after midnight
+ * @param {number | null} dayOffset 1 = the next day
+ * @returns {string | null} null when there is no time, for example the arrival at the origin
+ */
+function formatStopTime(minutes, dayOffset) {
+  if (minutes === null) {
+    return null;
+  }
+
+  const twoDigits = (number) => String(number).padStart(2, '0');
+  const time = `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
+
+  return dayOffset ? `${time}+1` : time;
+}
+
+module.exports = { STOP_TIME_PATTERN, formatStopTime, parseStopTime };

@@ -8,7 +8,7 @@ A train e-ticketing website for Bangladesh, built step by step as a full-stack l
 
 ## Status
 
-The project foundation is being finished. The site currently shows a home page that checks whether the backend is running. Search, seat booking, payment and tickets come in later phases: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+You can create an account, verify the email, log in, and change your profile. The admin can give roles. You can search trains by route, date and class, and see fares, free seats and timetables. Seat booking, payment and tickets come in later phases: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
 
 |                      |                    |
 | -------------------- | ------------------ |
@@ -17,12 +17,12 @@ The project foundation is being finished. The site currently shows a home page t
 
 ## Tech stack
 
-|              | In use now                                         | Planned                                          |
-| ------------ | -------------------------------------------------- | ------------------------------------------------ |
-| Backend      | Node.js, Express, Prisma, PostgreSQL, Zod          | Supabase (hosted PostgreSQL), Redis, JWT, bcrypt |
-| Frontend     | React, Vite, Tailwind CSS, React Router            |                                                  |
-| Tests        | Jest, Supertest, React Testing Library, Playwright | Concurrency and load tests                       |
-| Code quality | ESLint, Prettier, GitHub Actions                   | Automatic deployment                             |
+|              | In use now                                                        | Planned                      |
+| ------------ | ----------------------------------------------------------------- | ---------------------------- |
+| Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt      | Supabase (hosted PostgreSQL) |
+| Frontend     | React, Vite, Tailwind CSS, React Router                           |                              |
+| Tests        | Jest, Supertest, React Testing Library, Playwright                | Load tests                   |
+| Code quality | ESLint, Prettier, GitHub Actions                                  | Automatic deployment         |
 
 Everything is written in JavaScript.
 
@@ -108,6 +108,8 @@ Run these inside `backend/`, `frontend/` or `e2e/`:
 | `npm run lint`         | Looks for likely mistakes     |
 | `npm run format:check` | Checks the code layout        |
 | `npm run format`       | Fixes the code layout         |
+
+In `backend/`, `npm run test:redis` runs the Redis tests with the Redis address from your `.env`.
 
 In `backend/`, `npm test` also needs the `etrain_test` database and **empties its tables**. `npm run test:unit` needs no database. `npm run test:redis` runs the rate limit tests on the Redis in `.env`; it deletes only its own keys.
 
