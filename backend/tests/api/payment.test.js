@@ -206,6 +206,16 @@ describe('payment (R10)', () => {
       );
     });
 
+    it('starts nothing for the booking of another user', async () => {
+      const booking = await hold(rahim);
+
+      expect((await start(karim, booking)).status).toBe(404);
+
+      // The answer alone is not enough: something could happen silently.
+      expect(await prisma.payment.count()).toBe(0);
+      expect((await read(rahim, booking)).status).toBe('HELD');
+    });
+
     it('hides the payment of another user, also with their key', async () => {
       const booking = await hold(rahim);
       const key = randomUUID();

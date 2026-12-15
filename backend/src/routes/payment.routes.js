@@ -41,7 +41,7 @@ function createPaymentRoutes({ paymentService }) {
   // The server of the payment company sends a message (IPN). After an error, it
   // may send it again.
   router.post('/:tranId/message', async (req, res) => {
-    if (!(await paymentService.settle(req.params.tranId))) {
+    if (!(await paymentService.receiveMessage(req.params.tranId))) {
       throw new NotFoundError('There is no such payment.');
     }
     res.json({ isReceived: true });

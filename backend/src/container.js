@@ -117,6 +117,7 @@ function createServices({
     bookingLifecycle,
     gateways: paymentGateways,
     events,
+    rateLimiter,
     now,
   });
   const seatMapService = createSeatMapService({

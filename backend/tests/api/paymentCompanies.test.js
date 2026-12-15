@@ -395,6 +395,16 @@ describe('paying with a real company, from the click to the ticket (R10)', () =>
       expect((await read(booking)).status).toBe('CONFIRMED');
     });
 
+    it('gives no ticket when less money was received than ordered', async () => {
+      const { booking, tranId } = await holdAndStart('SHURJOPAY');
+      shurjopay.finish(tranId, '1000', { recived_amount: '1.0000' });
+
+      await comeBack(tranId, 'success');
+
+      expect((await read(booking)).status).toBe('PENDING_PAYMENT');
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('is wrong'));
+    });
+
     it('does not take the money of another payment', async () => {
       const { booking, tranId } = await holdAndStart('SHURJOPAY');
       shurjopay.finish(tranId, '1000', { customer_order_id: 'other' });
@@ -505,6 +515,44 @@ describe('paying with a real company, from the click to the ticket (R10)', () =>
 
       expect(status).toBe(404);
       expect((await read(booking)).payment).toBe('PENDING');
+    });
+  });
+
+  describe('too many messages for one payment (R15.2)', () => {
+    const countQuestions = () => fake.calls.length;
+
+    it('asks the company at most 10 times per minute', async () => {
+      const { tranId } = await holdAndStart();
+      for (let i = 0; i < 10; i += 1) {
+        expect((await sendMessage(tranId)).status).toBe(200);
+      }
+      const before = countQuestions();
+
+      expect((await sendMessage(tranId)).status).toBe(429);
+      // The browser of an honest user never sees an error page.
+      expect((await comeBack(tranId, 'success')).status).toBe(303);
+
+      expect(countQuestions()).toBe(before);
+    });
+
+    it('still finds the money with the job', async () => {
+      const { booking, tranId } = await holdAndStart();
+      for (let i = 0; i < 11; i += 1) await sendMessage(tranId);
+      fake.addTry(tranId);
+      waitMs(MINUTE);
+
+      await runJob();
+
+      expect((await read(booking)).status).toBe('CONFIRMED');
+    });
+
+    it('does not slow down the payment of another user', async () => {
+      const first = await holdAndStart();
+      for (let i = 0; i < 11; i += 1) await sendMessage(first.tranId);
+      await comeBack(first.tranId, 'cancelled');
+      const second = await startPayment(first.booking, 'SHURJOPAY');
+
+      expect((await sendMessage(second.tranId)).status).toBe(200);
     });
   });
 

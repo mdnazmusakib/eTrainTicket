@@ -102,8 +102,17 @@ describe('the adapter for shurjoPay (R10.1, R10.4)', () => {
 
     it('passes on the amount and the number that shurjoPay knows', async () => {
       expect(
-        await find('1000', { amount: '10.0000', customer_order_id: 'other' }),
+        await find('1000', {
+          recived_amount: '10.0000',
+          customer_order_id: 'other',
+        }),
       ).toMatchObject({ amountPaisa: 1_000, tranId: 'other' });
+    });
+
+    it('never takes the ordered amount for the received one', async () => {
+      const { amountPaisa } = await find('1000', { recived_amount: null });
+
+      expect(amountPaisa).toBeNaN();
     });
 
     it('fails for a number that shurjoPay does not know', async () => {
@@ -146,7 +155,25 @@ describe('the adapter for shurjoPay (R10.1, R10.4)', () => {
       ).rejects.toThrow('Unauthorized');
     });
 
-    it('never sends the user to the website of somebody else', async () => {
+    it.each([
+      'https://evil.example/',
+      // Right company, but everybody on the way could read the card number.
+      'http://sandbox.securepay.shurjopayment.com/',
+    ])('never sends the user to %s', async (checkoutUrl) => {
+      const {
+        createCompanyApi,
+      } = require('../../src/adapters/payment/companyApi');
+      const { checkPage } = createCompanyApi({
+        company: 'shurjoPay',
+        baseUrl: 'https://sandbox.shurjopayment.com',
+        domain: 'shurjopayment.com',
+        timeoutMs: 300,
+      });
+
+      expect(() => checkPage(checkoutUrl)).toThrow('not a safe page');
+    });
+
+    it('checks the page that shurjoPay answers with', async () => {
       let calls = 0;
       fake.failWith((res) => {
         calls += 1;
@@ -160,7 +187,7 @@ describe('the adapter for shurjoPay (R10.1, R10.4)', () => {
       });
 
       await expect(gateway.createSession(SESSION)).rejects.toThrow(
-        'not a page',
+        'not a safe page',
       );
     });
   });

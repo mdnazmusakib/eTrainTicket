@@ -263,3 +263,5 @@ Full explanation: [docs/learn/20-payment-companies/explanation.md](learn/20-paym
 - **Fake server in tests:** a small real HTTP server finds wrong addresses and field names. A mock of `fetch` does not
 - **IPN:** a message from server to server. It cannot reach `localhost`
 - **Send little personal data:** only what is required, never the NID, never into logs
+- **Never trust the browser:** the server takes the price from its own database, so a changed price in the browser has no effect ([security review](qa/P5-payment-security-review.md))
+- **Rules in code, secrets in `.env`:** rules are the same everywhere and checked by tests

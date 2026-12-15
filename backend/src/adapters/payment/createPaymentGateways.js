@@ -18,6 +18,9 @@ const { createTestGateway } = require('./testGateway');
  */
 function createPaymentGateways({ settings, now, isProduction }) {
   const { sslcommerz, shurjopay, websiteUrl } = settings;
+  // WHY two signs: if somebody forgets NODE_ENV on the server, everybody could
+  // get tickets without money.
+  const isOnline = isProduction || new URL(websiteUrl).hostname !== 'localhost';
   const gateways = {
     ...(sslcommerz && {
       SSLCOMMERZ: createSslcommerzGateway({ ...sslcommerz, websiteUrl }),
@@ -26,7 +29,7 @@ function createPaymentGateways({ settings, now, isProduction }) {
       SHURJOPAY: createShurjopayGateway({ ...shurjopay, websiteUrl }),
     }),
     // It gives tickets without money, so never on the internet.
-    ...(!isProduction && { TEST: createTestGateway({ now, isProduction }) }),
+    ...(!isOnline && { TEST: createTestGateway({ now, isProduction }) }),
   };
 
   if (Object.keys(gateways).length === 0) {

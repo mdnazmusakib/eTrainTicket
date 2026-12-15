@@ -40,6 +40,13 @@ describe('createPaymentGateways (R10.1)', () => {
     expect(list({})).toEqual(['TEST']);
   });
 
+  it('never offers the test page online, also without NODE_ENV', () => {
+    const online = { websiteUrl: 'https://etrain.example.com' };
+
+    expect(list({ ...online, shurjopay })).toEqual(['SHURJOPAY']);
+    expect(() => list(online)).toThrow('There is no payment company');
+  });
+
   it('never offers the test page in production', () => {
     expect(list({ sslcommerz }, true)).toEqual(['SSLCOMMERZ']);
     expect(() => list({}, true)).toThrow('There is no payment company');

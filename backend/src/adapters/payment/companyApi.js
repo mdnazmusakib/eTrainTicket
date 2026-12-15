@@ -45,12 +45,14 @@ function createCompanyApi({ company, baseUrl, domain, timeoutMs }) {
 
   /** We send our users there, so it must really be a page of this company. */
   function checkPage(pageUrl) {
-    const { hostname } = new URL(pageUrl);
-    if (
-      hostname !== new URL(baseUrl).hostname &&
-      !hostname.endsWith(`.${domain}`)
-    ) {
-      throw new Error(`This is not a page of ${company}.`);
+    const page = new URL(pageUrl);
+    const api = new URL(baseUrl);
+    const isTheirs =
+      page.hostname === api.hostname || page.hostname.endsWith(`.${domain}`);
+
+    // The same protocol: card numbers must never travel without HTTPS.
+    if (!isTheirs || page.protocol !== api.protocol) {
+      throw new Error(`This is not a safe page of ${company}.`);
     }
     return pageUrl;
   }

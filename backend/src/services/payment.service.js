@@ -6,11 +6,13 @@ const {
   PAYMENT_CLOSE_MINUTES,
   PAYMENT_EXTRA_MINUTES,
   PAYMENT_RECHECK_HOURS,
+  RATE_LIMITS,
 } = require('../config/business');
 const {
   ConflictError,
   PaymentNotStartedError,
   SeatsGoneError,
+  TooManyRequestsError,
   ValidationError,
 } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
@@ -59,6 +61,7 @@ const getClosingTime = ({ expiresAt }) =>
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('../adapters/payment/createPaymentGateways').createPaymentGateways>} needs.gateways by the name of the company
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
+ * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} needs.rateLimiter
  * @param {() => Date} needs.now
  */
 function createPaymentService({
@@ -66,6 +69,7 @@ function createPaymentService({
   bookingLifecycle,
   gateways,
   events,
+  rateLimiter,
   now,
 }) {
   /** @returns {string[]} the companies that the user can choose, the suggestion first */
@@ -414,6 +418,25 @@ function createPaymentService({
   }
 
   /**
+   * A message has come from outside. Nobody is logged in there, so we ask the
+   * company only some times per minute. The job does not need a message.
+   *
+   * @param {string} tranId
+   * @returns {Promise<string | null>} like settle()
+   * @throws {TooManyRequestsError}
+   */
+  async function receiveMessage(tranId) {
+    const payment = await paymentRepository.findByTranId(prisma, tranId);
+    if (!payment) {
+      return null;
+    }
+    // WHY for the payment and not for the IP address: all messages of a company
+    // come from one address, and many phones share one, too.
+    await rateLimiter.hit(RATE_LIMITS.PAYMENT_RESULT, `payment:${payment.id}`);
+    return settle(tranId);
+  }
+
+  /**
    * The browser of the user is back from the payment company.
    *
    * @param {string} tranId
@@ -426,13 +449,15 @@ function createPaymentService({
       return null;
     }
     try {
-      const status = await settle(tranId);
+      const status = await receiveMessage(tranId);
       if (hasGivenUp && status === 'NOT_TRIED') {
         await endWithoutMoney(payment, 'CANCELLED');
       }
     } catch (error) {
       // The user must not see an error page now. The job asks again.
-      console.error(`Payment ${tranId} was not checked:`, error);
+      if (!(error instanceof TooManyRequestsError)) {
+        console.error(`Payment ${tranId} was not checked:`, error);
+      }
     }
     return payment.bookingId;
   }
@@ -477,7 +502,14 @@ function createPaymentService({
     }
   }
 
-  return { checkOpenPayments, finishReturn, listProviders, settle, start };
+  return {
+    checkOpenPayments,
+    finishReturn,
+    listProviders,
+    receiveMessage,
+    settle,
+    start,
+  };
 }
 
 module.exports = { createPaymentService };

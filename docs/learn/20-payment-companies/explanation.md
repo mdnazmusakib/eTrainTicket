@@ -94,13 +94,13 @@ The beginner versions are in `beginner/`. Both pass the same tests (SSLCommerz 2
 | File | Lines | What |
 |---|---|---|
 | `backend/src/adapters/payment/companyApi.js` (new) | 20, 38, 47 | `ask`: HTTP with a time limit. `check`: the answer has the right form. `checkPage`: really a page of this company |
-| | 62, 68, 76 | `toPaisa`, `NO_ADDRESS`, `getAddresses` |
+| | 64, 70, 78 | `toPaisa`, `NO_ADDRESS`, `getAddresses` |
 | `backend/src/adapters/payment/sslcommerz.js` (new) | 17, 89, 135 | Table of the results, `createSession`, `findResult` |
-| `backend/src/adapters/payment/shurjopay.js` (new) | 17, 87, 93, 130 | Table of the codes, `logIn`, `createSession`, `findResult` |
+| `backend/src/adapters/payment/shurjopay.js` (new) | 17, 91, 97, 134 | Table of the codes, `logIn`, `createSession`, `findResult` |
 | `backend/src/adapters/payment/createPaymentGateways.js` (new) | 19 | Only companies with settings. The test page never in production |
-| `backend/src/services/payment.service.js` | 72, 75 | List of the companies, and asking the company of this payment |
-| | 127, 227 | No second page while the first one may be paid. Leaving a company |
-| | 359, 423, 441 | Risky money goes back. The browser is back. The job |
+| `backend/src/services/payment.service.js` | 76, 79 | List of the companies, and asking the company of this payment |
+| | 131, 231 | No second page while the first one may be paid. Leaving a company |
+| | 363, 428, 446, 466 | Risky money goes back. A message from outside, with a limit. The browser is back. The job |
 | `backend/src/routes/payment.routes.js` (new) | 22, 28, 43 | List, return of the browser, message of the company |
 | `backend/src/config/env.js` | 12, 42, 48 | Only sandbox addresses. All lines of a company, or none |
 | `backend/src/repositories/payment.repository.js` | 38, 67, 90 | Open payment elsewhere, payments to check, data for the company |
@@ -122,7 +122,16 @@ The beginner versions are in `beginner/`. Both pass the same tests (SSLCommerz 2
 - **The browser test** had waited for the words "TEST PAGE". Our new choice "Test page" was the same text for Playwright, so the test was too early. Now it waits for the whole sentence.
 - **Not tested with the real company:** SSLCommerz, because its sandbox was down. Its adapter follows the official documentation, version 4.
 
-## 10. Questions to check yourself
+## 10. After the security review (2026-12-15)
+
+Four places became stronger. All attacks and reasons: [P5-payment-security-review.md](../../qa/P5-payment-security-review.md).
+
+- Compare the money that was **received**, not the money that was ordered.
+- An address without login needs a limit, when it makes our server work for others.
+- A dangerous thing (the test page) must not depend on one setting that somebody can forget.
+- A test for "not allowed" must also look into the database, not only at the answer.
+
+## 11. Questions to check yourself
 
 1. Why do we ask the company, although the browser came back to `/return/success`?
 2. Why must the website make a **new** key when you choose another company?

@@ -167,6 +167,8 @@ const RATE_LIMITS = Object.freeze({
   },
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
   PAYMENT: { name: 'payment', limit: 10, windowMs: MINUTE_MS },
+  // For one payment: how often a message or a browser makes us ask the company.
+  PAYMENT_RESULT: { name: 'payment-result', limit: 10, windowMs: MINUTE_MS },
 });
 
 /** One user can have this many seat pages open at the same time (BR-32). */

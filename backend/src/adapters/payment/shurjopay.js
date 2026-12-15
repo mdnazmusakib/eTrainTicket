@@ -34,8 +34,12 @@ const orderAnswer = z.tuple([
     order_id: z.string().min(1),
     customer_order_id: z.string(),
     sp_code: z.coerce.string(),
-    // Text like "916.5000"
-    amount: z.string().regex(/^\d+\.\d+$/),
+    // Text like "916.5000", and null before somebody pays. The name really has
+    // this spelling. WHY not "amount": that is only what we asked for.
+    recived_amount: z
+      .string()
+      .regex(/^\d+\.\d+$/)
+      .nullish(),
     currency: z.string(),
   }),
 ]);
@@ -140,11 +144,13 @@ function createShurjopayGateway({
     if (status !== 'PAID') {
       return { status };
     }
+    // Without it, we get NaN. It is never equal to our price, so nobody gets a
+    // ticket, and the log reports it.
     return {
       status,
       tranId: order.customer_order_id,
       valId: order.order_id,
-      amountPaisa: toPaisa(order.amount),
+      amountPaisa: toPaisa(order.recived_amount ?? NaN),
       currency: order.currency,
       isRisky: false,
     };
