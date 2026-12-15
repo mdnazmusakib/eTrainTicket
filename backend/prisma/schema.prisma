@@ -360,14 +360,27 @@ enum PaymentStatus {
   REFUNDED
 }
 
+/// The company that takes the money. The user chooses it.
+enum PaymentProvider {
+  /// Our own test page, without money. Never in production.
+  TEST
+  SSLCOMMERZ
+  SHURJOPAY
+}
+
 /// One try to pay for a booking (R10).
 model Payment {
   id             Int           @id @default(autoincrement())
   bookingId      Int
   /// From the page of the user. The same key always means the same payment (R10.3).
   idempotencyKey String
+  /// Who takes the money. We must ask the same company about the result.
+  provider       PaymentProvider
   /// Our number, for the payment service.
   tranId         String        @unique
+  /// The number that the company gave this payment at the start. shurjoPay only
+  /// knows this one. Empty until the company has answered.
+  reference      String?
   /// The number of the payment service, known after the money has come. Unique,
   /// so one payment there can never pay for two bookings here.
   valId          String?       @unique
@@ -395,6 +408,8 @@ enum RefundReason {
   RELEASED
   /// Another payment has already paid for this booking.
   SECOND_PAYMENT
+  /// The payment company says that the card may be stolen.
+  RISKY_PAYMENT
 }
 
 /// Money that goes back to the user (BR-11). The payout comes in P7.

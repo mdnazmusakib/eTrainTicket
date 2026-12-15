@@ -60,7 +60,9 @@ describe('payment (R10)', () => {
     return body.booking;
   }
   const start = (user, { id }, key = randomUUID()) =>
-    call('post', `/${id}/payments`, user).set('Idempotency-Key', key);
+    call('post', `/${id}/payments`, user)
+      .set('Idempotency-Key', key)
+      .send({ provider: 'TEST' });
   const release = (user, { id }) => call('post', `/${id}/release`, user);
   const read = async (user, { id }) =>
     (await call('get', `/${id}`, user)).body.booking;
@@ -90,11 +92,11 @@ describe('payment (R10)', () => {
   }
   /** The payment service gives this answer from now on. */
   const answerWith = (change) => {
-    const { findResult } = services.paymentGateway;
+    const { findResult } = services.paymentGateways.TEST;
     return jest
-      .spyOn(services.paymentGateway, 'findResult')
-      .mockImplementation(async (tranId) => ({
-        ...(await findResult(tranId)),
+      .spyOn(services.paymentGateways.TEST, 'findResult')
+      .mockImplementation(async (payment) => ({
+        ...(await findResult(payment)),
         ...change,
       }));
   };
@@ -189,7 +191,11 @@ describe('payment (R10)', () => {
 
     it('needs a key, and refuses strange ones', async () => {
       const booking = await hold(rahim);
-      const without = await call('post', `/${booking.id}/payments`, rahim);
+      const without = await call('post', `/${booking.id}/payments`, rahim).send(
+        {
+          provider: 'TEST',
+        },
+      );
 
       expectRefused(without, 'INVALID_INPUT', 400);
       expectRefused(await start(rahim, booking, 'short'), 'INVALID_INPUT', 400);
@@ -219,7 +225,7 @@ describe('payment (R10)', () => {
     it('gives the seats back to the user when the payment service is broken', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => {});
       const broken = jest
-        .spyOn(services.paymentGateway, 'createSession')
+        .spyOn(services.paymentGateways.TEST, 'createSession')
         .mockRejectedValue(new Error('simulated'));
       const booking = await hold(rahim);
 
@@ -317,7 +323,7 @@ describe('payment (R10)', () => {
     it('10 equal confirmations at the same moment confirm once', async () => {
       const booking = await hold(rahim);
       const tranId = await startPayment(rahim, booking);
-      services.paymentGateway.finish(tranId, 'PAY');
+      services.paymentGateways.TEST.finish(tranId, 'PAY');
 
       await Promise.all(
         Array.from({ length: 10 }, () =>
@@ -564,7 +570,7 @@ describe('payment (R10)', () => {
     it('finds money that nobody has told us about', async () => {
       const booking = await hold(rahim);
       const tranId = await startPayment(rahim, booking);
-      services.paymentGateway.finish(tranId, 'PAY');
+      services.paymentGateways.TEST.finish(tranId, 'PAY');
 
       waitMs(MINUTE - 1);
       await runJob();
@@ -619,10 +625,13 @@ describe('payment (R10)', () => {
       jest.spyOn(console, 'error').mockImplementation(() => {});
       const [mine, other] = [await hold(rahim), await hold(karim, [2])];
       const broken = await startPayment(rahim, mine);
-      services.paymentGateway.finish(await startPayment(karim, other), 'PAY');
-      const { findResult } = services.paymentGateway;
+      services.paymentGateways.TEST.finish(
+        await startPayment(karim, other),
+        'PAY',
+      );
+      const { findResult } = services.paymentGateways.TEST;
       jest
-        .spyOn(services.paymentGateway, 'findResult')
+        .spyOn(services.paymentGateways.TEST, 'findResult')
         .mockImplementation(async (tranId) => {
           if (tranId === broken) throw new Error('simulated');
           return findResult(tranId);
@@ -695,7 +704,7 @@ describe('payment (R10)', () => {
     it('does not stop a user whose money came too late', async () => {
       const booking = await hold(rahim);
       const tranId = await startPayment(rahim, booking);
-      services.paymentGateway.finish(tranId, 'PAY');
+      services.paymentGateways.TEST.finish(tranId, 'PAY');
       waitMs(10 * MINUTE);
       await hold(karim);
       expectRefused(await tryHold(rahim, [2]), 'MUST_WAIT');
@@ -708,7 +717,7 @@ describe('payment (R10)', () => {
     it('does not stop a user when our payment service was broken', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => {});
       jest
-        .spyOn(services.paymentGateway, 'createSession')
+        .spyOn(services.paymentGateways.TEST, 'createSession')
         .mockRejectedValue(new Error('simulated'));
       const booking = await hold(rahim);
       await start(rahim, booking);
@@ -737,6 +746,7 @@ describe('payment (R10)', () => {
         data: {
           bookingId: booking.id,
           idempotencyKey: randomUUID(),
+          provider: 'TEST',
           tranId: 'second',
           valId: 'second',
           amountPaisa: 100,

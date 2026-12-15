@@ -24,7 +24,7 @@ flowchart LR
 
   DB[("PostgreSQL on Supabase<br/>source of truth")]
   REDIS[("Redis: Upstash<br/>cache, rate limits, first-gate lock")]
-  PAY["SSLCommerz sandbox"]
+  PAY["SSLCommerz and shurjoPay sandboxes"]
   MAIL["SMTP: Ethereal (dev) / Brevo (demo)"]
 
   FE --> STATIC
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ## 4. Sequence: payment
 
-Part 1 of P5 uses our own test page as the payment service. Part 2 puts SSLCommerz in its place. The picture stays the same.
+The user chooses the payment company: SSLCommerz, shurjoPay, or in development our own test page. The picture is the same for all.
 
 ```mermaid
 sequenceDiagram
@@ -134,17 +134,17 @@ sequenceDiagram
   participant B as Browser
   participant API as Booking API
   participant P as PaymentService
-  participant G as Payment service
+  participant G as Payment company
   participant DB as PostgreSQL
 
-  B->>API: POST /api/bookings/:id/payments (Idempotency-Key)
-  API->>P: start(userId, bookingId, key)
-  P->>DB: lock booking, HELD → PENDING_PAYMENT, save Payment(tranId)
+  B->>API: POST /api/bookings/:id/payments (Idempotency-Key, provider)
+  API->>P: start(userId, bookingId, key, provider)
+  P->>DB: lock booking, HELD → PENDING_PAYMENT, save Payment(tranId, provider)
   P->>G: createSession(payment)
-  G-->>P: address of the payment page
+  G-->>P: address of the payment page, number of the company
   P-->>B: { paymentUrl }
   B->>G: pays on the payment page (closes 1 minute before the end)
-  G->>P: message "look at tranId" → settle(tranId)
+  G->>P: message, or the browser comes back → settle(tranId)
   P->>G: findResult(tranId)
   G-->>P: result, tranId, amount, currency
   alt paid, and everything is the same as in our Payment

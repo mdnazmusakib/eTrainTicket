@@ -5,11 +5,13 @@ const {
   PAYMENT_CHECK_HOURS,
   PAYMENT_CLOSE_MINUTES,
   PAYMENT_EXTRA_MINUTES,
+  PAYMENT_RECHECK_HOURS,
 } = require('../config/business');
 const {
   ConflictError,
   PaymentNotStartedError,
   SeatsGoneError,
+  ValidationError,
 } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
@@ -18,8 +20,11 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const CURRENCY = 'BDT';
 
-/** How long a second request waits for the payment page of the first one. */
-const PAGE_WAIT = { tries: 20, pauseMs: 250 };
+/**
+ * How long a second request waits for the payment page of the first one: a bit
+ * longer than the payment company may need.
+ */
+const PAGE_WAIT = { tries: 44, pauseMs: 250 };
 
 /** This money is already counted. FAILED is not here: money may still come. */
 const hasMoney = ({ status }) => ['PAID', 'REFUNDED'].includes(status);
@@ -52,17 +57,29 @@ const getClosingTime = ({ expiresAt }) =>
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
- * @param {import('../adapters/payment/testGateway').PaymentGateway} needs.gateway
+ * @param {ReturnType<import('../adapters/payment/createPaymentGateways').createPaymentGateways>} needs.gateways by the name of the company
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
  * @param {() => Date} needs.now
  */
 function createPaymentService({
   prisma,
   bookingLifecycle,
-  gateway,
+  gateways,
   events,
   now,
 }) {
+  /** @returns {string[]} the companies that the user can choose, the suggestion first */
+  const listProviders = () => Object.keys(gateways);
+
+  /** @param {Payment} payment */
+  function askCompany({ provider, tranId, reference }) {
+    const gateway = gateways[provider];
+    if (!gateway) {
+      throw new Error(`There are no settings for ${provider}.`);
+    }
+    return gateway.findResult({ tranId, reference });
+  }
+
   /**
    * Locks the booking, and reads the payment again after the lock. So two equal
    * messages come one after the other, and the second one sees the result of the
@@ -102,8 +119,12 @@ function createPaymentService({
     return {};
   }
 
-  /** Saves a new payment, or finds the one that this request must not repeat. */
-  function savePayment(userId, bookingId, idempotencyKey) {
+  /**
+   * Saves a new payment, or finds the one that this request must not repeat.
+   *
+   * @throws {ConflictError} when the user may still pay with another company. Two open pages could take the money twice.
+   */
+  function savePayment(userId, bookingId, { idempotencyKey, provider }) {
     return bookingLifecycle.withOwnHold(
       userId,
       bookingId,
@@ -114,6 +135,15 @@ function createPaymentService({
           idempotencyKey,
         );
         if (existing) {
+          if (
+            existing.idempotencyKey !== idempotencyKey &&
+            existing.provider !== provider
+          ) {
+            throw new ConflictError(
+              'PAYMENT_IN_PROGRESS',
+              'Your other payment is still being checked. Please wait a moment, and do not pay twice.',
+            );
+          }
           return { payment: existing };
         }
 
@@ -127,6 +157,7 @@ function createPaymentService({
         const payment = await paymentRepository.insertPayment(tx, {
           bookingId,
           idempotencyKey,
+          provider,
           // Nobody can guess it. SSLCommerz allows at most 30 characters.
           tranId: randomBytes(12).toString('hex'),
           amountPaisa: await paymentRepository.sumPrice(tx, bookingId),
@@ -141,16 +172,28 @@ function createPaymentService({
    * @returns {Promise<string>} the address of the new payment page
    * @throws {PaymentNotStartedError} when the payment service does not answer
    */
-  async function openPage(payment, booking) {
+  async function openPage(payment, booking, ip) {
     try {
-      const gatewayUrl = await gateway.createSession({
-        tranId: payment.tranId,
-        amountPaisa: payment.amountPaisa,
-        closesAt: getClosingTime(booking),
-        returnUrl: `/bookings/${booking.id}?payment=return`,
+      const { user, trip, _count } = await paymentRepository.findOrder(
+        prisma,
+        booking.id,
+      );
+      const { number, nameEn } = trip.train;
+      const { url, reference } = await gateways[payment.provider].createSession(
+        {
+          tranId: payment.tranId,
+          amountPaisa: payment.amountPaisa,
+          closesAt: getClosingTime(booking),
+          returnUrl: `/bookings/${booking.id}?payment=return`,
+          customer: { ...user, ip },
+          productName: `Train ticket: ${nameEn} (${number}), seats: ${_count.seats}`,
+        },
+      );
+      await paymentRepository.updatePayment(prisma, payment.id, {
+        gatewayUrl: url,
+        reference,
       });
-      await paymentRepository.updatePayment(prisma, payment.id, { gatewayUrl });
-      return gatewayUrl;
+      return url;
     } catch (error) {
       console.error(`Payment ${payment.tranId} has no page:`, error);
       await endWithoutMoney(payment, 'NOT_STARTED');
@@ -177,16 +220,46 @@ function createPaymentService({
   }
 
   /**
+   * The user has an open page of one company, and now chooses another one. The
+   * old page is given up when nobody has paid there. Money that still comes
+   * there is found by the job, and goes back.
+   */
+  async function leaveOtherCompany(userId, bookingId, provider) {
+    const open = await paymentRepository.findOpenElsewhere(prisma, {
+      userId,
+      bookingId,
+      provider,
+    });
+    if (!open) {
+      return;
+    }
+    try {
+      if ((await settle(open.tranId)) === 'NOT_TRIED') {
+        await endWithoutMoney(open, 'CANCELLED');
+      }
+    } catch (error) {
+      // We know nothing, so the payment stays open and savePayment refuses.
+      console.error(`Payment ${open.tranId} was not checked:`, error);
+    }
+  }
+
+  /**
    * The user wants to pay (R10.1). The same key always gets the same answer
    * (R10.3), and a second tab gets the page that is already open.
    *
    * @param {number} userId
    * @param {number} bookingId
-   * @param {string} idempotencyKey a new one for every try, made by the website
+   * @param {object} choice
+   * @param {string} choice.idempotencyKey a new one for every try, made by the website
+   * @param {import('@prisma/client').PaymentProvider} choice.provider
+   * @param {string} choice.ip of the user, only passed on to the company
    * @returns {Promise<string>} the address of the payment page
-   * @throws {NotFoundError | ConflictError | PaymentNotStartedError}
+   * @throws {NotFoundError | ConflictError | PaymentNotStartedError | ValidationError}
    */
-  async function start(userId, bookingId, idempotencyKey) {
+  async function start(userId, bookingId, { idempotencyKey, provider, ip }) {
+    if (!gateways[provider]) {
+      throw new ValidationError({ provider: 'is not available' });
+    }
     const answered = await paymentRepository.findByKey(prisma, {
       userId,
       bookingId,
@@ -195,17 +268,24 @@ function createPaymentService({
     if (answered) {
       return waitForPage(answered);
     }
+    await leaveOtherCompany(userId, bookingId, provider);
 
-    const { payment, startedBooking } = await savePayment(
-      userId,
-      bookingId,
+    const { payment, startedBooking } = await savePayment(userId, bookingId, {
       idempotencyKey,
-    );
+      provider,
+    });
     if (!startedBooking) {
       return waitForPage(payment);
     }
     events.emit('hold.saved', startedBooking);
-    return openPage(payment, startedBooking);
+    return openPage(payment, startedBooking, ip);
+  }
+
+  /** The user can try again. After the end, the job ends the booking. */
+  async function holdAgain(tx, booking) {
+    if (booking.status === 'PENDING_PAYMENT' && booking.expiresAt > now()) {
+      await bookingLifecycle.transition(tx, booking, 'HELD');
+    }
   }
 
   /**
@@ -223,10 +303,7 @@ function createPaymentService({
         status,
         finishedAt: now(),
       });
-      // After the end, the booking only waits for the job that ends it.
-      if (booking.status === 'PENDING_PAYMENT' && booking.expiresAt > now()) {
-        await bookingLifecycle.transition(tx, booking, 'HELD');
-      }
+      await holdAgain(tx, booking);
     });
   }
 
@@ -270,14 +347,18 @@ function createPaymentService({
           amountPaisa: payment.amountPaisa,
           createdAt: finishedAt,
         });
+        await holdAgain(tx, booking);
       }
     });
   }
 
-  /** @param {Payment} payment @param {string} valId */
-  async function takeMoneyOrRefund(payment, valId) {
+  /**
+   * @param {Payment} payment
+   * @param {{ valId: string, isRisky?: boolean }} result
+   */
+  async function takeMoneyOrRefund(payment, { valId, isRisky }) {
     try {
-      await takeMoney(payment, valId);
+      await takeMoney(payment, valId, isRisky ? 'RISKY_PAYMENT' : undefined);
     } catch (error) {
       if (!(error instanceof SeatsGoneError)) {
         throw error;
@@ -311,7 +392,7 @@ function createPaymentService({
       return 'PAID';
     }
 
-    const result = await gateway.findResult(tranId);
+    const result = await askCompany(payment);
     if (['FAILED', 'CANCELLED'].includes(result.status)) {
       await endWithoutMoney(payment, result.status);
     }
@@ -321,7 +402,7 @@ function createPaymentService({
         result.amountPaisa === payment.amountPaisa &&
         result.currency === CURRENCY;
       if (isOurs) {
-        await takeMoneyOrRefund(payment, result.valId);
+        await takeMoneyOrRefund(payment, result);
       } else {
         // It stays open, so the job reports it again until a person looks.
         console.error(
@@ -332,9 +413,33 @@ function createPaymentService({
     return result.status;
   }
 
+  /**
+   * The browser of the user is back from the payment company.
+   *
+   * @param {string} tranId
+   * @param {boolean} hasGivenUp the user comes from "failed" or "cancelled". We believe it only when nobody has tried to pay. Money that comes later still counts.
+   * @returns {Promise<number | null>} the booking
+   */
+  async function finishReturn(tranId, hasGivenUp) {
+    const payment = await paymentRepository.findByTranId(prisma, tranId);
+    if (!payment) {
+      return null;
+    }
+    try {
+      const status = await settle(tranId);
+      if (hasGivenUp && status === 'NOT_TRIED') {
+        await endWithoutMoney(payment, 'CANCELLED');
+      }
+    } catch (error) {
+      // The user must not see an error page now. The job asks again.
+      console.error(`Payment ${tranId} was not checked:`, error);
+    }
+    return payment.bookingId;
+  }
+
   /** @param {Payment} payment */
   async function checkOne(payment) {
-    if (!payment.gatewayUrl) {
+    if (payment.status === 'PENDING' && !payment.gatewayUrl) {
       // The server stopped before it got the page. Nobody could pay.
       await endWithoutMoney(payment, 'NOT_STARTED');
       return;
@@ -342,20 +447,25 @@ function createPaymentService({
     const status = await settle(payment.tranId);
     const isOld = now() - payment.createdAt >= PAYMENT_CHECK_HOURS * HOUR_MS;
 
-    if (status === 'PENDING' && isOld) {
+    // Nobody has tried to pay, and the time is over.
+    const isLeft =
+      status === 'NOT_TRIED' && getClosingTime(payment.booking) <= now();
+
+    if (isLeft || (status === 'PENDING' && isOld)) {
       await endWithoutMoney(payment, 'CANCELLED');
     }
   }
 
   /**
-   * Asks for every payment without a result (R10.5). The first minute belongs to
-   * the normal message.
+   * Asks for every payment without a result (R10.5), and for a while also for
+   * the ones that ended without money. The first minute belongs to the normal
+   * message.
    */
   async function checkOpenPayments() {
-    const payments = await paymentRepository.findOpen(
-      prisma,
-      addMinutes(now(), -1),
-    );
+    const payments = await paymentRepository.findToCheck(prisma, {
+      createdUntil: addMinutes(now(), -1),
+      endedAfter: addMinutes(now(), -PAYMENT_RECHECK_HOURS * 60),
+    });
 
     for (const payment of payments) {
       try {
@@ -367,7 +477,7 @@ function createPaymentService({
     }
   }
 
-  return { checkOpenPayments, settle, start };
+  return { checkOpenPayments, finishReturn, listProviders, settle, start };
 }
 
 module.exports = { createPaymentService };

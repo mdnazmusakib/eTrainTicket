@@ -4,10 +4,13 @@ import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/apiClient';
 import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
+import LoadState from '../../components/LoadState';
+import { useApi } from '../../hooks/useApi';
 import { useCountdown } from '../../hooks/useCountdown';
 import { formatMinutes } from '../../lib/formatMinutes';
 import { goTo } from '../../lib/goTo';
-import { FAILED_PAYMENT_TEXT } from './bookingText';
+import PaymentMethods from './PaymentMethods';
+import { FAILED_PAYMENT_TEXT, formatFare } from './bookingText';
 
 /**
  * A click in the last seconds would reach the server too late, so the button is
@@ -15,12 +18,19 @@ import { FAILED_PAYMENT_TEXT } from './bookingText';
  */
 const LAST_SECONDS = 5;
 
-function getTexts({ status, payment }) {
+function getTexts({ status, payment, refunds }) {
   if (status === 'PENDING_PAYMENT') {
     return {
       title: 'Your payment is not finished',
       text: 'The payment page is still open. Your seats stay held until the time is over.',
       button: 'Continue to payment',
+    };
+  }
+  if (payment === 'REFUNDED') {
+    return {
+      title: 'We could not accept this payment',
+      text: `You get the full ${formatFare(refunds.at(-1).amountPaisa)} back. Your seats are still held for you. Please try another card.`,
+      button: 'Try again',
     };
   }
   if (FAILED_PAYMENT_TEXT[payment]) {
@@ -55,6 +65,13 @@ export default function HoldPanel({ booking, onChange, children }) {
   const key = useRef(null);
   const { title, text, button } = getTexts(booking);
 
+  const { data, error: listError, reload } = useApi('/payments/providers');
+  const [choice, setChoice] = useState(null);
+  const last = booking.paymentProvider;
+  const provider =
+    choice ?? (data?.providers.includes(last) ? last : data?.providers[0]);
+  const isOtherPage = booking.status === 'PENDING_PAYMENT' && provider !== last;
+
   // The payment page closes a little before the seats are free again.
   const closedSeconds = (booking.remainingMs - booking.payRemainingMs) / 1000;
   const canPay = secondsLeft - closedSeconds > LAST_SECONDS;
@@ -80,10 +97,18 @@ export default function HoldPanel({ booking, onChange, children }) {
     }
   }
 
+  function choose(next) {
+    setChoice(next);
+    // Another company is a new try. With the old key, the server would open the
+    // page of the old company again.
+    key.current = null;
+  }
+
   async function pay() {
     key.current ??= crypto.randomUUID();
     const answer = await send('payments', {
       headers: { 'Idempotency-Key': key.current },
+      body: { provider },
     });
     if (answer) {
       // The back button of the browser must not say "we are confirming".
@@ -125,6 +150,17 @@ export default function HoldPanel({ booking, onChange, children }) {
           Release seats
         </button>
       </section>
+      {canPay &&
+        (provider ? (
+          <PaymentMethods
+            providers={data.providers}
+            selected={provider}
+            onSelect={choose}
+            isDisabled={isSending}
+          />
+        ) : (
+          <LoadState error={listError} onRetry={reload} />
+        ))}
       {children}
       {/* Always visible, like on the seat page. */}
       <div className="sticky bottom-0 -mx-4 mt-6 flex min-h-20 items-center justify-between gap-4 border-t border-slate-300 bg-white px-4 py-3">
@@ -138,14 +174,18 @@ export default function HoldPanel({ booking, onChange, children }) {
             {formatMinutes(secondsLeft)}
           </span>
         </p>
-        {canPay && (
+        {canPay && provider && (
           <button
             type="button"
             disabled={isSending}
             onClick={pay}
             className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white"
           >
-            {isSending ? 'Please wait...' : button}
+            {isSending
+              ? 'Please wait...'
+              : isOtherPage
+                ? 'Proceed to payment'
+                : button}
           </button>
         )}
       </div>

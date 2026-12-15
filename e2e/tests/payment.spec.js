@@ -44,11 +44,12 @@ test('a payment fails, the next one works, and the seat is sold', async ({
     .getByText('৳')
     .textContent();
   await expectFits(page);
+  await expect(page.getByRole('radio', { name: /Test page/ })).toBeChecked();
   await photo('1-hold');
 
   await test.step('the payment fails, and the seat is still held', async () => {
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
-    await expect(page.getByText('TEST PAGE')).toBeVisible();
+    await expect(page.getByText('TEST PAGE: no real money')).toBeVisible();
     // R9.5: the same price as in the booking.
     await expect(
       page.getByRole('button', { name: `Pay ${total}` }),

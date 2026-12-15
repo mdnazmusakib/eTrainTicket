@@ -108,6 +108,12 @@ const PAYMENT_CLOSE_MINUTES = 1;
 /** After this time without a result, we stop asking the payment service (BR-37). */
 const PAYMENT_CHECK_HOURS = 24;
 
+/**
+ * A failed or cancelled payment is asked again for this long. The page of the
+ * payment company may still be open in another tab (BR-37).
+ */
+const PAYMENT_RECHECK_HOURS = 1;
+
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
 
@@ -185,6 +191,7 @@ module.exports = {
   PAYMENT_CHECK_HOURS,
   PAYMENT_CLOSE_MINUTES,
   PAYMENT_EXTRA_MINUTES,
+  PAYMENT_RECHECK_HOURS,
   QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
   RATES_PAISA_PER_KM,

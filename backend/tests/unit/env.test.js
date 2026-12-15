@@ -13,6 +13,15 @@ const SERVER = {
   SMTP_USER: 'demo@example.com',
   SMTP_PASSWORD: 'hidden-value',
 };
+const SSLCOMMERZ = {
+  SSLCOMMERZ_STORE_ID: 'demo-store',
+  SSLCOMMERZ_STORE_PASSWORD: 'hidden-value',
+};
+const SHURJOPAY = {
+  SHURJOPAY_USERNAME: 'demo-merchant',
+  SHURJOPAY_PASSWORD: 'hidden-value',
+  SHURJOPAY_PREFIX: 'DEM',
+};
 const ADMIN = {
   ADMIN_NAME: 'Test Admin',
   ADMIN_EMAIL: 'Admin@Example.com',
@@ -34,8 +43,52 @@ describe('readServerSettings', () => {
         user: 'demo@example.com',
         password: 'hidden-value',
       },
+      payment: {
+        websiteUrl: 'http://localhost:5173',
+        sslcommerz: null,
+        shurjopay: null,
+      },
     });
   });
+
+  it('reads the payment companies', () => {
+    const { payment } = readServerSettings({
+      ...SERVER,
+      ...SSLCOMMERZ,
+      ...SHURJOPAY,
+      WEBSITE_URL: 'https://etrain.example.com/',
+    });
+
+    expect(payment).toEqual({
+      // Without the last "/", because we add a path.
+      websiteUrl: 'https://etrain.example.com',
+      sslcommerz: {
+        baseUrl: 'https://sandbox.sslcommerz.com',
+        storeId: 'demo-store',
+        storePassword: 'hidden-value',
+      },
+      shurjopay: {
+        baseUrl: 'https://sandbox.shurjopayment.com',
+        username: 'demo-merchant',
+        password: 'hidden-value',
+        prefix: 'DEM',
+      },
+    });
+  });
+
+  it.each([...Object.keys(SSLCOMMERZ), ...Object.keys(SHURJOPAY)])(
+    'stops when only %s is forgotten',
+    (name) => {
+      expect(() =>
+        readServerSettings({
+          ...SERVER,
+          ...SSLCOMMERZ,
+          ...SHURJOPAY,
+          [name]: '',
+        }),
+      ).toThrow(`not correct: ${name}.`);
+    },
+  );
 
   it('uses port 3000 when PORT is missing', () => {
     expect(readServerSettings({ ...SERVER, PORT: undefined }).port).toBe(3000);
@@ -53,10 +106,16 @@ describe('readServerSettings', () => {
     ['SMTP_PORT', 'abc'],
     ['SMTP_USER', undefined],
     ['SMTP_PASSWORD', undefined],
+    ['WEBSITE_URL', 'localhost'],
+    // The live address: real money.
+    ['SSLCOMMERZ_URL', 'https://securepay.sslcommerz.com'],
+    ['SSLCOMMERZ_URL', 'http://sandbox.sslcommerz.com'],
+    ['SHURJOPAY_URL', 'https://engine.shurjopayment.com'],
+    ['SHURJOPAY_PREFIX', 'TOOLONG'],
   ])('stops when %s is %j', (name, value) => {
-    expect(() => readServerSettings({ ...SERVER, [name]: value })).toThrow(
-      `not correct: ${name}.`,
-    );
+    expect(() =>
+      readServerSettings({ ...SERVER, ...SHURJOPAY, [name]: value }),
+    ).toThrow(`not correct: ${name}.`);
   });
 
   it('never shows a value in the message', () => {

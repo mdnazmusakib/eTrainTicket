@@ -72,7 +72,7 @@ test('two users: live colours, the pop-up, the payment time, and release', async
     const before = await readSeconds();
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
     // The payment page closes 1 minute earlier than the seats are free again.
-    await expect(page.getByText('TEST PAGE')).toBeVisible();
+    await expect(page.getByText('TEST PAGE: no real money')).toBeVisible();
     await expectAbout(before + 60);
     const goOn = page.getByRole('button', { name: 'Continue to payment' });
     await page.goBack();

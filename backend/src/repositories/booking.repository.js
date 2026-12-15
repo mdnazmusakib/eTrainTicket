@@ -32,6 +32,7 @@ const DETAILS = {
     orderBy: { id: 'asc' },
     select: {
       status: true,
+      provider: true,
       refund: { select: { reason: true, amountPaisa: true } },
     },
   },

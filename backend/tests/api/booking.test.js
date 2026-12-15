@@ -56,7 +56,9 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
       ...change,
     });
   const act = (user, { id }, action) =>
-    send('post', `/${id}/${action}`, user).set('Idempotency-Key', randomUUID());
+    send('post', `/${id}/${action}`, user)
+      .set('Idempotency-Key', randomUUID())
+      .send({ provider: 'TEST' });
   const setStatus = (id, status) =>
     prisma.booking.update({ where: { id }, data: { status } });
 
@@ -102,6 +104,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         remainingMs: 480_000,
         payRemainingMs: 480_000,
         payment: null,
+        paymentProvider: null,
         refunds: [],
         trip: {
           id: tomorrow.tripId,

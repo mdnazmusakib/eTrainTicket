@@ -1,3 +1,4 @@
+const { PaymentProvider } = require('@prisma/client');
 const { z } = require('zod');
 
 const { MAX_TICKETS_PER_DAY } = require('../config/business');
@@ -49,6 +50,10 @@ const idempotencyKeySchema = z.object({
   ),
 });
 
+const paymentSchema = z.strictObject({
+  provider: z.enum(PaymentProvider, 'is not a payment company'),
+});
+
 const testPaymentSchema = z.strictObject({
   action: z.enum(Object.keys(RESULTS), 'is not a button of this page'),
 });
@@ -63,6 +68,7 @@ module.exports = {
   bookingIdSchema,
   holdSchema,
   idempotencyKeySchema,
+  paymentSchema,
   seatMapSchema,
   testPaymentSchema,
   tripIdSchema,

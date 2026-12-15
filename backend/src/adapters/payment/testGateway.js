@@ -13,15 +13,16 @@ const RESULTS = Object.freeze({
 
 /**
  * @typedef {object} PaymentResult what the payment service says about a payment
- * @property {'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED'} status
+ * @property {'NOT_TRIED' | 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED'} status NOT_TRIED = the user has not tried to pay yet
  * @property {string} [tranId]
  * @property {string} [valId] the number of the payment service, only when paid
  * @property {number} [amountPaisa]
  * @property {string} [currency]
+ * @property {boolean} [isRisky] the payment company says that the card may be stolen
  *
  * @typedef {object} PaymentGateway every payment service must look like this (AD-15)
- * @property {(session: { tranId: string, amountPaisa: number, closesAt: Date, returnUrl: string }) => Promise<string>} createSession returns the address of the payment page
- * @property {(tranId: string) => Promise<PaymentResult>} findResult
+ * @property {(session: { tranId: string, amountPaisa: number, closesAt: Date, returnUrl: string, customer: { name: string, email: string, phone: string, ip: string }, productName: string }) => Promise<{ url: string, reference: string | null }>} createSession returns the address of the payment page, and the number that the company has given to this payment
+ * @property {(payment: { tranId: string, reference: string | null }) => Promise<PaymentResult>} findResult
  */
 
 /**
@@ -52,20 +53,21 @@ function createTestGateway({ now, isProduction }) {
   }
 
   /** @type {PaymentGateway['createSession']} */
-  async function createSession(session) {
-    sessions.set(session.tranId, session);
-    return `/test-payment/${session.tranId}`;
+  async function createSession({ tranId, amountPaisa, closesAt, returnUrl }) {
+    sessions.set(tranId, { tranId, amountPaisa, closesAt, returnUrl });
+    return { url: `/test-payment/${tranId}`, reference: null };
   }
 
   /** @type {PaymentGateway['findResult']} */
-  async function findResult(tranId) {
+  async function findResult({ tranId }) {
     const session = sessions.get(tranId);
     if (!session) {
       return { status: 'CANCELLED' };
     }
-    const { amountPaisa, valId } = session;
+    const { amountPaisa, valId, result } = session;
+    const status = getStatus(session);
     return {
-      status: getStatus(session),
+      status: status === 'PENDING' && !result ? 'NOT_TRIED' : status,
       tranId,
       valId,
       amountPaisa,

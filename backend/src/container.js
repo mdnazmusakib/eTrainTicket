@@ -38,7 +38,7 @@ const {
  * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
  * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
  * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
- * @param {ReturnType<import('./adapters/payment/testGateway').createTestGateway>} needs.paymentGateway the payment service
+ * @param {ReturnType<import('./adapters/payment/createPaymentGateways').createPaymentGateways>} needs.paymentGateways the payment companies
  * @param {() => Date} [needs.now]
  */
 function createServices({
@@ -48,7 +48,7 @@ function createServices({
   windowStore,
   cacheStore,
   lockStore,
-  paymentGateway,
+  paymentGateways,
   now = () => new Date(),
 }) {
   const events = createEventBus();
@@ -115,7 +115,7 @@ function createServices({
   const paymentService = createPaymentService({
     prisma,
     bookingLifecycle,
-    gateway: paymentGateway,
+    gateways: paymentGateways,
     events,
     now,
   });
@@ -132,7 +132,7 @@ function createServices({
     bookingLifecycle,
     bookingService,
     events,
-    paymentGateway,
+    paymentGateways,
     paymentService,
     profileService,
     rateLimiter,

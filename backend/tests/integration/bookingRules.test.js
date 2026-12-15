@@ -54,7 +54,7 @@ describe('rules of the booking tables', () => {
     const paymentService = createPaymentService({
       prisma: client,
       bookingLifecycle,
-      gateway: createTestGateway({ now, isProduction: false }),
+      gateways: { TEST: createTestGateway({ now, isProduction: false }) },
       events,
       now,
     });
@@ -63,7 +63,10 @@ describe('rules of the booking tables', () => {
       ...bookingLifecycle,
       hold: bookingService.hold,
       startPayment: (userId, id) =>
-        paymentService.start(userId, id, `key-${id}`),
+        paymentService.start(userId, id, {
+          idempotencyKey: `key-${id}`,
+          provider: 'TEST',
+        }),
     };
   }
 

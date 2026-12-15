@@ -30,6 +30,22 @@ function findReusable(tx, bookingId, idempotencyKey) {
   });
 }
 
+/**
+ * @param {Db} db
+ * @param {{ userId: number, bookingId: number, provider: import('@prisma/client').PaymentProvider }} search
+ * @returns {Promise<Payment | null>} a payment without a result at another company
+ */
+function findOpenElsewhere(db, { userId, bookingId, provider }) {
+  return db.payment.findFirst({
+    where: {
+      bookingId,
+      booking: { userId },
+      status: 'PENDING',
+      provider: { not: provider },
+    },
+  });
+}
+
 /** @param {Db} db @param {number} id */
 function findById(db, id) {
   return db.payment.findUniqueOrThrow({ where: { id } });
@@ -41,14 +57,44 @@ function findByTranId(db, tranId) {
 }
 
 /**
+ * Payments that we must ask the payment company about: all without a result, and
+ * the young ones that ended without money.
+ *
  * @param {Db} db
- * @param {Date} createdUntil
- * @returns {Promise<Payment[]>} payments without a result, the oldest first
+ * @param {{ createdUntil: Date, endedAfter: Date }} times
+ * @returns {Promise<(Payment & { booking: { expiresAt: Date } })[]>} the oldest first
  */
-function findOpen(db, createdUntil) {
+function findToCheck(db, { createdUntil, endedAfter }) {
   return db.payment.findMany({
-    where: { status: 'PENDING', createdAt: { lte: createdUntil } },
+    where: {
+      createdAt: { lte: createdUntil },
+      OR: [
+        { status: 'PENDING' },
+        {
+          status: { in: ['FAILED', 'CANCELLED'] },
+          createdAt: { gt: endedAfter },
+        },
+      ],
+    },
+    include: { booking: { select: { expiresAt: true } } },
     orderBy: { createdAt: 'asc' },
+  });
+}
+
+/**
+ * What a payment company wants to know about a booking.
+ *
+ * @param {Db} db
+ * @param {number} bookingId
+ */
+function findOrder(db, bookingId) {
+  return db.booking.findUniqueOrThrow({
+    where: { id: bookingId },
+    select: {
+      user: { select: { name: true, email: true, phone: true } },
+      trip: { select: { train: { select: { number: true, nameEn: true } } } },
+      _count: { select: { seats: true } },
+    },
   });
 }
 
@@ -70,7 +116,7 @@ async function sumPrice(db, bookingId) {
 
 /**
  * @param {Tx} tx
- * @param {Pick<Payment, 'bookingId' | 'idempotencyKey' | 'tranId' | 'amountPaisa' | 'createdAt'>} data
+ * @param {Pick<Payment, 'bookingId' | 'idempotencyKey' | 'provider' | 'tranId' | 'amountPaisa' | 'createdAt'>} data
  */
 function insertPayment(tx, data) {
   return tx.payment.create({ data });
@@ -97,8 +143,10 @@ module.exports = {
   findByKey,
   findById,
   findByTranId,
-  findOpen,
+  findOpenElsewhere,
+  findOrder,
   findReusable,
+  findToCheck,
   insertPayment,
   insertRefund,
   sumPrice,

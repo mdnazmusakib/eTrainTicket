@@ -396,7 +396,24 @@ Sakib approved part 1 of P5 on 2026-12-15 ("approved and go with your recommenda
 | The user has released the seats, and then pays in another tab? | **Full refund.** | A released booking stays released. |
 | No confirmation comes? | **A job asks the payment service every minute.** After 24 hours without a payment, it stops. | Messages can get lost. |
 | What happens with a refund in P5? | It is **saved and shown** ("Your refund is on its way"). The simulated payout comes in P7 (BR-41). | The refund rules are one task of their own. |
-| Which payment service? | **Part 1: our own test page,** clearly marked as a test. **The server refuses to start with it in production.** Part 2: the sandbox of SSLCommerz. No real money in both. | The tests must not depend on another company. |
+| Which payment service? | **Part 1: our own test page,** clearly marked as a test. **The server refuses to start with it in production.** Part 2: the sandbox of SSLCommerz. No real money in both. **Changed by Sakib on 2026-12-15: SSLCommerz and shurjoPay,** see the next table. | The tests must not depend on another company. |
+
+### Payment companies: BR-11, BR-15 (2026-12-15, P5 part 2)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Which companies? | **SSLCommerz and shurjoPay, both as sandbox.** The user chooses under "Pay with". Alternatives: only SSLCommerz (its sandbox was down on this day), or only one other company. | Like big ticket sites. If one company is down, the other one works. |
+| Which ones does the user see? | **Only companies that have settings in `.env`.** Our own test page is there in development and CI, never in production. | Nobody clicks on something that cannot work. |
+| Which data of the user do we send? | **What a real project sends:** name, email and mobile number of the logged-in user, and for shurjoPay the IP address (its server needs it). Never the NID. The required address is a fixed text. Not written into logs. | Sakib wants to learn it for real projects. Less data is safer. |
+| The company says "paid, but risky"? | **No ticket, full refund** (`RISKY_PAYMENT`). While there is time, the user can try another card. | The card may be stolen. |
+
+Details that follow from these rules, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| The user changes the company while a page is still open? | We ask the first company. Nobody has tried to pay: it is closed, and the other page opens. Maybe paid, or no answer: **refused**, "do not pay twice". | Two open pages could take the money twice. |
+| How long do we look for money after "failed" or "cancelled"? | **1 more hour**, every minute. | One payment can have several tries at the company. |
+| Live addresses? | **The server refuses them.** | Real money must never move in this project. |
 
 ### Still open
 

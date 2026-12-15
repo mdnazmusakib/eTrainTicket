@@ -1,4 +1,6 @@
-const { createTestGateway } = require('./adapters/payment/testGateway');
+const {
+  createPaymentGateways,
+} = require('./adapters/payment/createPaymentGateways');
 const { createApp } = require('./app');
 const { readServerSettings } = require('./config/env');
 const { loadEnv } = require('./config/loadEnv');
@@ -14,9 +16,8 @@ const { startHoldTimers } = require('./realtime/holdTimers');
 const { startSeatUpdates } = require('./realtime/seatUpdates');
 
 loadEnv();
-const { port, databaseUrl, jwtSecret, redisUrl, smtp } = readServerSettings(
-  process.env,
-);
+const { port, databaseUrl, jwtSecret, payment, redisUrl, smtp } =
+  readServerSettings(process.env);
 
 const prisma = createPrismaClient(databaseUrl);
 const now = () => new Date();
@@ -28,7 +29,8 @@ const services = createServices({
   windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
   cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
   lockStore: createRedisLockStore(redis, 'etrain:lock:'),
-  paymentGateway: createTestGateway({
+  paymentGateways: createPaymentGateways({
+    settings: payment,
     now,
     isProduction: process.env.NODE_ENV === 'production',
   }),

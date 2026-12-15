@@ -24,6 +24,7 @@ const BOOKING = {
   remainingMs: 8 * MINUTE,
   payRemainingMs: 8 * MINUTE,
   payment: null,
+  paymentProvider: null,
   refunds: [],
   trip: { id: 1, train: DAY_TRAIN.train },
   class: 'SNIGDHA',
@@ -62,7 +63,12 @@ afterEach(() => {
 
 /** Opens the page. The backend keeps the booking, and changes it like the real one. */
 function openBooking(change, url = '/bookings/9') {
-  const backend = { booking: { ...BOOKING, ...change }, keys: [] };
+  const backend = {
+    booking: { ...BOOKING, ...change },
+    keys: [],
+    chosen: [],
+    providers: ['SSLCOMMERZ', 'SHURJOPAY'],
+  };
   const set = (changes) => () => {
     backend.booking = { ...backend.booking, ...changes };
     return [200, { booking: backend.booking }];
@@ -70,8 +76,11 @@ function openBooking(change, url = '/bookings/9') {
   open(url, {
     ...asUser(RAHIM),
     'GET /bookings/9': () => [200, { booking: backend.booking }],
-    'POST /bookings/9/payments': ({ idempotencyKey }) => {
+    'GET /payments/providers': () =>
+      backend.list?.() ?? [200, { providers: backend.providers }],
+    'POST /bookings/9/payments': ({ idempotencyKey, body }) => {
       backend.keys.push(idempotencyKey);
+      backend.chosen.push(body.provider);
       return backend.pay?.() ?? [201, { paymentUrl: '/test-payment/abc' }];
     },
     'POST /bookings/9/release': set({
@@ -169,6 +178,7 @@ describe('the payment (R10)', () => {
     ...startedTry,
     status: 'PENDING_PAYMENT',
     payment: 'PENDING',
+    paymentProvider: 'SSLCOMMERZ',
   };
   const BACK = '/bookings/9?payment=return';
 
@@ -315,6 +325,93 @@ describe('the payment (R10)', () => {
 
     expect(await heading('Your seats are booked')).toBeInTheDocument();
     expect(screen.getByText(/you have paid twice/)).toBeInTheDocument();
+  });
+});
+
+describe('choosing the payment company (R10.1)', () => {
+  const choice = (name) => screen.getByRole('radio', { name });
+  const radios = () => screen.findAllByRole('radio');
+
+  it('suggests the first one, and sends the choice of the user', async () => {
+    const backend = openBooking();
+    expect(await radios()).toHaveLength(2);
+    expect(choice(/SSLCommerz/)).toBeChecked();
+    expect(screen.getByText(/Never type the number of a real/)).toBeVisible();
+
+    fireEvent.click(choice(/shurjoPay/));
+    await clickButton('Proceed to payment');
+    await wait(0);
+
+    expect(backend.chosen).toEqual(['SHURJOPAY']);
+  });
+
+  it('uses a new key for another company, also after a lost answer', async () => {
+    const backend = openBooking();
+    backend.pay = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await radios();
+    await clickButton('Proceed to payment');
+    await wait(0);
+
+    fireEvent.click(choice(/shurjoPay/));
+    await clickButton('Proceed to payment');
+    await wait(0);
+
+    expect(backend.chosen).toEqual(['SSLCOMMERZ', 'SHURJOPAY']);
+    expect(new Set(backend.keys).size).toBe(2);
+  });
+
+  it('remembers the company of the open payment', async () => {
+    openBooking({
+      status: 'PENDING_PAYMENT',
+      payment: 'PENDING',
+      paymentProvider: 'SHURJOPAY',
+    });
+    await radios();
+    expect(choice(/shurjoPay/)).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Continue to payment' }),
+    ).toBeVisible();
+
+    fireEvent.click(choice(/SSLCommerz/));
+
+    expect(payButton()).toBeVisible();
+  });
+
+  it('suggests another one when the last company is gone', async () => {
+    openBooking({ payment: 'FAILED', paymentProvider: 'TEST' });
+    await radios();
+
+    expect(choice(/SSLCommerz/)).toBeChecked();
+  });
+
+  it('offers to load the companies again', async () => {
+    const backend = openBooking();
+    backend.list = () => error(500, 'Something went wrong.');
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(payButton()).toBeNull();
+
+    backend.list = null;
+    fireEvent.click(again);
+
+    expect(await radios()).toHaveLength(2);
+    expect(payButton()).toBeVisible();
+  });
+
+  it('explains a payment that we did not accept (R10.6)', async () => {
+    openBooking({
+      payment: 'REFUNDED',
+      paymentProvider: 'SSLCOMMERZ',
+      refunds: [{ reason: 'RISKY_PAYMENT', amountPaisa: 171_000 }],
+    });
+
+    expect(
+      await heading('We could not accept this payment'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/full ৳1,710 back/)).toBeVisible();
+    await radios();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 });
 

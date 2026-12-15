@@ -100,6 +100,7 @@ function createBookingService({
       payRemainingMs: isHold(status) ? Math.max(0, remainingMs - closedMs) : 0,
       // The newest try, or null.
       payment: booking.payments.at(-1)?.status ?? null,
+      paymentProvider: booking.payments.at(-1)?.provider ?? null,
       refunds: booking.payments.flatMap(({ refund }) => refund ?? []),
       trip: { id: trip.id, train },
       class: classCode,

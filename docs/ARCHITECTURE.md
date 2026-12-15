@@ -22,7 +22,7 @@ eTrainTicket is **two apps and four outside services**:
 | Backend API | Node.js (CommonJS), Express, Prisma, Zod, JWT, bcrypt | Render | All business rules, all data access, jobs, real-time pushes |
 | Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
 | Cache / limits / locks | Redis | Upstash (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
-| Payment | SSLCommerz **sandbox** | external | Card / mobile payment page |
+| Payment | SSLCommerz and shurjoPay, both **sandbox** | external | Card / mobile payment page |
 | Email | Nodemailer: Ethereal (dev), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
 
 ```mermaid
@@ -68,7 +68,7 @@ eTrainTicket/
 │  │  ├─ services/              # business rules and transactions
 │  │  ├─ repositories/          # all Prisma / SQL
 │  │  ├─ domain/                # PURE functions: fare, segments, quota, refundPolicy, bookingStateMachine, coachClasses, seatLayouts, nightTrain, salesWindow
-│  │  ├─ adapters/              # payment (testGateway now, sslcommerz in P5 part 2), email (nodemailer), sms (simulated), refundSettlement (simulated)
+│  │  ├─ adapters/              # payment (sslcommerz, shurjopay, testGateway, and companyApi for the shared parts), email (nodemailer), sms (simulated), refundSettlement (simulated)
 │  │  ├─ middleware/            # auth, requireRole, requireVerified, validate(zod), rateLimit, idempotency, errorHandler
 │  │  ├─ validators/            # Zod request schemas
 │  │  ├─ events/                # in-process event bus + listeners (Socket.IO push, in-app notifications)
@@ -201,7 +201,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
 | | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
 | | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
-| Money | `Payment` | `bookingId`, `idempotencyKey`, `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
+| Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa` | BR-11, BR-41. P5 only saves full refunds. P7 adds the deduction, the status and the payout |
 | Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
@@ -351,6 +351,7 @@ Every result locks the booking first, and then reads the payment again. A paymen
 | `EXPIRED` | **Transaction A** takes the seats, the daily tickets and the quota again, with the same guards as a hold → `CONFIRMED`. One guard says no, or the train has left: A rolls back, and **transaction B** saves a full refund (`LATE_PAYMENT_NO_SEAT`) |
 | `CANCELLED` | Full refund (`RELEASED`) |
 | `CONFIRMED` by another payment | Full refund (`SECOND_PAYMENT`) |
+| any other, but the company says "risky" | Full refund (`RISKY_PAYMENT`). A hold with time left goes back to `HELD` |
 
 The passenger is never charged without a seat. The database allows only one `PAID` payment per booking (a partial unique index).
 
@@ -382,16 +383,19 @@ The passenger is never charged without a seat. The database allows only one `PAI
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
 - **Ticket verification (R19, BR-26):** any logged-in role can verify a ticket code / QR. Responses mask NID and phone (`*******1234`).
 
-## 10. Payment architecture (SSLCommerz sandbox)
+## 10. Payment architecture (SSLCommerz and shurjoPay sandboxes)
 
-- **Adapter (AD-15).** `adapters/payment/` hides the payment service behind two functions: `createSession(payment)` gives the address of the payment page, and `findResult(tranId)` says what has become of a payment. The service does not know which payment service it uses. Built in part 1 of P5: `testGateway`, our own payment page for development, tests and CI. It refuses to run in production. Part 2 adds the sandbox of SSLCommerz (real HTTP with Node's built-in `fetch`, so no SDK package).
+- **Adapter (AD-15).** `adapters/payment/` hides the payment service behind two functions: `createSession(payment)` gives the address of the payment page and the number of the company, and `findResult({ tranId, reference })` says what has become of a payment. The service does not know which payment service it uses. Built in part 1 of P5: `testGateway`, our own payment page for development, tests and CI. It refuses to run in production. Built in part 2: `sslcommerz` and `shurjopay` (real HTTP with Node's built-in `fetch`, so no SDK package). `createPaymentGateways` gives the service one adapter for each company that has settings.
+- **The user chooses (AD-54).** `GET /api/payments/providers` lists the companies. `Payment.provider` saves the choice, so the same company is asked about the result. Changing the company closes the open payment only when nobody has tried to pay there.
+- **Addresses for the companies:** `ALL /api/payments/:tranId/return/:result` (the browser of the user, answer 303) and `POST /api/payments/:tranId/message` (server to server; only online, because a company cannot reach `localhost`). Nothing in these requests is believed.
+- **Setup:** `docs/setup/payment-sandboxes.md`.
 - **Flow:**
   1. `POST /api/bookings/:id/payments` with an `Idempotency-Key` header. The service locks the booking, moves HELD → PENDING_PAYMENT, and saves a `Payment` with its own unique `tranId`. After the transaction, it asks the adapter for the payment page, and returns the address.
   2. The browser goes to the payment page. It closes 1 minute before the end of the hold.
   3. The payment service sends us a message, and sends the browser back to the booking.
   4. A message is **only a reason to ask** (AD-52): `settle(tranId)` asks the payment service itself, and compares `tranId`, amount and currency with our `Payment` (R10.4). The answer of the payment service, and nothing from the message, changes the booking.
   5. Paid: section 8.6. Failed or cancelled: PENDING_PAYMENT → HELD while time remains (BR-15).
-  6. **The job (R10.5)** calls the same `settle` every minute for every open payment. So a lost message changes nothing. After 24 hours without a payment it stops.
+  6. **The job (R10.5)** calls the same `settle` every minute for every open payment. So a lost message changes nothing. After 24 hours without a payment it stops. Failed and cancelled payments are asked about for 1 more hour.
 - **The deadline:** a hold lasts 8 minutes. Starting the payment moves `expiresAt` 2 minutes later, once (BR-09, corrected 2026-12-15). So a seat is never blocked for more than 10 minutes. A second try does not give more time.
 - **Idempotency (AD-50):** the key is a column of `Payment`, unique for each booking. The saved payment is the saved answer. Two tabs with two keys get the same open payment.
 - **Waiting time (BR-32):** `domain/holdWait.js` gets the old bookings of a user on one trip, and says until when the user must wait. Nothing is counted in a table of its own (AD-53).
@@ -428,7 +432,7 @@ Rules that make tests trustworthy:
 - **Fake clock** injected everywhere time matters (no real waiting).
 - **Test database:** `etrain_test` on the local PostgreSQL (and a PostgreSQL service container in CI). Docker is not needed. Before the run, Jest applies new migrations with `prisma migrate deploy`; each integration test file empties the tables it uses. The tests refuse any database whose name does not end in `_test`. Integration and concurrency tests run one file at a time (`--runInBand`) so tests do not disturb each other.
 - **Concurrency tests need real parallel connections**, so the Prisma pool size in tests is set higher than the number of parallel requests.
-- **Payments in automated tests use the fake adapter** (the sandbox is slow and sometimes down). A separate, manual Playwright run uses the real SSLCommerz sandbox before a release.
+- **Payments in automated tests use the fake adapter** (the sandbox is slow and sometimes down). The two companies are small fake HTTP servers (`fakeSslcommerz.js`, `fakeShurjopay.js`) that copy the real answers. A separate, manual run uses the real sandboxes before a release. Done for shurjoPay on 2026-12-15; not possible for SSLCommerz, because its sandbox was down.
 - **Coverage:** reported in every CI run; thresholds start low in P0 and rise as features land. `docs/learn/` is excluded from lint, tests and coverage.
 
 ## 13. CI/CD architecture
@@ -564,6 +568,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-51 | The payment service is asked outside of the transaction. Alternative: inside; but then a slow payment service keeps database connections and locks, and the whole site waits (2026-12-15) | 10 |
 | AD-52 | One function for the message, the return of the browser and the job: ask the payment service, then act. Alternative: trust a signed message; but then a lost message and a message need two different ways (2026-12-15) | 10, 14 |
 | AD-53 | The waiting time is calculated from the old bookings. Alternative: a counter in Redis or in a table; but it could be lost, or not fit to the bookings (2026-12-15) | 10 |
+| AD-54 | Two payment companies, and the user chooses. The company is a column of `Payment`. Alternative: one company in the settings; but then everything stops when its server is down, and old payments would ask the wrong company after a change (2026-12-15) | 10 |
+| AD-55 | The server refuses to start with the address for real money, and with half of the settings of a company. Alternative: a warning in the log; but nobody reads it in time (2026-12-15) | 10, 14 |
 
 ## 18. Open points
 

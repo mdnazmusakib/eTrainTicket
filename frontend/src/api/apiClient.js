@@ -41,7 +41,10 @@ export async function apiRequest(path, { body, token, ...options } = {}) {
   const request = { ...options };
   if (body) {
     request.body = JSON.stringify(body);
-    request.headers = { 'Content-Type': 'application/json' };
+    request.headers = {
+      ...request.headers,
+      'Content-Type': 'application/json',
+    };
   }
   if (token) {
     request.headers = { ...request.headers, Authorization: `Bearer ${token}` };

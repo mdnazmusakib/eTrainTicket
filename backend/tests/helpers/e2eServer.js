@@ -67,10 +67,9 @@ async function startE2eServer() {
     windowStore: NO_LIMITS,
     cacheStore: NO_CACHE,
     lockStore: createMemoryLockStore(),
-    paymentGateway: createTestGateway({
-      now: () => new Date(),
-      isProduction: false,
-    }),
+    paymentGateways: {
+      TEST: createTestGateway({ now: () => new Date(), isProduction: false }),
+    },
   });
   app.use(createApp(services));
 

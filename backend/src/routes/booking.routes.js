@@ -12,6 +12,7 @@ const {
   bookingIdSchema,
   holdSchema,
   idempotencyKeySchema,
+  paymentSchema,
 } = require('../validators/booking.validator');
 
 /**
@@ -55,6 +56,7 @@ function createBookingRoutes({
     rateLimit(RATE_LIMITS.PAYMENT),
     checkId,
     validate(idempotencyKeySchema, 'headers'),
+    validate(paymentSchema),
     controller.startPayment,
   );
   router.post('/:id/release', checkId, controller.release);

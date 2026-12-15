@@ -250,3 +250,16 @@ Full explanation: [docs/learn/19-payment/explanation.md](learn/19-payment/explan
 - **Compensation:** money cannot be rolled back, so a refund does the opposite. It needs a second transaction
 - **Never wait for another company inside a transaction:** locks and connections would wait too
 - **Partial unique index:** only one PAID payment per booking, guarded by the database
+
+## Task 20 (2026-12-15): SSLCommerz and shurjoPay (P5 part 2)
+
+Full explanation: [docs/learn/20-payment-companies/explanation.md](learn/20-payment-companies/explanation.md). Setup: [docs/setup/payment-sandboxes.md](setup/payment-sandboxes.md)
+
+- **Sandbox:** a practice copy of a company. Try it, because it can be different from its documentation
+- **Token login:** name and password once, then a token for some minutes (shurjoPay)
+- **Check answers from outside:** with Zod, like input from a user. An unknown code means "not ready", never a guess
+- **Save who did it:** each payment knows its company, so the right one is asked later
+- **Change only when it is safe:** the first company is asked before a second page opens
+- **Fake server in tests:** a small real HTTP server finds wrong addresses and field names. A mock of `fetch` does not
+- **IPN:** a message from server to server. It cannot reach `localhost`
+- **Send little personal data:** only what is required, never the NID, never into logs

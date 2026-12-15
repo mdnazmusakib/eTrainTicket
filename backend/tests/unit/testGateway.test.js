@@ -6,7 +6,8 @@ const TRAN_ID = 'abc';
 describe('our test payment page (R10.1)', () => {
   let time;
   let gateway;
-  const resultOf = async () => (await gateway.findResult(TRAN_ID)).status;
+  const resultOf = async () =>
+    (await gateway.findResult({ tranId: TRAN_ID })).status;
 
   beforeEach(async () => {
     time = new Date('2026-12-14T06:00:00Z').getTime();
@@ -33,11 +34,11 @@ describe('our test payment page (R10.1)', () => {
     ['FAIL', 'FAILED'],
     ['CANCEL', 'CANCELLED'],
   ])('after %s, the result is %s', async (action, status) => {
-    expect(await resultOf()).toBe('PENDING');
+    expect(await resultOf()).toBe('NOT_TRIED');
 
     expect(gateway.finish(TRAN_ID, action)).toBe('/bookings/1');
 
-    expect(await gateway.findResult(TRAN_ID)).toMatchObject({
+    expect(await gateway.findResult({ tranId: TRAN_ID })).toMatchObject({
       status,
       tranId: TRAN_ID,
       amountPaisa: 40_300,
@@ -47,11 +48,11 @@ describe('our test payment page (R10.1)', () => {
 
   it('keeps the first result, also after a second click', async () => {
     gateway.finish(TRAN_ID, 'PAY');
-    const { valId } = await gateway.findResult(TRAN_ID);
+    const { valId } = await gateway.findResult({ tranId: TRAN_ID });
 
     expect(gateway.finish(TRAN_ID, 'CANCEL')).toBe('/bookings/1');
 
-    expect(await gateway.findResult(TRAN_ID)).toMatchObject({
+    expect(await gateway.findResult({ tranId: TRAN_ID })).toMatchObject({
       status: 'PAID',
       valId,
     });

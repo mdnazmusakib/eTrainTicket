@@ -22,11 +22,11 @@ function createBookingController({ bookingService, paymentService }) {
 
     async startPayment(req, res) {
       const id = Number(req.params.id);
-      const paymentUrl = await paymentService.start(
-        req.user.id,
-        id,
-        req.get('Idempotency-Key'),
-      );
+      const paymentUrl = await paymentService.start(req.user.id, id, {
+        idempotencyKey: req.get('Idempotency-Key'),
+        provider: req.body.provider,
+        ip: req.ip,
+      });
       const booking = await bookingService.get(req.user.id, id);
       res.status(201).json({ paymentUrl, booking });
     },
