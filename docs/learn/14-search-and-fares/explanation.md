@@ -62,16 +62,16 @@ A computer cannot store 1.35 exactly. The beginner version made this mistake for
 
 ## 5. Sales times and quotas
 
-`getSalesPhase` (lines 33 to 44) gives one of four words:
+`getSalesPhase` gives one of four words:
 
 | Phase | When | What the search shows |
 |---|---|---|
-| `NOT_OPEN` | More than 10 days before | 0 free seats |
-| `QUOTA` | 10 days to 48 hours before | Seats of this station, only for journeys to the last station |
+| `NOT_OPEN` | Before 00:00 of the day that is 10 days earlier | 0 free seats |
+| `QUOTA` | From then until 48 hours before | Seats of this station, only for journeys to the last station |
 | `OPEN` | Less than 48 hours before | All free seats |
 | `CLOSED` | 30 minutes or less before the train leaves this station | 0 free seats |
 
-The first two limits count from the **origin** of the train, the last one from the **passenger's station**.
+The 48 hours count from the **origin** of the train. The first day and the last 30 minutes count from the **passenger's station**. The start was changed on 2026-12-15: see `docs/learn/15-search-pages/explanation.md`, section 11.
 
 `calculateQuotas` (lines 14 to 30) gives more seats to stations that are farther from the end. Example with 30 seats and stops at 0, 50, 80 and 100 km: the first station has 100 km left, the second 50 km, and the third is after 65% and gets nothing. So 30 seats become 20, 10, 0, 0.
 

@@ -114,7 +114,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R3.1 | Select seats on the seat map | A logged-in user can select only seats that are free for every segment of their journey. | E2E | Not Started |
+| R3.1 | Select seats on the seat map | A logged-in user can select only seats that are free for every segment of their journey. **Note (2026-12-15):** the seat layout can already be seen on the results page, only to look at (`SeatLayout.jsx`). Choosing seats comes in P4. | E2E | Not Started |
 | R3.2 | Create a hold | Holding free seats creates a `HELD` booking with `expires_at` = first hold time + 15 minutes (BR-09, stored in config). One booking = one trip + one class (BR-25). Those seats show "in progress" (green) to other users (BR-44). | U, I, API | Not Started |
 | R3.3 | No double hold | Two users holding the same seat for overlapping segments at the same time: exactly one succeeds, the other gets 409. Guaranteed by the database (unique trip + seat + segment for active bookings, row locks) and a Redis lock (R30). | C, I | Not Started |
 | R3.4 | Hold expiry | After `expires_at`, the hold is treated as expired at booking time AND released by a cleanup job. Tested with fake time, no real waiting. | U, I | Not Started |
@@ -166,7 +166,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R7.1 | Sales open 10 days before departure | A trip cannot be booked earlier than 10 days before departure. Opening moment = departure time at the train's origin − 10 days (BR-17). **Note (2026-12-15):** the sales times are built (`salesWindow.js`, `salesWindow.test.js`). Online sales end 30 minutes before the boarding time. Booking uses them in P4. | U, API | In Progress |
+| R7.1 | Sales open 10 days before departure | A trip cannot be booked earlier than 10 days before departure. Opening moment = 00:00 of the journey day at the boarding station − 10 days (BR-17, changed by Sakib on 2026-12-15; before, it was the departure time). **Note (2026-12-15):** the sales times are built (`salesWindow.js`, `salesWindow.test.js`). Online sales end 30 minutes before the boarding time. Booking uses them in P4. | U, API | In Progress |
 | R7.2 | Destination-locked quotas during the advance window | Between opening and the open-pool moment, seats are split into station quotas, and only journeys that end at the train's final destination can be booked. **Note (2026-12-15):** the search shows the seats of the boarding station (`travel.test.js`). P4 enforces it. | U, I, API | In Progress |
 | R7.3 | Distance-weighted quota sizes | Quota size per boarding station is proportional to its distance to the terminal station. Farther stations get more seats (Chattogram → Dhaka gets the most). Per class, share proportional to distance-to-terminal, floor rounding, remainder to the origin station; quotas are seat counts (BR-18). Quota sizes always add up to the sellable seats. **Note (2026-12-15):** built and tested for all 122 trains (`quota.js`, `quota.test.js`). | U | In Progress |
 | R7.4 | Route cutoff | Only boarding stations within the first X% of route distance get a quota (65% of route distance, stored in config, BR-19). Stations beyond it get none during the advance window. **Note (2026-12-15):** built and tested (`quota.js`, `quota.test.js`). | U | In Progress |
@@ -322,8 +322,8 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R20.1 | Train timetable | For any train, the page shows every stop in order with arrival and departure times (including next-day `+1` times) and the off day. **Note (2026-12-15):** the API is built: `GET /api/trains/:number` (`travel.test.js`). The page is built (`TrainPage.jsx`, `trains.test.jsx`, `search.spec.js`). | U, API, E2E | In Progress |
-| R20.2 | Train route | The page shows the route (ordered stations with km). **Note (2026-12-15):** the API is built, with km. The page is built (`trains.test.jsx`). | API, E2E | In Progress |
+| R20.1 | Train timetable | For any train, the page shows every stop in order with arrival and departure times (including next-day `+1` times) and the off day. **Note (2026-12-15):** the API is built: `GET /api/trains/:number` (`travel.test.js`). The page is built (`TrainInfoPage.jsx`, `Timetable.jsx`, `trains.test.jsx`, `search.spec.js`). | U, API, E2E | In Progress |
+| R20.2 | Train route | The page shows the route (ordered stations with km). **Note (2026-12-15):** the API is built, with km. The page is built (`trains.test.jsx`). **Note (2026-12-15):** people find a train by number or name, in English or Bangla (`TrainSearch.jsx`). | API, E2E | In Progress |
 
 ### R21. Profile and purchase history
 

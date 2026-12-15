@@ -17,10 +17,14 @@ const isOtherStation = [
 
 const tripSearchSchema = z.strictObject(journey).refine(...isOtherStation);
 
+const coachClass = z.enum(Object.keys(COACH_CLASSES), 'must be a coach class');
+
+const coachClassSchema = z.strictObject({ code: coachClass });
+
 const recentSearchSchema = z
   .strictObject({
     ...journey,
-    class: z.enum(Object.keys(COACH_CLASSES), 'must be a coach class'),
+    class: coachClass,
   })
   .refine(...isOtherStation);
 
@@ -28,4 +32,9 @@ const trainNumberSchema = z.strictObject({
   number: text().regex(/^[1-9]\d{0,4}$/, 'must be a train number'),
 });
 
-module.exports = { recentSearchSchema, trainNumberSchema, tripSearchSchema };
+module.exports = {
+  coachClassSchema,
+  recentSearchSchema,
+  trainNumberSchema,
+  tripSearchSchema,
+};

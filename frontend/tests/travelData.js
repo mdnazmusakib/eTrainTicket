@@ -31,7 +31,18 @@ export const NIGHT_TRAIN = {
   classes: [seats('AC_B', 151300, 0), seats('SNIGDHA', 85500, 0)],
 };
 
+const layout = (seatCount, rows) => [
+  200,
+  { layout: { seatCount, aisleAfterColumn: 2, gapsAfterRows: [1], rows } },
+];
+
 export const travelRoutes = {
+  'GET /coach-classes/SNIGDHA/layout': () =>
+    layout(3, [
+      ['3', '2', null],
+      [null, null, '1'],
+    ]),
+  'GET /coach-classes/SHOVAN/layout': () => layout(2, [['1', null, '2']]),
   'GET /stations': () => [200, { stations: STATIONS }],
   'GET /coach-classes': () => [200, { coachClasses: COACH_CLASSES }],
   'GET /trips': () => [200, { trips: [DAY_TRAIN, NIGHT_TRAIN] }],

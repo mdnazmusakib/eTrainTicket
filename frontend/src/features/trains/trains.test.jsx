@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 
 import {
   asGuest,
+  clickButton,
   clickLink,
   error,
   fill,
@@ -60,17 +61,74 @@ const rows = () =>
     .slice(1)
     .map((row) => [...row.cells].map((cell) => cell.textContent));
 
-describe('train pages (R20)', () => {
-  it('finds a train by number, and opens its timetable', async () => {
-    openTrains('/trains');
-    await screen.findByRole('link', { name: 'Subarna Express (701)' });
+const suggestions = () =>
+  screen
+    .getAllByRole('link')
+    .filter((link) => /^\/trains\/\d/.test(link.getAttribute('href')))
+    .map((link) => link.getAttribute('href'));
+const openSearch = async (routes) => {
+  openTrains('/trains', routes);
+  await screen.findByLabelText('Train name or number');
+};
 
-    fill({ 'Train name or number': '74' });
-    expect(screen.queryByText(/Subarna/)).not.toBeInTheDocument();
-    clickLink('Turna (741)');
+describe('train information (R20)', () => {
+  it('starts with the search field, without a long list', async () => {
+    await openSearch();
+
+    expect(suggestions()).toEqual([]);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a number', '741'],
+    ['a part of the English name', 'turn'],
+    ['a part of the Bangla name', 'তূর্'],
+  ])('finds a train by %s, and shows its route here', async (_, text) => {
+    await openSearch();
+
+    fill({ 'Train name or number': text });
+    expect(suggestions()).toEqual(['/trains/741']);
+    clickButton('Show train');
 
     expect(await heading('Turna (741)')).toBeInTheDocument();
-    expect(screen.getByText(/Runs every day/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Train name or number')).toHaveValue('');
+  });
+
+  it('opens a train with a click on a suggestion', async () => {
+    await openSearch();
+
+    fill({ 'Train name or number': '7' });
+    expect(suggestions()).toEqual(['/trains/701', '/trains/741']);
+    clickLink(/Turna/);
+
+    expect(await heading('Turna (741)')).toBeInTheDocument();
+  });
+
+  it('asks which train, and says when there is none', async () => {
+    await openSearch();
+
+    fill({ 'Train name or number': '7' });
+    clickButton('Show train');
+    expect(screen.getByText('Please choose one train.')).toBeInTheDocument();
+    fill({ 'Train name or number': 'xyz' });
+
+    expect(
+      screen.getByText('No train has this name or number.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows at most 8 suggestions', async () => {
+    const trains = Array.from({ length: 20 }, (_, index) => ({
+      number: 700 + index,
+      nameEn: `Train ${index}`,
+      nameBn: 'ট্রেন',
+    }));
+    await openSearch({ 'GET /trains': () => [200, { trains }] });
+
+    fill({ 'Train name or number': 'train' });
+
+    expect(suggestions()).toHaveLength(8);
+    expect(screen.getByText(/20 trains found/)).toBeInTheDocument();
   });
 
   it('shows every stop in route order, with times and km', async () => {
@@ -79,9 +137,18 @@ describe('train pages (R20)', () => {
 
     expect(rows()).toEqual([
       ['Chattogram চট্টগ্রাম', '–', '23:30', '0'],
-      ['Feni ফেনী', '00:50+1', '00:52+1', '90'],
-      ['Dhaka ঢাকা', '05:10+1', '–', '346'],
+      ['Feni ফেনী', '00:50+1 day', '00:52+1 day', '90'],
+      ['Dhaka ঢাকা', '05:10+1 day', '–', '346'],
     ]);
+  });
+
+  it('shows the travel time, the distance and the off day', async () => {
+    openTrains('/trains/741');
+    await heading('Turna (741)');
+
+    expect(screen.getByText('5 h 40 min')).toBeInTheDocument();
+    expect(screen.getByText('346 km, 3 stations')).toBeInTheDocument();
+    expect(screen.getByText('Runs every day')).toBeInTheDocument();
   });
 
   it.each([

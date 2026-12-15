@@ -43,6 +43,17 @@ function ChangeSearch({ search, info }) {
 
 function Results({ search, info }) {
   const { data, error } = useApi(toTripsPath(search));
+  const navigate = useNavigate();
+  // Only one open layout: the page stays short.
+  const [openTripId, setOpenTripId] = useState(null);
+
+  function chooseClass(tripId, code) {
+    setOpenTripId(tripId);
+    // WHY replace: the back button should leave this search, and not go through
+    // every class that people have looked at.
+    navigate(toSearchUrl({ ...search, class: code }), { replace: true });
+  }
+
   const classNames = Object.fromEntries(
     info.coachClasses.map(({ code, displayName }) => [code, displayName]),
   );
@@ -67,6 +78,11 @@ function Results({ search, info }) {
           day={search.date}
           chosenClass={search.class}
           classNames={classNames}
+          isOpen={trip.id === openTripId}
+          onToggle={() =>
+            setOpenTripId(trip.id === openTripId ? null : trip.id)
+          }
+          onChooseClass={(code) => chooseClass(trip.id, code)}
         />
       ))}
     </ul>

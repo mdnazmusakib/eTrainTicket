@@ -212,6 +212,26 @@ function buildCoachGrid(classCode) {
 }
 
 /**
+ * The text of one place inside its coach. In both berth classes odd numbers are
+ * lower berths and even numbers upper ones (BR-46).
+ *
+ * @example formatPlace('SHOVAN', 12) // '12'
+ * @example formatPlace('F_BERTH', 2) // 'UP-2'
+ *
+ * @param {string} classCode
+ * @param {number} seatNumber
+ * @returns {string}
+ * @throws {Error} when the class does not exist
+ */
+function formatPlace(classCode, seatNumber) {
+  if (!getCoachClass(classCode).hasBerths) {
+    return String(seatNumber);
+  }
+
+  return `${seatNumber % 2 === 1 ? 'LO' : 'UP'}-${seatNumber}`;
+}
+
+/**
  * Builds the text people see on a seat and a ticket (BR-46).
  *
  * @example formatSeatLabel('KA', 'SHOVAN', 12) // 'KA-12'
@@ -224,13 +244,7 @@ function buildCoachGrid(classCode) {
  * @throws {Error} when the class does not exist
  */
 function formatSeatLabel(coachCode, classCode, seatNumber) {
-  if (!getCoachClass(classCode).hasBerths) {
-    return `${coachCode}-${seatNumber}`;
-  }
-
-  // In both berth classes odd numbers are lower berths and even numbers upper ones.
-  const level = seatNumber % 2 === 1 ? 'LO' : 'UP';
-  return `${coachCode}-${level}-${seatNumber}`;
+  return `${coachCode}-${formatPlace(classCode, seatNumber)}`;
 }
 
-module.exports = { buildCoachGrid, formatSeatLabel };
+module.exports = { buildCoachGrid, formatPlace, formatSeatLabel };

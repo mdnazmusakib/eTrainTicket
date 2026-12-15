@@ -86,6 +86,36 @@ describe('stations, trains and trip search', () => {
     });
   });
 
+  describe('GET /coach-classes/:code/layout (R27)', () => {
+    it('shows the seats as in the seat map: aisle, gaps and empty places', async () => {
+      const { status, body } = await get('/coach-classes/SNIGDHA/layout');
+      const { seatCount, aisleAfterColumn, gapsAfterRows, rows } = body.layout;
+
+      expect(status).toBe(200);
+      expect({ seatCount, aisleAfterColumn, gapsAfterRows }).toEqual({
+        seatCount: 55,
+        aisleAfterColumn: 2,
+        gapsAfterRows: [8],
+      });
+      expect(rows).toHaveLength(16);
+      expect(rows[0]).toEqual(['1', null, null, null]);
+      expect(rows[1]).toEqual(['5', '4', '3', '2']);
+    });
+
+    it('names lower and upper berths', async () => {
+      const { body } = await get('/coach-classes/AC_B/layout');
+
+      expect(body.layout.rows[0]).toEqual(['LO-1', 'UP-2']);
+      expect(body.layout.aisleAfterColumn).toBeNull();
+    });
+
+    it('answers 400 for an unknown class', async () => {
+      const { status } = await get('/coach-classes/VIP/layout');
+
+      expect(status).toBe(400);
+    });
+  });
+
   describe('GET /trains (R20)', () => {
     it('lists the trains by number', async () => {
       const { body } = await get('/trains');
@@ -255,12 +285,14 @@ describe('stations, trains and trip search', () => {
       });
     });
 
-    it('shows the last day, also trains that are not on sale yet', async () => {
-      // It is 12:00. The sale of 703 for the 24th starts today at 15:00.
+    it('sells every train of the last day, from 00:00 on (BR-17)', async () => {
+      // 14 December, 00:00 in Dhaka. 741 leaves only at 23:30 on the 24th.
+      currentTime = new Date('2026-12-13T18:00:00Z');
       const trips = await search('CGP', 'DAC', '2026-12-24');
 
-      expect(classOf(trips.get(801), 'SHOVAN').freeSeats).toBeGreaterThan(0);
-      expect(Math.max(...seatsOf(trips.get(703)))).toBe(0);
+      for (const number of [801, 703, 741]) {
+        expect(Math.min(...seatsOf(trips.get(number)))).toBeGreaterThan(0);
+      }
     });
 
     it.each([

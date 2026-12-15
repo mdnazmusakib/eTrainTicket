@@ -42,6 +42,15 @@ test('a guest searches, changes the day, and reads a timetable', async ({
     await expect(turna).toContainText('৳');
   });
 
+  await test.step('another class and its seat layout', async () => {
+    await turna.getByRole('button', { name: /AC Berth/ }).click();
+
+    await expect(page).toHaveURL(/class=AC_B/);
+    await expect(
+      turna.getByRole('img', { name: 'One AC Berth coach with 18 places' }),
+    ).toContainText('UP-18');
+  });
+
   await test.step('next day, and a reload keeps the search', async () => {
     await page.getByRole('button', { name: 'Next day' }).click();
     await expect(page).toHaveURL(new RegExp(`date=${getDay(4)}`));
@@ -72,6 +81,41 @@ test('a guest searches, changes the day, and reads a timetable', async ({
       page.getByRole('link', { name: /Chattogram to Dhaka/ }),
     ).toBeVisible();
   });
+});
+
+// Only a real browser knows where things are on the screen.
+test('every seat has its place, and the timetable fits on a phone', async ({
+  page,
+}) => {
+  await page.goto(`/search?from=CGP&to=DAC&date=${getDay(3)}&class=SNIGDHA`);
+  await page.getByRole('button', { name: 'Show seat layout' }).first().click();
+  const layout = page.getByRole('img');
+  const leftEdge = async (seat) =>
+    (await layout.getByText(seat, { exact: true }).boundingBox()).x;
+  // Seat 55 is alone in the last row, at the right window like seat 50.
+  expect(await leftEdge('55')).toBe(await leftEdge('50'));
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/trains/741');
+  const table = await page.getByRole('table').boundingBox();
+  expect(table.x + table.width).toBeLessThanOrEqual(375);
+});
+
+test('the train information page finds a train by its number', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Train information' }).click();
+  await page.getByLabel('Train name or number').fill('701');
+  await page.getByRole('button', { name: 'Show train' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Subarna Express (701)' }),
+  ).toBeVisible();
+  await expect(page.getByRole('row', { name: /Chattogram/ })).toContainText(
+    '07:00',
+  );
+  await expect(page.getByText('Does not run on Monday')).toBeVisible();
 });
 
 test('a logged-in user finds the last search on another device', async ({

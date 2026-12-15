@@ -195,3 +195,6 @@ Full explanation: [docs/learn/15-search-pages/explanation.md](learn/15-search-pa
 - **`localStorage`:** only for data without secrets, and the text in it may be broken
 - **File names on Windows:** `A.jsx` and `a.js` are the same name there, but not on Linux
 - **Planted bugs test the tests:** one bug was missed at first, so the test was too weak
+- **Day or exact time:** decide it once for every rule. Two right parts can still not fit together
+- **Simulated browser (jsdom):** it draws nothing. Only a real browser finds a seat in the wrong place
+- **`replace: true`:** changes the URL without a new step for the back button

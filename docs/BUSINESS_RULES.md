@@ -156,7 +156,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-14 | Passenger details (R22.9) | No per-seat passenger details; the ticket carries the account holder's name and NID. | Linked to BR-25. |
 | BR-15 | Payment edge cases (R5.5, R10.7) | A late success confirms the booking if the seats are still free; if not, the booking is marked for an automatic full refund. A gateway fail or cancel returns the booking to HELD while the hold time remains. | Never charge without a seat. |
 | BR-16 | Night train (R6.2, R24.2) | Night train = has a time on the next day (`+1`) OR departs its origin between 20:00 and 05:00. Stored as a computed flag that the organizer can override. | Covers both real cases; flexible. |
-| BR-17 | Window moments (R7.1, R7.6) | Both counted from the train's departure time at its origin: sales open = departure − 10 days; open pool = departure − 48 hours. | One clock for all stations. |
+| BR-17 | Window moments (R7.1, R7.6) | Both counted from the train's departure time at its origin: sales open = departure − 10 days; open pool = departure − 48 hours. **Sales opening changed on 2026-12-15: 00:00 of the day, see section 3.** | One clock for all stations. |
 | BR-18 | Quota formula (R7.3) | Per class. Each eligible boarding station's share is proportional to its distance to the terminal. Floor rounding; the remainder goes to the origin station. Quotas are seat counts, not fixed seats. | Fair, simple, matches the document. |
 | BR-19 | Quota cutoff (R7.4) | 65% of route distance, stored in config. | Middle of the document's 60–70%. |
 | BR-20 | Quota vs seat reuse (R7.5, R8.2) | Segment reuse only happens after the 48-hour open pool. | Consistent with R7. |
@@ -338,6 +338,13 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | Which classes can be chosen? | **A dropdown that opens only after From, To and the date are chosen. It lists only the classes that run on this route on this day.** | Nobody can choose a class that does not exist there. |
 | Some trains on the route do not have the chosen class. What do they show? | **They are shown with "This class is not on this train", and with their other classes and fares.** | People see every train, and can take another class. |
 | Last searches of a guest who logs in? | **They stay in this browser.** A logged-in user has an own list in the account. | On a shared PC, nobody gets the searches of another person. |
+
+### Sales opening and seat layout: BR-17, BR-44 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| When does the sale of a train open? A) All trains of a day together at 00:00, 10 days before. B) Each train at its own departure time (the old BR-17), with a text "Sale opens today at 15:00". C) The calendar shows only 9 days. | **A.** The day is the journey date at the passenger's boarding station, the same date as in the calendar. The 48-hour rule and the 30-minute rule do not change. | Every day in the calendar really has tickets. Before, train 703 of 25 December had no seats until 15:00 on 15 December. |
+| Can people see the seat layout before bookings exist? | **Yes, only to look at.** It opens on the chosen class, and a click on another class changes it. It shows no free or booked seats, and a text says so. Colours and choosing a seat come in P4. | People know the coach before they book. P4 uses the same layout. |
 
 ### Still open
 

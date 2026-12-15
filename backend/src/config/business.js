@@ -81,7 +81,7 @@ const MIN_DISTANCE_PERCENT = 60;
 /** Added to every ticket: 20 taka (BR-23). */
 const SERVICE_CHARGE_PAISA = 2_000;
 
-/** Tickets go on sale this long before the train leaves its origin (BR-17). */
+/** All trains of a day go on sale together at 00:00, this many days before (BR-17). */
 const SALES_OPEN_DAYS = 10;
 
 /** From this moment on, every journey can be booked (BR-17). */

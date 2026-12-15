@@ -330,7 +330,7 @@ Note: R5.2 in REQUIREMENTS_TRACE.md was updated on 2026-12-11 to include `PENDIN
 
 ### 8.5 Quotas and the sales window (R7)
 
-- `domain/salesWindow.js`: sales open = origin departure − 10 days; open pool = origin departure − 48 h; online sales close 30 minutes before the train leaves the boarding station (BR-17).
+- `domain/salesWindow.js`: sales open = 00:00 of the journey day at the boarding station − 10 days (changed 2026-12-15); open pool = origin departure − 48 h; online sales close 30 minutes before the train leaves the boarding station (BR-17).
 - `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**, stored in `QuotaAllocation` when the trip is generated.
 - Advance window: only journeys ending at the terminal are allowed, and each takes from its boarding station's quota. Open pool: quotas are ignored and any valid pair can book (BR-20). Because advance-window journeys always end at the terminal, the BR-20 rule "segment reuse only after the open pool" falls out naturally.
 - Extra coaches (R25) increase the class's quota totals using the same formula; totals never go below `used`.
@@ -534,6 +534,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-34 | The search asks for all trains with both stations in one query, and compares the order of the stops in JavaScript. Alternative: raw SQL that joins the stops twice. Not needed: about 40 ms with all 122 trains (2026-12-15) | 8.8 |
 | AD-35 | The class dropdown uses `GET /api/trips`, which already sends the classes of every train. Alternative: an own address for the classes; it would run the same query again (2026-12-15) | 8.8 |
 | AD-36 | The whole search is in the URL of the results page, so reload, back button and shared links work. The seat map (P4) opens with the same class (2026-12-15) | 8.8 |
+| AD-37 | The seat layout has its own address, `GET /api/coach-classes/:code/layout`, and loads only when someone opens it. The frontend gets ready texts such as "UP-18", so the rules for berths stay in one place, the backend (2026-12-15) | 6 |
 
 ## 18. Open points
 

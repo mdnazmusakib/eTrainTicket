@@ -1,4 +1,5 @@
 const { COACH_CLASSES } = require('../domain/coachClasses');
+const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
 
 /**
  * @param {object} services
@@ -20,6 +21,26 @@ function createTravelController({ trainInfoService, tripSearchService }) {
         }),
       );
       res.status(200).json({ coachClasses });
+    },
+
+    /** One empty coach, only to look at. Free and booked seats come in P4. */
+    getSeatLayout(req, res) {
+      const { code } = req.params;
+      const { seatCount, aisleAfterColumn, gapsAfterRows, rows } =
+        buildCoachGrid(code);
+
+      res.status(200).json({
+        layout: {
+          seatCount,
+          aisleAfterColumn,
+          gapsAfterRows,
+          rows: rows.map((row) =>
+            row.map(({ seatNumber }) =>
+              seatNumber === null ? null : formatPlace(code, seatNumber),
+            ),
+          ),
+        },
+      });
     },
 
     async listTrains(req, res) {

@@ -102,6 +102,62 @@ describe('SearchPage', () => {
     );
   });
 
+  it('changes the class with one click, without a new search', async () => {
+    openSearch();
+    const day = await trainCard('Subarna Express (701)');
+
+    fireEvent.click(day.getByRole('button', { name: /Shovan/ }));
+
+    expect(
+      await screen.findByText('Sun, 20 Dec 2026, Shovan'),
+    ).toBeInTheDocument();
+    expect(day.getByRole('button', { name: /Shovan/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // The other train has no Shovan coach.
+    const night = await trainCard('Turna (741)');
+    expect(
+      night.getByText('This class is not on this train'),
+    ).toBeInTheDocument();
+    const searches = global.fetch.mock.calls.filter(([path]) =>
+      path.startsWith('/api/trips'),
+    );
+    expect(searches).toHaveLength(1);
+  });
+
+  it('shows the seat layout of the chosen class, and changes with the class', async () => {
+    openSearch();
+    const day = await trainCard('Subarna Express (701)');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+    fireEvent.click(day.getByRole('button', { name: 'Show seat layout' }));
+    const snigdha = await day.findByRole('img', {
+      name: 'One Snigdha coach with 3 places',
+    });
+    expect(snigdha).toHaveTextContent('321');
+    expect(day.getByText(/cannot choose a seat yet/)).toBeInTheDocument();
+    fireEvent.click(day.getByRole('button', { name: /Shovan/ }));
+
+    expect(
+      await day.findByRole('img', { name: 'One Shovan coach with 2 places' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens only one layout, and closes it again', async () => {
+    openSearch();
+    const day = await trainCard('Subarna Express (701)');
+    const night = await trainCard('Turna (741)');
+
+    fireEvent.click(day.getByRole('button', { name: 'Show seat layout' }));
+    fireEvent.click(night.getByRole('button', { name: 'Show seat layout' }));
+    await night.findByRole('img');
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    fireEvent.click(night.getByRole('button', { name: 'Hide seat layout' }));
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
   it('goes to the next and the previous day, and keeps the class (R18.2)', async () => {
     const days = [];
     openSearch(

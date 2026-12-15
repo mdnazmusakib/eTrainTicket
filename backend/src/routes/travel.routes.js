@@ -5,6 +5,7 @@ const { createTravelController } = require('../controllers/travel.controller');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
 const {
+  coachClassSchema,
   trainNumberSchema,
   tripSearchSchema,
 } = require('../validators/travel.validator');
@@ -33,6 +34,11 @@ function createTravelRoutes({
 
   router.get('/stations', controller.listStations);
   router.get('/coach-classes', controller.listCoachClasses);
+  router.get(
+    '/coach-classes/:code/layout',
+    validate(coachClassSchema, 'params'),
+    controller.getSeatLayout,
+  );
   router.get('/trains', controller.listTrains);
   router.get(
     '/trains/:number',

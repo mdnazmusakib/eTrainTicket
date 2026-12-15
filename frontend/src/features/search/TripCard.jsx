@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
 import { formatDuration, formatTime } from '../../lib/dates';
+import SeatLayout from './SeatLayout';
 
 function seatText(count) {
   if (count === 0) {
@@ -25,8 +26,19 @@ function Tag({ children }) {
  * @param {string} props.day - The day of the search.
  * @param {string} props.chosenClass
  * @param {Record<string, string>} props.classNames - class code -> name
+ * @param {boolean} props.isOpen - Is the seat layout of this train open?
+ * @param {() => void} props.onToggle - Opens or closes the seat layout.
+ * @param {(code: string) => void} props.onChooseClass
  */
-export default function TripCard({ trip, day, chosenClass, classNames }) {
+export default function TripCard({
+  trip,
+  day,
+  chosenClass,
+  classNames,
+  isOpen,
+  onToggle,
+  onChooseClass,
+}) {
   const { train, departureAt, arrivalAt, classes } = trip;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
   const hasClass = classes.some(({ code }) => code === chosenClass);
@@ -49,25 +61,44 @@ export default function TripCard({ trip, day, chosenClass, classNames }) {
       </div>
       <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {classes.map(({ code, farePaisa, freeSeats }) => (
-          <li
-            key={code}
-            className={`rounded-md border p-2 text-sm ${
-              code === chosenClass
-                ? 'border-2 border-emerald-800 bg-emerald-50'
-                : 'border-slate-300'
-            }`}
-          >
-            <p className="font-medium">{classNames[code]}</p>
-            {/* Fares are always whole taka (BR-24). */}
-            <p>৳{farePaisa / 100}</p>
-            <p className="text-slate-600">{seatText(freeSeats)}</p>
-            {/* WHY text too: some people cannot see the difference in colour. */}
-            {code === chosenClass && (
-              <p className="font-medium text-emerald-800">Your class</p>
-            )}
+          <li key={code}>
+            <button
+              aria-pressed={code === chosenClass}
+              onClick={() => onChooseClass(code)}
+              className={`flex h-full w-full cursor-pointer flex-col rounded-md border-2 p-2 text-left text-sm ${
+                code === chosenClass
+                  ? 'border-emerald-800 bg-emerald-50'
+                  : 'border-slate-300 hover:border-emerald-700'
+              }`}
+            >
+              <span className="block font-medium">{classNames[code]}</span>
+              {/* Fares are always whole taka (BR-24). */}
+              <span className="block">৳{farePaisa / 100}</span>
+              <span className="block text-slate-600">
+                {seatText(freeSeats)}
+              </span>
+              {/* WHY text too: some people cannot see the difference in colour. */}
+              {code === chosenClass && (
+                <span className="block font-medium text-emerald-800">
+                  Your class
+                </span>
+              )}
+            </button>
           </li>
         ))}
       </ul>
+      {hasClass && (
+        <button
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          className="mt-3 min-h-11 cursor-pointer font-medium text-emerald-800 underline"
+        >
+          {isOpen ? 'Hide seat layout' : 'Show seat layout'}
+        </button>
+      )}
+      {hasClass && isOpen && (
+        <SeatLayout code={chosenClass} name={classNames[chosenClass]} />
+      )}
     </li>
   );
 }

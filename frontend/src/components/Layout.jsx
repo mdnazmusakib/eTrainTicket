@@ -12,7 +12,7 @@ export default function Layout() {
             eTrainTicket
           </Link>
           <Link to="/trains" className="underline">
-            Trains
+            Train information
           </Link>
           <UserMenu />
         </div>

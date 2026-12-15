@@ -3,13 +3,13 @@ const {
   SALES_CLOSE_MINUTES,
   SALES_OPEN_DAYS,
 } = require('../config/business');
+const { addDays, toServiceDate } = require('./serviceDate');
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
 /**
- * - NOT_OPEN: more than 10 days before the departure
+ * - NOT_OPEN: before 00:00 of the day that is 10 days before the journey
  * - QUOTA: only journeys to the last station, and each station has its own seats
  * - OPEN: every journey, from all free seats
  * - CLOSED: the train leaves the boarding station in 30 minutes or less
@@ -20,9 +20,10 @@ const DAY_MS = 24 * HOUR_MS;
 /**
  * Says how tickets are sold online at this moment (R7.1, R7.6, BR-17).
  *
- * WHY two departures: the opening times are the same for the whole train, so
- * they count from its origin. The end counts from the passenger's own station,
- * because the train may get there many hours later.
+ * WHY two departures: the open pool starts for the whole train at once, so it
+ * counts from the origin. The start and the end of the sale count from the
+ * passenger's own station: the start from its day, like the calendar of the
+ * search, and the end from its time.
  *
  * @param {object} trip
  * @param {Date} trip.departureAt when the train leaves its origin
@@ -37,10 +38,9 @@ function getSalesPhase({ departureAt, boardingAt }, now) {
   if (departureAt - now <= OPEN_POOL_HOURS * HOUR_MS) {
     return 'OPEN';
   }
-  if (departureAt - now <= SALES_OPEN_DAYS * DAY_MS) {
-    return 'QUOTA';
-  }
-  return 'NOT_OPEN';
+  const firstSaleDay = addDays(toServiceDate(boardingAt), -SALES_OPEN_DAYS);
+
+  return toServiceDate(now) < firstSaleDay ? 'NOT_OPEN' : 'QUOTA';
 }
 
 module.exports = { getSalesPhase };
