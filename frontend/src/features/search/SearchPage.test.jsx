@@ -7,11 +7,16 @@ import {
 } from '@testing-library/react';
 
 import {
+  PASSWORD,
+  RAHIM,
   asGuest,
+  asUser,
   clickButton,
   error,
+  fill,
   heading,
   open,
+  session,
 } from '../../../tests/openApp';
 import { DAY_TRAIN } from '../../../tests/travelData';
 
@@ -31,10 +36,34 @@ afterEach(() => {
 const url = (change) =>
   `/search?${new URLSearchParams({ from: 'CGP', to: 'DAC', date: '2026-12-20', class: 'SNIGDHA', ...change })}`;
 const openSearch = (change, routes) =>
-  open(url(change), { ...asGuest, ...routes });
+  open(url(change), { ...asUser(RAHIM), ...routes });
 const trainCard = async (name) => within((await heading(name)).closest('li'));
 
 describe('SearchPage', () => {
+  it('sends a guest to the login, and back to the same search (R2.2)', async () => {
+    const tokens = [];
+    openSearch(
+      {},
+      {
+        ...asGuest,
+        'POST /auth/login': () => session(RAHIM),
+        'GET /trips': ({ token }) => {
+          tokens.push(token);
+          return [200, { trips: [DAY_TRAIN] }];
+        },
+      },
+    );
+    await heading('Log in');
+    expect(tokens).toEqual([]);
+
+    fill({ 'Mobile number': RAHIM.phone, Password: PASSWORD });
+    clickButton('Log in');
+
+    expect(await heading('Chattogram to Dhaka')).toBeInTheDocument();
+    expect(await heading('Subarna Express (701)')).toBeInTheDocument();
+    expect(tokens).toEqual(['token-1']);
+  });
+
   it('shows every train with times, fares and free seats (R2.6)', async () => {
     openSearch();
 

@@ -1,15 +1,14 @@
-const { CACHE_SECONDS, TRIP_DAYS } = require('../config/business');
+const { CACHE_SECONDS, SALES_OPEN_DAYS } = require('../config/business');
 const { calculateFare } = require('../domain/fare');
-const { calculateQuotas } = require('../domain/quota');
-const { getSalesPhase } = require('../domain/salesWindow');
-const { addDays, toMoment, toServiceDate } = require('../domain/serviceDate');
+const { findJourney } = require('../domain/journey');
+const { addDays, toServiceDate } = require('../domain/serviceDate');
 const { ValidationError } = require('../lib/errors');
 const tripRepository = require('../repositories/trip.repository');
 
 /**
  * One train that goes from A to B, as it is saved in the cache. Plain JSON data.
  *
- * @typedef {object} Journey
+ * @typedef {object} SavedJourney
  * @property {number} tripId
  * @property {{ number: number, nameEn: string, nameBn: string }} train
  * @property {string} originDepartureAt when the train leaves its origin
@@ -28,15 +27,22 @@ const tripRepository = require('../repositories/trip.repository');
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../lib/cache').createCache>} needs.cache
  * @param {ReturnType<import('./trainInfo.service').createTrainInfoService>} needs.trainInfoService
+ * @param {ReturnType<import('./seatAvailability.service').createSeatAvailabilityService>} needs.seatAvailabilityService
  * @param {() => Date} needs.now
  */
-function createTripSearchService({ prisma, cache, trainInfoService, now }) {
+function createTripSearchService({
+  prisma,
+  cache,
+  trainInfoService,
+  seatAvailabilityService,
+  now,
+}) {
   /** @throws {ValidationError} when there can be no trip with these values */
   async function checkSearch({ from, to, date }) {
     const today = toServiceDate(now());
-    if (date < today || date > addDays(today, TRIP_DAYS - 1)) {
+    if (date < today || date > addDays(today, SALES_OPEN_DAYS)) {
       throw new ValidationError({
-        date: 'must be today or in the next 10 days',
+        date: `must be today or in the next ${SALES_OPEN_DAYS} days`,
       });
     }
     await trainInfoService.checkStations({ from, to });
@@ -45,7 +51,7 @@ function createTripSearchService({ prisma, cache, trainInfoService, now }) {
   /**
    * Finds all trains that leave A on this date and reach B later.
    *
-   * @returns {Promise<Journey[]>} sorted by departure
+   * @returns {Promise<SavedJourney[]>} sorted by departure
    */
   async function loadJourneys({ from, to, date }) {
     // A night train of the day before can leave a later station on this date.
@@ -57,35 +63,22 @@ function createTripSearchService({ prisma, cache, trainInfoService, now }) {
     const journeys = trips
       .map(({ id, serviceDate, departureAt, train }) => {
         const { stops, ...trainInfo } = train;
-        const indexOf = (code) =>
-          stops.findIndex(({ station }) => station.code === code);
-        const [fromIndex, toIndex] = [indexOf(from), indexOf(to)];
-        const [boarding, arrival] = [stops[fromIndex], stops[toIndex]];
+        // null for trains in the other direction.
+        const journey = findJourney({ serviceDate, stops }, from, to);
 
-        return {
-          tripId: id,
-          train: trainInfo,
-          originDepartureAt: departureAt,
-          departureAt: toMoment(
-            serviceDate,
-            boarding.departMin,
-            boarding.departDayOffset,
-          ),
-          arrivalAt: toMoment(
-            serviceDate,
-            arrival.arriveMin,
-            arrival.arriveDayOffset,
-          ),
-          stopKms: stops.map(({ km }) => km),
-          fromIndex,
-          toIndex,
-        };
+        return (
+          journey && {
+            tripId: id,
+            train: trainInfo,
+            originDepartureAt: departureAt,
+            ...journey,
+          }
+        );
       })
       .filter(
-        ({ fromIndex, toIndex, departureAt }) =>
-          // Also removes trains in the other direction.
-          fromIndex < toIndex &&
-          toServiceDate(departureAt).getTime() === date.getTime(),
+        (journey) =>
+          journey !== null &&
+          toServiceDate(journey.departureAt).getTime() === date.getTime(),
       )
       .sort((a, b) => a.departureAt - b.departureAt);
 
@@ -103,42 +96,24 @@ function createTripSearchService({ prisma, cache, trainInfoService, now }) {
     }));
   }
 
-  /** How many seats of one class this passenger can buy now (R7). */
-  function countFreeSeats({ stopKms, fromIndex, toIndex }, seatCount, phase) {
-    if (phase === 'OPEN') {
-      return seatCount;
-    }
-    if (phase === 'QUOTA' && toIndex === stopKms.length - 1) {
-      return calculateQuotas(stopKms, seatCount)[fromIndex];
-    }
-    return 0;
-  }
-
-  /** Adds everything that depends on the current time, and the fares. */
+  /** Adds the fares, and leaves out what only the backend needs. */
   function toSearchResult(journey) {
-    const { tripId, train, departureAt, arrivalAt } = journey;
-    const { stopKms, fromIndex, toIndex, classes } = journey;
-    const phase = getSalesPhase(
-      {
-        departureAt: new Date(journey.originDepartureAt),
-        boardingAt: new Date(departureAt),
-      },
-      now(),
-    );
+    const { tripId, train, departureAt, arrivalAt, classes } = journey;
+    const { stopKms, fromIndex, toIndex } = journey;
 
     return {
       id: tripId,
       train,
       departureAt,
       arrivalAt,
-      classes: classes.map(({ code, seatCount }) => ({
+      classes: classes.map(({ code, freeSeats }) => ({
         code,
         farePaisa: calculateFare({
           km: stopKms[toIndex] - stopKms[fromIndex],
           routeKm: stopKms.at(-1),
           classCode: code,
         }).totalPaisa,
-        freeSeats: countFreeSeats(journey, seatCount, phase),
+        freeSeats,
       })),
     };
   }
@@ -155,17 +130,25 @@ function createTripSearchService({ prisma, cache, trainInfoService, now }) {
     const date = new Date(`${dateText}T00:00:00Z`);
     await checkSearch({ from, to, date });
 
-    // WHY the result is not saved with fares and free seats: these depend on the
-    // time. A saved search must still close at the right second.
+    // WHY the free seats are not saved: they change with every booking and with
+    // the time. They are counted for each request (R14.2).
     const journeys = await cache.getOrLoad(
       `search:${from}:${to}:${dateText}`,
       CACHE_SECONDS.SEARCH,
       () => loadJourneys({ from, to, date }),
     );
 
-    return journeys
-      .filter(({ departureAt }) => new Date(departureAt) > now())
-      .map(toSearchResult);
+    const upcoming = journeys
+      .map((journey) => ({
+        ...journey,
+        // The cache returns texts, not dates.
+        originDepartureAt: new Date(journey.originDepartureAt),
+        departureAt: new Date(journey.departureAt),
+      }))
+      .filter(({ departureAt }) => departureAt > now());
+    const withFreeSeats = await seatAvailabilityService.addFreeSeats(upcoming);
+
+    return withFreeSeats.map(toSearchResult);
   }
 
   return { search };

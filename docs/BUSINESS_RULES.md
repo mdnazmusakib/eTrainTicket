@@ -148,11 +148,11 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-05 | Roles (R1.6) | One role per user; every role can also do normal USER actions. | Simpler checks and tests. |
 | BR-06 | Counter sales (R1.9) | Payment recorded as cash, no gateway; no account required. The 4-per-day limit (BR-08) is tracked by NID and **shared between counter and online tickets** (U10). Standing tickets at the counter use the BR-23 price. | Matches a real counter; one person cannot exceed 4 by mixing channels. |
 | BR-07 | TTE upgrades (R1.12) | Only standing → seat upgrades. Class upgrades are out of scope for now. | Keeps scope small. |
-| BR-09 | Hold time (R3.2, R10.2) | One total limit of 15 minutes from the first hold, stored in config. | One clear deadline for seat choice + payment. |
+| BR-09 | Hold time (R3.2, R10.2) | **8 minutes** from the click on "Continue". Starting the payment sets the end **once** to **10 minutes** from that moment. Both in config. **Changed on 2026-12-15 (before: 15 minutes in total), see section 4.** | Seats are free again sooner, and everyone has enough time to pay. |
 | BR-10 | Trains vs organizer trips (R2.3) | Seeded templates create daily trips automatically; organizers can also create one-off special trains. | Uses the provided data and still meets R2. |
 | BR-11 | Refund state (R5) | Booking becomes `CANCELLED`; refund progress is tracked in a separate `Refund` table. | Small booking state machine. |
 | BR-12 | Search time (R2.8) | Search by date only; results sorted by departure time. | Simple and enough. |
-| BR-13 | Trip generation (R2.2, R7.1) | Always keep the next 11 days of trips generated; a daily job adds the new day. | Covers the 10-day sales window. |
+| BR-13 | Trip generation (R2.2, R7.1) | Always keep **12 days** of trips: today, the next 10 days, and one more day that nobody sees before its sale opens. A daily job adds the new day. **Changed on 2026-12-15 (before: 11 days), see section 4.** | The sale opens at 00:00, so the trips must exist before that moment. |
 | BR-14 | Passenger details (R22.9) | No per-seat passenger details; the ticket carries the account holder's name and NID. | Linked to BR-25. |
 | BR-15 | Payment edge cases (R5.5, R10.7) | A late success confirms the booking if the seats are still free; if not, the booking is marked for an automatic full refund. A gateway fail or cancel returns the booking to HELD while the hold time remains. | Never charge without a seat. |
 | BR-16 | Night train (R6.2, R24.2) | Night train = has a time on the next day (`+1`) OR departs its origin between 20:00 and 05:00. Stored as a computed flag that the organizer can override. | Covers both real cases; flexible. |
@@ -171,7 +171,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
 | BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
-| BR-35 | Recent searches (R18.3) | Last 5 searches; `localStorage` for guests + database for logged-in users. | Works on every device when logged in. |
+| BR-35 | Recent searches (R18.3) | The last 5 searches of the user, in the database. **Changed on 2026-12-15: guests have no list any more, because the search needs a login (section 4).** | Works on every device. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
 | BR-37 | Scheduler (R3.4, R10.5, R11.2) | node-cron, with the check at booking time as the safety net. | Simple and readable. |
 | BR-38 | Refund slab boundaries (R22.1–R22.6) | An exact boundary belongs to the slab that is cheaper for the passenger (for example exactly 48 h = "more than 48 h" slab). Keep the document's minimums as written. The deduction never exceeds the base fare. | Passenger-friendly, predictable. |
@@ -330,14 +330,14 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 
 | Question | Choice (Sakib, 2026-12-14) | Reason |
 |---|---|---|
-| Until when can a ticket be bought online? | **Until 30 minutes before the train leaves the passenger's boarding station.** | A hold lasts 15 minutes (BR-09). Nobody is still paying when the train leaves. |
+| Until when can a ticket be bought online? | **Until 30 minutes before the train leaves the passenger's boarding station.** | A hold and its payment last at most 18 minutes (BR-09). Nobody is still paying when the train leaves. |
 | Which dates can be picked? | **A calendar with only the dates on sale: today and the next 10 days.** | Nobody picks a date that has no tickets. |
 | A train runs on this date, but this journey cannot be bought now. What does the search show? | **The train, with the tag "No seats available".** This is also so for a middle part of a route more than 48 hours before (BR-17, BR-20) and for trains that close in less than 30 minutes. | If the train were hidden, people would think that it does not run. |
 | Trains of today? | **Only trains that have already left the passenger's station are hidden.** A train whose online sale has closed, but which has not left yet, is shown with the tag. | Same reason. |
 | Must people choose a coach class? | **Yes.** The results still show the fare and free seats of every class. The chosen class opens first on the seat map (P4), and people can change the class there. | Same steps as in the seat layout screenshots. |
 | Which classes can be chosen? | **A dropdown that opens only after From, To and the date are chosen. It lists only the classes that run on this route on this day.** | Nobody can choose a class that does not exist there. |
 | Some trains on the route do not have the chosen class. What do they show? | **They are shown with "This class is not on this train", and with their other classes and fares.** | People see every train, and can take another class. |
-| Last searches of a guest who logs in? | **They stay in this browser.** A logged-in user has an own list in the account. | On a shared PC, nobody gets the searches of another person. |
+| Last searches of a guest who logs in? | ~~They stay in this browser.~~ **Replaced on 2026-12-15:** guests cannot search any more. | See "Seat booking" below. |
 
 ### Sales opening and seat layout: BR-17, BR-44 (2026-12-15)
 
@@ -345,6 +345,17 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 |---|---|---|
 | When does the sale of a train open? A) All trains of a day together at 00:00, 10 days before. B) Each train at its own departure time (the old BR-17), with a text "Sale opens today at 15:00". C) The calendar shows only 9 days. | **A.** The day is the journey date at the passenger's boarding station, the same date as in the calendar. The 48-hour rule and the 30-minute rule do not change. | Every day in the calendar really has tickets. Before, train 703 of 25 December had no seats until 15:00 on 15 December. |
 | Can people see the seat layout before bookings exist? | **Yes, only to look at.** It opens on the chosen class, and a click on another class changes it. It shows no free or booked seats, and a text says so. Colours and choosing a seat come in P4. | People know the coach before they book. P4 uses the same layout. |
+
+### Seat booking: BR-02, BR-08, BR-09, BR-13, BR-35 (2026-12-15)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| When does a hold start? | **When the user clicks "Continue" with all chosen seats**, not at every click on a seat. | One clear clock for all seats. |
+| How long does it last? | **8 minutes. Starting the payment changes the end to 10 minutes from that moment, only once.** Before: 15 minutes in total. | 15 minutes block a seat too long. "Once" means: after a failed payment, the old end stays, so nobody can keep a seat forever. |
+| Can a user have several holds at the same time? | **Yes, but only on the same trip** (same train, same date). A hold on another trip gets 409 while the first one is active. The limit of 4 tickets per day (BR-08) counts them all. | Nobody blocks seats on many trains. Tickets that are already paid do not stop a hold on another train. |
+| Who can see the seat map? | **Only logged-in users.** | Sakib's choice. |
+| Who can search for trains? | **Only logged-in users.** This replaces the rule of P3, where guests could search. Guests are sent to the login and then back to their search. The list of last searches in the browser of a guest is removed. "Train information", the list of stations and the class descriptions stay public. | Sakib's choice, asked again because it changes P3. |
+| When are the trips of a new day created? | **One day early: 12 days instead of 11.** The last day cannot be searched before its sale opens at 00:00. | The trains are there at the second when the sale opens. |
 
 ### Still open
 

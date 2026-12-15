@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-const { createPerson, logIn, register } = require('../helpers');
+const { PASSWORD, createPerson, logIn, register } = require('../helpers');
 
 /** The day in Bangladesh, some days from now. Trips exist only for the next days. */
 function getDay(daysFromNow) {
@@ -19,11 +19,27 @@ async function searchTrains(page, { from, to, date }) {
   await page.getByRole('button', { name: 'Search trains' }).click();
 }
 
-test('a guest searches, changes the day, and reads a timetable', async ({
+test('a user searches, changes the day, and reads a timetable', async ({
   page,
 }) => {
   // Train 741 leaves Chattogram every day at 23:30.
   const turna = page.getByRole('listitem').filter({ hasText: '(741)' }).first();
+
+  await test.step('a guest must log in first, and comes back to the search', async () => {
+    const person = createPerson();
+    await register(page, person);
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await expect(
+      page.getByRole('link', { name: 'Log in to search' }),
+    ).toBeVisible();
+
+    await page.goto(`/search?from=CGP&to=DAC&date=${getDay(3)}&class=AC_B`);
+    await page.getByLabel('Mobile number').fill(person.phone);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(turna).toBeVisible();
+    await expect(page).toHaveURL(/class=AC_B/);
+  });
 
   await test.step('search with a Bangla name', async () => {
     await page.goto('/');
@@ -87,6 +103,7 @@ test('a guest searches, changes the day, and reads a timetable', async ({
 test('every seat has its place, and the timetable fits on a phone', async ({
   page,
 }) => {
+  await register(page, createPerson());
   await page.goto(`/search?from=CGP&to=DAC&date=${getDay(3)}&class=SNIGDHA`);
   await page.getByRole('button', { name: 'Show seat layout' }).first().click();
   const layout = page.getByRole('img');

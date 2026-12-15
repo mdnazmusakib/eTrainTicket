@@ -34,15 +34,33 @@ function createTestClient() {
 }
 
 /**
- * Empties all tables. Coaches are removed together with their trip, and stops
- * together with their train.
+ * Deletes all bookings with their seats, and the counters. Users and trips with
+ * bookings cannot be deleted, so call this first.
+ *
+ * @param {import('@prisma/client').PrismaClient} prisma
+ */
+async function clearBookings(prisma) {
+  await prisma.booking.deleteMany();
+  await prisma.dailyTicketCount.deleteMany();
+  await prisma.quotaAllocation.deleteMany();
+}
+
+/**
+ * Empties the tables of trains, trips and bookings. Coaches are removed together
+ * with their trip, and stops together with their train.
  *
  * @param {import('@prisma/client').PrismaClient} prisma
  */
 async function clearReferenceData(prisma) {
+  await clearBookings(prisma);
   await prisma.trip.deleteMany();
   await prisma.train.deleteMany();
   await prisma.station.deleteMany();
 }
 
-module.exports = { clearReferenceData, createTestClient, getTestDatabaseUrl };
+module.exports = {
+  clearBookings,
+  clearReferenceData,
+  createTestClient,
+  getTestDatabaseUrl,
+};

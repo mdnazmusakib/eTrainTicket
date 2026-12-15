@@ -198,3 +198,18 @@ Full explanation: [docs/learn/15-search-pages/explanation.md](learn/15-search-pa
 - **Day or exact time:** decide it once for every rule. Two right parts can still not fit together
 - **Simulated browser (jsdom):** it draws nothing. Only a real browser finds a seat in the wrong place
 - **`replace: true`:** changes the URL without a new step for the back button
+
+## Task 16 (2026-12-15): booking engine, backend (P4 part 1)
+
+Full explanation: [docs/learn/16-booking-engine/explanation.md](learn/16-booking-engine/explanation.md)
+
+- **"First check, then save" is unsafe:** two requests check at the same moment, and both see a free seat
+- **Transaction:** all steps or none
+- **`SELECT ... FOR UPDATE`:** locks a row, and the next request waits
+- **Deadlock:** two requests wait for each other. Always lock in the same order
+- **The database has the last word:** a primary key and CHECKs refuse also when our code has a bug
+- **Atomic counter:** check and add in one SQL command
+- **Segment:** one seat can be sold again on another part of the route
+- **Redis lock:** fast, but only a help. Without Redis, the database still protects
+- **State machine:** a table of the allowed changes. Everything else is an error
+- **node-cron:** starts work at fixed times, for example every minute

@@ -1,0 +1,305 @@
+const { createSeatLock } = require('../../src/lib/seatLock');
+const bookingRepository = require('../../src/repositories/booking.repository');
+const ticketCounterRepository = require('../../src/repositories/ticketCounter.repository');
+const { createBookingService } = require('../../src/services/booking.service');
+const {
+  createBookingLifecycle,
+} = require('../../src/services/bookingLifecycle.service');
+const {
+  IN_SIX_DAYS,
+  NOON,
+  TOMORROW,
+  findCoaches,
+  insertPassengers,
+  prepareTrips,
+} = require('../helpers/bookings');
+const { createMemoryLockStore } = require('../helpers/lockStores');
+const {
+  clearBookings,
+  clearReferenceData,
+  createTestClient,
+} = require('../helpers/testDatabase');
+
+jest.setTimeout(60_000);
+
+const MINUTE = 60_000;
+
+describe('rules of the booking tables', () => {
+  let prisma;
+  let users;
+  let trip;
+  let currentTime;
+
+  /** The services with this database client. */
+  function createServices(client = prisma) {
+    const now = () => currentTime;
+    const bookingLifecycle = createBookingLifecycle({ prisma: client, now });
+    const bookingService = createBookingService({
+      prisma: client,
+      seatLock: createSeatLock({ store: createMemoryLockStore() }),
+      bookingLifecycle,
+      now,
+    });
+
+    return { ...bookingLifecycle, hold: bookingService.hold };
+  }
+
+  const holdInput = (numbers, change) => ({
+    tripId: trip.tripId,
+    from: 'CGP',
+    to: 'DAC',
+    class: 'SHOVAN',
+    seats: numbers.map((seatNumber) => ({
+      coachId: trip.coaches[0].id,
+      seatNumber,
+    })),
+    ...change,
+  });
+  const waitMinutes = (minutes) => {
+    currentTime = new Date(currentTime.getTime() + minutes * MINUTE);
+  };
+  const statusOf = async (id) =>
+    (await prisma.booking.findUnique({ where: { id } })).status;
+
+  /** Moves a booking like the payment will do it in P5. */
+  function move(id, status) {
+    const { transition } = createServices();
+    return prisma.$transaction(async (tx) =>
+      transition(tx, await bookingRepository.lockBooking(tx, id), status),
+    );
+  }
+
+  beforeAll(async () => {
+    prisma = createTestClient();
+    await prepareTrips(prisma);
+    users = await insertPassengers(prisma, 3);
+    trip = await findCoaches(prisma, 703, TOMORROW, 'SHOVAN');
+  });
+
+  beforeEach(async () => {
+    await clearBookings(prisma);
+    currentTime = NOON;
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  afterAll(async () => {
+    await clearReferenceData(prisma);
+    await prisma.user.deleteMany();
+    await prisma.$disconnect();
+  });
+
+  describe('the database itself refuses', () => {
+    it('the same seat twice on one part of the route (R8.3)', async () => {
+      const { id } = await createServices().hold(users[0].id, holdInput([1]));
+      const [taken] = await prisma.seatReservation.findMany({
+        where: { bookingSeat: { bookingId: id } },
+      });
+
+      await expect(
+        prisma.seatReservation.create({ data: taken }),
+      ).rejects.toMatchObject({ code: 'P2002' });
+    });
+
+    it('a fifth ticket on one day (BR-08)', async () => {
+      const day = { nid: '1234567890', purchaseDate: new Date('2026-12-14') };
+
+      await expect(
+        prisma.dailyTicketCount.create({ data: { ...day, count: 5 } }),
+      ).rejects.toThrow('DailyTicketCount_count_check');
+    });
+
+    it('more seats than the quota of a station (R7.8)', async () => {
+      await expect(
+        prisma.quotaAllocation.create({
+          data: {
+            tripId: trip.tripId,
+            classCode: 'SHOVAN',
+            boardingStopIndex: 0,
+            total: 3,
+            used: 4,
+          },
+        }),
+      ).rejects.toThrow('QuotaAllocation_used_check');
+    });
+
+    it.each([
+      ['a journey back', { toStopIndex: 0 }, 'Booking_stops_check'],
+      [
+        'a payment that never started',
+        { status: 'PENDING_PAYMENT' },
+        'Booking_payment_check',
+      ],
+    ])('%s', async (_, data, constraint) => {
+      const { id } = await createServices().hold(users[0].id, holdInput([1]));
+
+      await expect(
+        prisma.booking.update({ where: { id }, data }),
+      ).rejects.toThrow(constraint);
+    });
+  });
+
+  describe('one step fails (R5.4)', () => {
+    /** A client whose queries for one table fail. */
+    const failOn = (table, operation) =>
+      prisma.$extends({
+        query: {
+          [table]: {
+            [operation]: () => Promise.reject(new Error('simulated failure')),
+          },
+        },
+      });
+
+    it('saves nothing when the last step of a hold fails', async () => {
+      const { hold } = createServices(failOn('seatReservation', 'createMany'));
+
+      await expect(hold(users[0].id, holdInput([1]))).rejects.toThrow(
+        'simulated failure',
+      );
+
+      expect(await prisma.booking.count()).toBe(0);
+      expect(await prisma.dailyTicketCount.count()).toBe(0);
+    });
+
+    it('changes nothing when the last step of a release fails', async () => {
+      const { id } = await createServices().hold(users[0].id, holdInput([1]));
+      const { release } = createServices(failOn('booking', 'update'));
+
+      await expect(release(users[0].id, id)).rejects.toThrow(
+        'simulated failure',
+      );
+
+      expect(await statusOf(id)).toBe('HELD');
+      expect(await prisma.seatReservation.count()).toBe(9);
+      expect((await prisma.dailyTicketCount.findFirst()).count).toBe(1);
+    });
+  });
+
+  it('keeps the counters equal to the real tickets (R4.3, R5.3)', async () => {
+    const services = createServices();
+    const quotaTrip = await findCoaches(prisma, 703, IN_SIX_DAYS, 'SHOVAN');
+    const holdInQuota = (user, numbers) =>
+      services.hold(user.id, {
+        ...holdInput(numbers),
+        tripId: quotaTrip.tripId,
+        seats: numbers.map((seatNumber) => ({
+          coachId: quotaTrip.coaches[0].id,
+          seatNumber,
+        })),
+      });
+
+    const released = await holdInQuota(users[0], [1, 2]);
+    const paid = await holdInQuota(users[0], [3]);
+    await holdInQuota(users[1], [4, 5, 6]);
+    await services.release(users[0].id, released.id);
+    await services.startPayment(users[0].id, paid.id);
+    await move(paid.id, 'CONFIRMED');
+    waitMinutes(8);
+    expect(await services.expireOverdue()).toBe(1);
+    await holdInQuota(users[2], [4, 5]);
+
+    // 1 paid ticket and 2 held ones.
+    const kept = await prisma.bookingSeat.count({
+      where: {
+        booking: { status: { in: ['HELD', 'PENDING_PAYMENT', 'CONFIRMED'] } },
+      },
+    });
+    const days = await prisma.dailyTicketCount.findMany();
+    const quotas = await prisma.quotaAllocation.findMany();
+
+    expect(kept).toBe(3);
+    expect(days.map(({ count }) => count).sort()).toEqual([0, 1, 2]);
+    expect(quotas.map(({ used }) => used)).toEqual([3]);
+    // 9 parts from Chattogram to Dhaka for each ticket.
+    expect(await prisma.seatReservation.count()).toBe(3 * 9);
+  });
+
+  it('never adds more than 4 tickets for two trains at the same moment (R4.2)', async () => {
+    const day = { nid: '1234567890', purchaseDate: new Date('2026-12-14') };
+    const add = (amount) =>
+      prisma.$transaction((tx) =>
+        ticketCounterRepository.addTickets(tx, day, amount),
+      );
+
+    const answers = await Promise.all([add(3), add(2)]);
+
+    expect(answers.sort()).toEqual([false, true]);
+    const { count } = await prisma.dailyTicketCount.findFirst();
+    expect([2, 3]).toContain(count);
+  });
+
+  describe('holds that are over (R3.4)', () => {
+    it('ends only these, and only once', async () => {
+      const { hold, expireOverdue } = createServices();
+      const old = await hold(users[0].id, holdInput([1]));
+      waitMinutes(1);
+      const young = await hold(users[1].id, holdInput([2]));
+      waitMinutes(7);
+
+      expect(await expireOverdue()).toBe(1);
+      expect(await expireOverdue()).toBe(0);
+
+      expect(await statusOf(old.id)).toBe('EXPIRED');
+      expect(await statusOf(young.id)).toBe('HELD');
+    });
+
+    it('never ends a paid ticket', async () => {
+      const { hold, startPayment, expireOverdue } = createServices();
+      const { id } = await hold(users[0].id, holdInput([1]));
+      await startPayment(users[0].id, id);
+      await move(id, 'CONFIRMED');
+      waitMinutes(60);
+
+      expect(await expireOverdue()).toBe(0);
+      expect(await statusOf(id)).toBe('CONFIRMED');
+    });
+
+    it('asks again after the lock: a payment that started in between wins', async () => {
+      const { hold, startPayment, expireOverdue } = createServices();
+      const { id } = await hold(users[0].id, holdInput([1]));
+      waitMinutes(8);
+      // The job has found the hold, and in the next moment the user gets the
+      // payment time.
+      const findOverdueIds = bookingRepository.findOverdueIds;
+      jest
+        .spyOn(bookingRepository, 'findOverdueIds')
+        .mockImplementation(async (...args) => {
+          const ids = await findOverdueIds(...args);
+          waitMinutes(-1);
+          await startPayment(users[0].id, id);
+          waitMinutes(1);
+          return ids;
+        });
+
+      expect(await expireOverdue()).toBe(0);
+      expect(await statusOf(id)).toBe('PENDING_PAYMENT');
+    });
+
+    it('goes on when one booking makes a problem', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      const { hold, expireOverdue } = createServices();
+      const broken = await hold(users[0].id, holdInput([1]));
+      const good = await hold(users[1].id, holdInput([2]));
+      // Simulates a bug: this counter is gone, so nothing can be given back.
+      await prisma.dailyTicketCount.deleteMany({
+        where: { nid: users[0].nid },
+      });
+      waitMinutes(8);
+
+      expect(await expireOverdue()).toBe(1);
+      expect(await statusOf(good.id)).toBe('EXPIRED');
+      expect(await statusOf(broken.id)).toBe('HELD');
+      expect(console.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('never pays for a booking that has lost its seats (BR-15)', async () => {
+    const { hold, expireOverdue } = createServices();
+    const { id } = await hold(users[0].id, holdInput([1]));
+    waitMinutes(8);
+    await expireOverdue();
+
+    await expect(move(id, 'CONFIRMED')).rejects.toThrow('P5');
+    expect(await statusOf(id)).toBe('EXPIRED');
+  });
+});

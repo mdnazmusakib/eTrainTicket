@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { authorizedRequest } from '../../api/session';
 import TextField from '../../components/TextField';
-import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import { getSaleDays, isOnSale } from '../../lib/dates';
 import ClassField from './ClassField';
@@ -28,7 +28,6 @@ function findStation(stations, text) {
  * @param {import('./searchUrls').Search} [props.initial] - The search to change.
  */
 export default function SearchForm({ info, initial = EMPTY }) {
-  const { status } = useAuth();
   const navigate = useNavigate();
   const listId = useId();
   const { stations, coachClasses } = info;
@@ -57,6 +56,7 @@ export default function SearchForm({ info, initial = EMPTY }) {
     isReady
       ? toTripsPath({ from: from.code, to: to.code, date: values.date })
       : null,
+    authorizedRequest,
   );
 
   const stationError = (station) =>
@@ -77,7 +77,7 @@ export default function SearchForm({ info, initial = EMPTY }) {
     }
 
     const search = { ...values, from: from.code, to: to.code };
-    saveRecentSearch(status, search);
+    saveRecentSearch(search);
     navigate(toSearchUrl(search));
   }
 

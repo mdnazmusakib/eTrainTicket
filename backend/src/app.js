@@ -5,21 +5,31 @@ const helmet = require('helmet');
 const { createCache } = require('./lib/cache');
 const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
 const { createRateLimiter } = require('./lib/rateLimiter');
+const { createSeatLock } = require('./lib/seatLock');
 const { createSmsSender } = require('./lib/smsSender');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
+const { createBookingRoutes } = require('./routes/booking.routes');
 const healthRoutes = require('./routes/health.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 const { createAdminService } = require('./services/admin.service');
 const { createAuthService } = require('./services/auth.service');
+const { createBookingService } = require('./services/booking.service');
+const {
+  createBookingLifecycle,
+} = require('./services/bookingLifecycle.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
 const {
   createRecentSearchService,
 } = require('./services/recentSearch.service');
+const {
+  createSeatAvailabilityService,
+} = require('./services/seatAvailability.service');
+const { createSeatMapService } = require('./services/seatMap.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
@@ -38,6 +48,7 @@ const {
  * @param {import('./lib/mailer').Mailer} needs.mailer
  * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
  * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
+ * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
  * @param {() => Date} [needs.now]
  * @returns {import('express').Express}
  */
@@ -47,6 +58,7 @@ function createApp({
   mailer,
   windowStore,
   cacheStore,
+  lockStore,
   now = () => new Date(),
 }) {
   const app = express();
@@ -84,10 +96,15 @@ function createApp({
   const adminService = createAdminService({ prisma });
   const cache = createCache({ store: cacheStore });
   const trainInfoService = createTrainInfoService({ prisma, cache });
+  const seatAvailabilityService = createSeatAvailabilityService({
+    prisma,
+    now,
+  });
   const tripSearchService = createTripSearchService({
     prisma,
     cache,
     trainInfoService,
+    seatAvailabilityService,
     now,
   });
 
@@ -95,6 +112,19 @@ function createApp({
     prisma,
     trainInfoService,
     now,
+  });
+
+  const bookingLifecycle = createBookingLifecycle({ prisma, now });
+  const bookingService = createBookingService({
+    prisma,
+    seatLock: createSeatLock({ store: lockStore }),
+    bookingLifecycle,
+    now,
+  });
+  const seatMapService = createSeatMapService({
+    prisma,
+    bookingLifecycle,
+    seatAvailabilityService,
   });
 
   // Adds headers that switch on protections in the browser.
@@ -113,12 +143,23 @@ function createApp({
   app.use('/api', createProfileRoutes({ authService, profileService }));
   app.use(
     '/api',
-    createTravelRoutes({ trainInfoService, tripSearchService, rateLimiter }),
+    createTravelRoutes({
+      authService,
+      seatMapService,
+      trainInfoService,
+      tripSearchService,
+      rateLimiter,
+    }),
   );
 
   app.use(
     '/api/recent-searches',
     createRecentSearchRoutes({ authService, recentSearchService }),
+  );
+
+  app.use(
+    '/api/bookings',
+    createBookingRoutes({ authService, bookingService, rateLimiter }),
   );
 
   // Must be last: it handles the errors of everything above.

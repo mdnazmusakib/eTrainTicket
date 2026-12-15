@@ -97,8 +97,10 @@ model Trip {
   departureAt DateTime @db.Timestamptz(3)
 
   // Restrict: a train that has trips cannot be deleted.
-  train   Train   @relation(fields: [trainId], references: [id], onDelete: Restrict)
-  coaches Coach[]
+  train    Train             @relation(fields: [trainId], references: [id], onDelete: Restrict)
+  coaches  Coach[]
+  bookings Booking[]
+  quotas   QuotaAllocation[]
 
   // One trip per train per day, even if trip generation runs twice.
   @@unique([trainId, serviceDate])
@@ -117,7 +119,9 @@ model Coach {
   position  Int
   seatCount Int
 
-  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  trip         Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+  reservations SeatReservation[]
 
   @@unique([tripId, code])
   @@unique([tripId, position])
@@ -152,6 +156,7 @@ model User {
   otpCodes      OtpCode[]
   smsLogs       SmsLog[]
   searches      RecentSearch[]
+  bookings      Booking[]
 }
 
 /// Every refresh adds a new row. The rows of one login share the sessionId.
@@ -234,4 +239,106 @@ model RecentSearch {
   to   Station @relation("to", fields: [toCode], references: [code], onDelete: Cascade)
 
   @@unique([userId, fromCode, toCode])
+}
+
+/// The life of a booking (BR-11). src/domain/bookingStateMachine.js says which changes are allowed.
+enum BookingStatus {
+  HELD
+  PENDING_PAYMENT
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+
+/// Seats of one class in one trip, for one user (BR-25).
+model Booking {
+  id               Int           @id @default(autoincrement())
+  userId           Int
+  tripId           Int
+  classCode        CoachClass
+  /// Where the passengers get on and off, as positions on the route.
+  fromStopIndex    Int
+  toStopIndex      Int
+  status           BookingStatus
+  /// The day in Bangladesh of the first hold. It never changes (BR-08).
+  purchaseDate     DateTime      @db.Date
+  /// true = these seats came from the quota of the boarding station (BR-18).
+  usesQuota        Boolean
+  /// The hold or the payment ends at this moment (BR-09).
+  expiresAt        DateTime      @db.Timestamptz(3)
+  /// The first start of the payment. Only this one gives new time (BR-09).
+  paymentStartedAt DateTime?     @db.Timestamptz(3)
+  createdAt        DateTime      @db.Timestamptz(3)
+
+  // Restrict: a user or a trip with bookings cannot be deleted.
+  user  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  trip  Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  seats BookingSeat[]
+
+  // "The bookings of this user"
+  @@index([userId, id])
+  // "All holds that are over", asked every minute
+  @@index([status, expiresAt])
+  // "The bookings of this trip"
+  @@index([tripId])
+}
+
+/// One ticket: one seat of a booking, with the price at the time of the hold.
+model BookingSeat {
+  id                 Int @id @default(autoincrement())
+  bookingId          Int
+  coachId            Int
+  seatNumber         Int
+  basePaisa          Int
+  serviceChargePaisa Int
+
+  booking      Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  coach        Coach             @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  reservations SeatReservation[]
+
+  @@index([bookingId])
+  @@index([coachId])
+}
+
+/// "This seat is taken on this part of the route." A part (segment) is the way
+/// from one stop to the next. The rows exist only while the booking is active.
+model SeatReservation {
+  /// A coach belongs to exactly one trip, so the trip is not repeated here.
+  coachId       Int
+  seatNumber    Int
+  /// 0 = from the origin to the next stop.
+  segmentIndex  Int
+  bookingSeatId Int
+
+  coach       Coach       @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  bookingSeat BookingSeat @relation(fields: [bookingSeatId], references: [id], onDelete: Cascade)
+
+  // THE GUARD: the database can never store the same seat twice on one segment (R8.3).
+  @@id([coachId, seatNumber, segmentIndex])
+  // "Free the seats of this booking"
+  @@index([bookingSeatId])
+}
+
+/// How many tickets one person has bought on one day (BR-08). By NID, because
+/// tickets from the counter will count too. A CHECK allows 0 to 4.
+model DailyTicketCount {
+  nid          String
+  purchaseDate DateTime @db.Date
+  count        Int
+
+  @@id([nid, purchaseDate])
+}
+
+/// The seats of one boarding station before the open pool (BR-18). A row appears
+/// with the first booking. A CHECK allows 0 to total.
+model QuotaAllocation {
+  tripId            Int
+  classCode         CoachClass
+  boardingStopIndex Int
+  total             Int
+  used              Int
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, classCode, boardingStopIndex])
 }

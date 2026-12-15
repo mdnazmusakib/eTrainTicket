@@ -7,6 +7,7 @@ const {
 } = require('../../src/services/seedReferenceData.service');
 const { seedAdmin } = require('../../src/services/seedAdmin.service');
 const { NO_CACHE } = require('./cacheStores');
+const { createMemoryLockStore } = require('./lockStores');
 const { generateTrips } = require('../../src/services/tripGeneration.service');
 const migrateTestDatabase = require('./migrateTestDatabase');
 const { JWT_SECRET } = require('./testApp');
@@ -44,9 +45,9 @@ async function startE2eServer() {
   migrateTestDatabase();
 
   const prisma = createTestClient();
+  await clearReferenceData(prisma);
   await prisma.user.deleteMany();
   await seedAdmin(prisma, ADMIN);
-  await clearReferenceData(prisma);
   await seedReferenceData(prisma, { stations, trains: FIVE_TRAINS });
   await generateTrips(prisma, new Date());
 
@@ -62,6 +63,7 @@ async function startE2eServer() {
       mailer: { send: async (mail) => mails.push(mail) },
       windowStore: NO_LIMITS,
       cacheStore: NO_CACHE,
+      lockStore: createMemoryLockStore(),
     }),
   );
 

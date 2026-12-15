@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { authorizedRequest } from '../../api/session';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
 import { addDays, formatDay, getSaleDays, isOnSale } from '../../lib/dates';
@@ -42,7 +43,7 @@ function ChangeSearch({ search, info }) {
 }
 
 function Results({ search, info }) {
-  const { data, error } = useApi(toTripsPath(search));
+  const { data, error } = useApi(toTripsPath(search), authorizedRequest);
   const navigate = useNavigate();
   // Only one open layout: the page stays short.
   const [openTripId, setOpenTripId] = useState(null);

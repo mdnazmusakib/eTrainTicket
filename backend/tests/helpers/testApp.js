@@ -2,6 +2,7 @@ const { createApp } = require('../../src/app');
 const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 
 const { NO_CACHE } = require('./cacheStores');
+const { createMemoryLockStore } = require('./lockStores');
 
 const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
 
@@ -12,9 +13,15 @@ const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {() => Date} needs.now
  * @param {import('../../src/lib/cache').CacheStore} [needs.cacheStore]
+ * @param {import('../../src/lib/seatLock').LockStore} [needs.lockStore]
  * @returns {{ app: import('express').Express, mails: { to: string, subject: string, text: string }[], mailer: import('../../src/lib/mailer').Mailer }}
  */
-function createTestApp({ prisma, now, cacheStore = NO_CACHE }) {
+function createTestApp({
+  prisma,
+  now,
+  cacheStore = NO_CACHE,
+  lockStore = createMemoryLockStore(),
+}) {
   const mails = [];
   const mailer = {
     async send(mail) {
@@ -27,6 +34,7 @@ function createTestApp({ prisma, now, cacheStore = NO_CACHE }) {
     mailer,
     windowStore: createMemoryWindowStore(),
     cacheStore,
+    lockStore,
     now,
   });
 

@@ -3,8 +3,9 @@ const { createPrismaClient } = require('../src/lib/prisma');
 const { generateTrips } = require('../src/services/tripGeneration.service');
 
 /**
- * Adds the missing trips to the database in DATABASE_URL. Run it by hand for
- * now; a daily job will call the same service in phase P4 (BR-37).
+ * Adds the missing trips to the database in DATABASE_URL. The server does the
+ * same when it starts and every night (src/jobs), so this command is only for a
+ * new database.
  */
 async function main() {
   loadEnv();

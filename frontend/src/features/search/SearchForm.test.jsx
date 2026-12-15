@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { countCalls } from '../../../tests/fakeBackend';
 import {
@@ -6,7 +6,6 @@ import {
   asGuest,
   asUser,
   clickButton,
-  clickLink,
   error,
   fill,
   heading,
@@ -29,7 +28,7 @@ afterEach(() => {
 
 const ROUTE = { From: 'Chattogram', To: 'Dhaka', Date: '2026-12-20' };
 const openHome = async (routes) => {
-  open('/', { ...asGuest, ...routes });
+  open('/', { ...asUser(RAHIM), ...routes });
   await screen.findByLabelText('From');
 };
 const classField = () => screen.getByLabelText('Class');
@@ -139,74 +138,37 @@ describe('search form', () => {
 });
 
 describe('last searches (R18.3)', () => {
-  it('keeps the last 5 searches of a guest in the browser', async () => {
-    const old = ['A', 'B', 'C', 'D', 'E'].map((to) => ({
-      from: 'CGP',
-      to,
-      date: '2026-12-20',
-      class: 'SHOVAN',
-    }));
-    localStorage.setItem('recentSearches', JSON.stringify(old));
-    await openHome();
-
-    await search();
-    await heading('Chattogram to Dhaka');
-
-    const saved = JSON.parse(localStorage.getItem('recentSearches'));
-    expect(saved.map(({ to }) => to)).toEqual(['DAC', 'A', 'B', 'C', 'D']);
+  const withSearches = (...searches) => ({
+    'GET /recent-searches': () => [200, { searches }],
   });
 
   it('opens an old search again, with today when its day is over', async () => {
-    localStorage.setItem(
-      'recentSearches',
-      JSON.stringify([
-        { from: 'FNN', to: 'DAC', date: '2026-12-01', class: 'SNIGDHA' },
-      ]),
+    await openHome(
+      withSearches({
+        from: 'FNN',
+        to: 'DAC',
+        date: '2026-12-01',
+        class: 'SNIGDHA',
+      }),
     );
-    await openHome();
 
-    clickLink('Feni to Dhaka, Mon, 14 Dec 2026, Snigdha');
+    fireEvent.click(
+      await screen.findByRole('link', {
+        name: 'Feni to Dhaka, Mon, 14 Dec 2026, Snigdha',
+      }),
+    );
 
     expect(await heading('Feni to Dhaka')).toBeInTheDocument();
   });
 
-  it('ignores a broken list in the browser', async () => {
-    localStorage.setItem('recentSearches', '[{"from":5}, null]');
-
-    await openHome();
-
-    expect(screen.queryByText('Your last searches')).not.toBeInTheDocument();
-  });
-
-  it('uses the list of the account for a logged-in user, not the browser', async () => {
+  it('saves every search in the account, and nothing in the browser', async () => {
     const saved = [];
-    localStorage.setItem(
-      'recentSearches',
-      JSON.stringify([
-        { from: 'CGP', to: 'DAC', date: '2026-12-20', class: 'SHOVAN' },
-      ]),
-    );
     await openHome({
-      ...asUser(RAHIM),
-      'GET /recent-searches': () => [
-        200,
-        {
-          searches: [
-            { from: 'FNN', to: 'DAC', date: '2026-12-20', class: 'SHOVAN' },
-          ],
-        },
-      ],
       'POST /recent-searches': ({ body, token }) => {
         saved.push({ body, token });
         return [204];
       },
     });
-    expect(
-      await screen.findByRole('link', { name: /Feni to Dhaka/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /Chattogram to Dhaka/ }),
-    ).not.toBeInTheDocument();
 
     await search();
 
@@ -217,12 +179,11 @@ describe('last searches (R18.3)', () => {
         token: 'token-1',
       },
     ]);
-    expect(localStorage.getItem('recentSearches')).toContain('SHOVAN');
+    expect(localStorage).toHaveLength(0);
   });
 
   it('searches also when the list cannot be loaded or saved', async () => {
     await openHome({
-      ...asUser(RAHIM),
       'GET /recent-searches': () => error(500, 'Broken'),
       'POST /recent-searches': () => error(500, 'Broken'),
     });
@@ -230,5 +191,17 @@ describe('last searches (R18.3)', () => {
     await search();
 
     expect(await heading('Chattogram to Dhaka')).toBeInTheDocument();
+  });
+});
+
+describe('a guest on the home page (R2.2)', () => {
+  it('sees the way to the login, and no search form', async () => {
+    open('/', asGuest);
+
+    expect(
+      await screen.findByRole('link', { name: 'Log in to search' }),
+    ).toHaveAttribute('href', '/login');
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    expect(countCalls('/recent-searches')).toBe(0);
   });
 });

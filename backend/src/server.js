@@ -1,24 +1,33 @@
 const { createApp } = require('./app');
 const { readServerSettings } = require('./config/env');
 const { loadEnv } = require('./config/loadEnv');
+const { createJobs, startJobs } = require('./jobs');
 const { createMailer } = require('./lib/mailer');
 const { createPrismaClient } = require('./lib/prisma');
 const { connectRedis } = require('./lib/redis');
 const { createRedisCacheStore } = require('./lib/redisCacheStore');
+const { createRedisLockStore } = require('./lib/redisLockStore');
 const { createRedisWindowStore } = require('./lib/redisWindowStore');
+const {
+  createBookingLifecycle,
+} = require('./services/bookingLifecycle.service');
 
 loadEnv();
 const { port, databaseUrl, jwtSecret, redisUrl, smtp } = readServerSettings(
   process.env,
 );
 
+const prisma = createPrismaClient(databaseUrl);
+const now = () => new Date();
 const redis = connectRedis(redisUrl);
 const app = createApp({
-  prisma: createPrismaClient(databaseUrl),
+  prisma,
   jwtSecret,
   mailer: createMailer(smtp),
   windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
   cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
+  lockStore: createRedisLockStore(redis, 'etrain:lock:'),
+  now,
 });
 
 app.listen(port, (error) => {
@@ -29,4 +38,14 @@ app.listen(port, (error) => {
   }
 
   console.log(`Server is running at http://localhost:${port}`);
+
+  // WHY here and not in app.js: tests build many apps, and none of them may start
+  // jobs.
+  startJobs(
+    createJobs({
+      prisma,
+      bookingLifecycle: createBookingLifecycle({ prisma, now }),
+      now,
+    }),
+  );
 });

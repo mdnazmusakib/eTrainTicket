@@ -43,7 +43,7 @@ One rule explains most of the design: **the database protects correctness, every
 1. **Simple first.** One backend, one frontend, one database. No microservices, no message broker, no DI container. A pattern is added only for a real problem we can name (section 16).
 2. **The database is the guard** (CLAUDE.md section 8). Every "never more than N" rule becomes a constraint the database itself checks.
 3. **Business math is pure functions.** Fare, segments, quota, refund slabs, booking-window moments and the state machine are plain functions with no database and no clock inside. They are easy to unit test with exact numbers from BUSINESS_RULES.md.
-4. **Time is injected.** Code asks a `clock` for "now", so tests use a fixed fake clock (refund slabs, 15-minute holds, feedback email +1 h).
+4. **Time is injected.** Code asks a `clock` for "now", so tests use a fixed fake clock (refund slabs, 8-minute holds, feedback email +1 h).
 5. **Verifiable success.** Every architecture promise in this file maps to a test type in section 12.
 
 ## 3. Repository layout
@@ -106,15 +106,15 @@ Think of a restaurant:
 | Repository | Prisma queries, `$queryRaw` for `FOR UPDATE`, mapping DB errors to app errors | business decisions | `repositories/reservation.repository.js` |
 | Database | constraints, locks, transactions | | PostgreSQL |
 
-### Worked example: `POST /api/bookings/hold`
+### Worked example: `POST /api/bookings`
 
 ```
-Route       router.post('/bookings/hold', auth, requireVerified, rateLimit('hold'), validate(holdSchema), bookingController.hold)
-Controller  const result = await holdService.holdSeats({ user: req.user, ...req.body }); res.status(201).json(result)
-Service     checks window + fare (pure), opens ONE transaction, calls repositories with the same tx, emits 'seats.changed' after commit
-Repository  lockCoaches(tx, ids)  -> $queryRaw SELECT ... FOR UPDATE
-            incrementDailyCount(tx, nid, day, n)   -> fails if > 4 (CHECK)
-            insertReservations(tx, rows)           -> fails if seat-segment taken (UNIQUE)
+Route       auth, requireVerified, rateLimit('HOLD'), validate(holdSchema), controller.hold
+Controller  bookingService.hold(req.user.id, req.body) -> 201
+Service     checks trip, sale and fare, takes the Redis lock, opens ONE transaction, calls repositories with the same tx
+Repository  lockUser, lockCoaches  -> $queryRaw SELECT ... FOR UPDATE
+            addTickets, takeQuota  -> false when the limit is reached
+            insertBooking          -> fails if a seat and segment is taken (PRIMARY KEY)
 Database    commits all or nothing
 ```
 
@@ -126,7 +126,7 @@ Database    commits all or nothing
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
 - **Composition root (`container.js`).** Services are created by factory functions that receive what they need: `createHoldService({ prisma, reservationRepo, limitRepo, clock, events })`. `container.js` wires the real ones; tests wire fakes (fake clock, fake payment adapter). This is plain Dependency Inversion without any library (AD-03). Today there is one such service, so `createApp()` in `app.js` wires it; `container.js` comes when there are more.
-- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 15`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
+- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_MINUTES = 10`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
 
@@ -136,10 +136,10 @@ Database    commits all or nothing
 | poll pending payments | every minute | `paymentService.pollPending()` (R10.5) |
 | send emails | every minute | `emailOutbox.sendDue()` (R11) |
 | expire upgrade offers | every minute | `upgradeService.expireOffers()` |
-| generate trips | daily 00:05 Asia/Dhaka (from P4; until then `npm run db:trips`) | `generateTrips(prisma, now)` (BR-13) |
+| generate trips | daily 03:00 Asia/Dhaka, and at every server start | `generateTrips(prisma, now)` (BR-13) |
 | settle refunds (simulated) | every 5 minutes | `refundService.advanceSimulated()` (BR-41) |
 
-  Each job skips a run if its previous run is still busy (a simple in-memory flag, enough for one server).
+  Built in P4 (`src/jobs/index.js`): expire holds and generate trips. Both also run once when the server starts. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). Both are safe on two servers at the same time, because the database decides.
 - **Real-time (Socket.IO, BR-29).** `realtime/` owns the Socket.IO server. Clients join rooms such as `trip:<tripId>:class:<CLASS>` and `user:<userId>`. Services never call Socket.IO directly; they emit events (section 11).
 - **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
 
@@ -164,7 +164,8 @@ frontend/src/
 - **Local development.** `npm run dev` uses a Vite proxy that passes `/api` to `http://localhost:3000` (the browser tests set another address with `BACKEND_URL`). It is the local version of the Vercel rewrite (AD-11), so the backend needs no CORS setup for `/api`.
 - **Seat map.** The backend sends the coach layout as a grid of cells (`SEAT`, `BERTH`, `EMPTY` for door/washroom, BR-45) plus each seat's state for the user's segment. The `SeatMap` component only draws what it receives; it never decides availability. Colours (R26, BR-44): available = white, selected by me = dark, in progress (held by others) = green, booked = orange, each with a text label or icon too for accessibility. Tailwind theme tokens `seat-available`, `seat-selected`, `seat-held`, `seat-booked` keep colours in one place.
 - **Live updates.** `useSocketRoom(tripId, class)` joins the room. On a `seats.changed` message, the hook re-fetches the seat map for the user's own segment. Re-fetching (instead of patching colours from the message) is simpler and always shows the server's truth; it also handles reconnects (R13.2).
-- **Recent searches (BR-35).** Guests: `localStorage`, last 5. Logged in: API, last 5.
+- **Login for the search (AD-38).** `/search` is a protected page. The login remembers the whole address and comes back to the same search. The home page shows guests the way to the login. Stations, trains and timetables stay public.
+- **Recent searches (BR-35).** The last 5, from the API. Guests have none, because the search needs a login.
 - **Validation.** Forms do light checks for fast feedback (required fields, phone format); the backend's Zod schemas are the authority.
 
 ## 7. Database architecture
@@ -190,11 +191,11 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
-| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25) |
+| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `totalPaisa`, `ticketCode` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`; the others follow with their features |
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
-| Inventory | `SeatReservation` | `tripId`, `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **UNIQUE (`tripId`, `coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard |
+| Inventory | `SeatReservation` | `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard. No `tripId`, because a coach belongs to one trip (AD-39) |
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
-| | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | **CHECK `used BETWEEN 0 AND total`** (R7) |
+| | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
 | | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
 | Money | `Payment` | `bookingId`, `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayResponse` (JSON) | |
 | | `IdempotencyKey` | `scope`, `key`, `requestHash`, `responseStatus`, `responseBody` | unique (`scope`, `key`) |
@@ -210,7 +211,7 @@ The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma s
 
 ### 7.2 Decision: no `Seat` row per trip (AD-05)
 
-**Problem.** One trip has 981 or 1,021 seats (BR-42). With about 110 trips a day and 11 days always generated (BR-13), seat rows per trip would be about **1.2 million rows**, growing every day as history piles up. Supabase's free database is small.
+**Problem.** One trip has 981 or 1,021 seats (BR-42). With about 110 trips a day and 12 days always generated (BR-13), seat rows per trip would be about **1.2 million rows**, growing every day as history piles up. Supabase's free database is small.
 **Choice.** Store the **8 seat layouts as config** (`domain/seatLayouts.js`, data from BR-45), store **coaches** per trip (about 21 rows per trip), and identify a seat by `coachId + seatNumber`. A Factory builds the seat grid from the layout when needed (R2.4, R27).
 **Why it is safe.** The service checks the seat number against the layout before booking, and reservations still have a database unique constraint.
 **Simpler alternative.** A `Seat` table per trip: easier to picture and gives a foreign key per seat, but about 100x more rows. We can switch later if you prefer it; the reservation design stays the same.
@@ -231,10 +232,10 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 |---|---|
 | `TrainStop (stationId, trainId)` | search: "which trains stop at station A?" |
 | `Trip (serviceDate)` + unique (`trainId`, `serviceDate`) | search by date; idempotent trip generation |
-| unique `SeatReservation (tripId, coachId, seatNumber, segmentIndex)` | the guard; also the seat-map lookup "reservations of this trip" |
+| primary key `SeatReservation (coachId, seatNumber, segmentIndex)` | the guard; also the seat map: "reservations of these coaches" |
 | `SeatReservation (bookingSeatId)` | release a booking's rows |
 | `Booking (status, expiresAt)` | expiry job: "HELD or PENDING_PAYMENT and past expiresAt" |
-| `Booking (userId, createdAt)` | purchase history |
+| `Booking (userId, id)` | purchase history |
 | `Booking (tripId, status)` | railway cancellation, TTE views |
 | `Payment (status, createdAt)` | polling job |
 | `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
@@ -249,8 +250,8 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 ### 7.7 Seeding and trip generation
 
 - `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), all in one transaction, so running it twice changes nothing. It never changes `isNightOverride`, which belongs to the organizer. In P2 it will also create the built-in admin from environment variables (R1.5).
-- `generateTrips(prisma, now)` in `tripGeneration.service.js` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16). It covers today and the next 10 days, with one transaction per day. Unique (`trainId`, `serviceDate`) makes a second run harmless, also when two runs start together.
-- **Added later, with the features that use them (AD-20):** the `QuotaAllocation` rows (BR-18, BR-19) and `StandingCount` rows (6 SHOVAN coaches × segments) of each trip come in P4. Trips that already exist then need these rows too.
+- `generateTrips(prisma, now)` in `tripGeneration.service.js` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16). It covers 12 days: today, the 10 days on sale, and one day that is not on sale yet, so a late job is no problem (BR-13). It uses one transaction per day. Unique (`trainId`, `serviceDate`) makes a second run harmless, also when two runs start together.
+- **Not created here:** `QuotaAllocation` rows. The total comes from a calculation, and the first booking of a station creates its row (AD-40). `StandingCount` follows with standing tickets.
 
 ## 8. Booking and seat inventory architecture
 
@@ -258,7 +259,7 @@ This is the heart of the system. It has to survive two people clicking the same 
 
 ### 8.1 Segment-based inventory
 
-- A booking from stop `i` to stop `j` occupies segments `i .. j-1` (R8.1). `domain/segments.js` has `segmentsFor(from, to)` and `overlaps(a, b)`, unit-tested.
+- A booking from stop `i` to stop `j` occupies segments `i .. j-1` (R8.1). `domain/journey.js` has `getSegments()`, unit-tested.
 - A seat is **available for a passenger** when it has **no reservation row in any of their segments**.
 - One `SeatReservation` row is written **per seat per segment**. Holding seat KA-12 for CGP → Laksam writes 2 rows (s0, s1). This is what makes segment reuse (R8.2) automatic: Laksam → DAC needs s2, s3, which are free.
 - **Rows exist only while the booking is active** (HELD, PENDING_PAYMENT, CONFIRMED). When a booking becomes EXPIRED or CANCELLED, its reservation rows are **deleted in the same transaction** as the status change. The history stays in `Booking` and `BookingSeat`.
@@ -269,9 +270,9 @@ This is the heart of the system. It has to survive two people clicking the same 
 
 | Risk | Guard in the database | How it fails | R / BR |
 |---|---|---|---|
-| Same seat, overlapping segments | UNIQUE (`tripId`, `coachId`, `seatNumber`, `segmentIndex`) | insert fails → 409 `SEAT_TAKEN` | R3.3, R8.3 |
-| 5th ticket for one NID on one purchase day | `DailyTicketCount` CHECK `count <= 4`, changed with one atomic `UPDATE ... SET count = count + n` | CHECK fails → 409 `DAILY_LIMIT` | BR-08, R4 |
-| Last seat of a station quota sold twice | `QuotaAllocation` CHECK `used <= total`, atomic `UPDATE ... SET used = used + n` | 409 `QUOTA_FULL` | R7.8 |
+| Same seat, overlapping segments | PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`) | the check before it answers 409 `SEAT_TAKEN`; the key is the last guard | R3.3, R8.3 |
+| 5th ticket for one NID on one purchase day | `DailyTicketCount` CHECK `count <= 4`, changed with one atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE count + n <= 4` | no row changed → 409 `DAILY_LIMIT` | BR-08, R4 |
+| Last seat of a station quota sold twice | `QuotaAllocation` CHECK `used <= total`, changed in the same way | no row changed → 409 `QUOTA_FULL` | R7.8 |
 | 6th standing passenger in a coach segment | `StandingCount` CHECK `used <= 5`, one `UPDATE` over all the passenger's segments | 409 `STANDING_FULL` | BR-21, R12.3 |
 
 Why counters with CHECK constraints for the last three? Two parallel requests for **different seats** never collide on the seat unique constraint, so the "count" rules need their own guard. An atomic `UPDATE count = count + n` makes the second request wait for the first one's row lock, then it sees the new value, and the CHECK refuses anything above the limit. The database itself says "no", so even a bug in our code cannot sell a 5th ticket. (AD-07)
@@ -287,26 +288,27 @@ Input (after Zod): trip, class, `fromStopIndex`, `toStopIndex`, list of `{coachI
 Before the transaction (no locks held yet):
 1. Load the trip and its stops. Compute segments, the sales-window phase (`salesWindow.phaseAt(trip, now)`: not open / advance window / open pool, BR-17) and the fare per seat (`fare.calculate(...)`, BR-23, BR-24). All pure functions.
 2. Reject early with a clear message if the window rule says no (R7.1, R7.2, R7.5).
-3. Try the Redis lock `SET lock:seat:<trip>:<coach>:<seat> <token> NX PX 5000` for each seat (R30, BR-31). If another request holds it, answer 409 quickly. **If Redis is down, skip this step**: it is only a fast first gate, not the protection.
+3. Try the Redis lock (`lib/seatLock.js`): one key for each seat and segment, all or none, for 5 seconds (R30, BR-31). If another request holds it, answer 409 quickly. **If Redis is down, skip this step**: it is only a fast first gate, not the protection.
+4. **Lazy expiry:** end the holds of this trip and of this user whose time is over (BR-37). Each one in its own short transaction.
 
 Inside **one** `prisma.$transaction` (all or nothing):
-4. **Lock the coaches** involved: `SELECT id FROM "Coach" WHERE id IN (...) ORDER BY id FOR UPDATE` (`$queryRaw`, CLAUDE.md section 8). Two holds in the same coach now run one after the other. Locking in **ascending id order** prevents deadlocks.
-5. **Lazy expiry:** any HELD/PENDING_PAYMENT booking that blocks these seats but is past `expiresAt` is expired now (BR-37: "check at booking time is the safety net").
-6. **Overlap check:** read reservations for these seats and segments. If any exist, throw 409 with the list of taken seats (a friendly message for the user).
-7. **Daily limit:** upsert `DailyTicketCount (nid, today_in_Dhaka)` and add `n`. CHECK refuses > 4. The booking's `purchaseDate` is fixed here, at the **first hold**, and never changes, even if payment happens after midnight (BR-08, U11).
-8. **Quota** (advance window only): add `n` to the boarding station's `QuotaAllocation`. CHECK refuses; zero rows updated means "no quota for this station".
-9. **Standing** (standing request only): first confirm SHOVAN seats are sold out for this segment (BR-21), then add 1 to `StandingCount` for every segment in range.
-10. Create `Booking` (HELD, `expiresAt = now + 15 min`, BR-09) and `BookingSeat` rows with the fare snapshot.
-11. Insert the `SeatReservation` rows. The unique constraint is the **final** guard: if anything above had a bug, this insert still fails and everything rolls back.
+5. **Lock the user** (`SELECT nid FROM "User" ... FOR UPDATE`), and refuse when this user holds seats on another trip. Two holds on two trains share nothing else that could be locked (AD-41).
+6. **Lock the coaches** involved: `SELECT id FROM "Coach" WHERE id IN (...) ORDER BY id FOR UPDATE` (`$queryRaw`, CLAUDE.md section 8). Two holds in the same coach now run one after the other. Locking in **ascending id order** prevents deadlocks.
+7. **Overlap check:** read reservations for these seats and segments. If any exist, throw 409 with the name of the seat (a friendly message for the user).
+8. **Daily limit:** upsert `DailyTicketCount (nid, today_in_Dhaka)` and add `n`, only while the sum is at most 4. The booking's `purchaseDate` is fixed here, at the **first hold**, and never changes, even if payment happens after midnight (BR-08, U11).
+9. **Quota** (advance window only): add `n` to the boarding station's `QuotaAllocation`, only while it has enough.
+10. **Standing** (not built yet, standing request only): first confirm SHOVAN seats are sold out for this segment (BR-21), then add 1 to `StandingCount` for every segment in range.
+11. Create `Booking` (HELD, `expiresAt = now + 8 min`, BR-09) and `BookingSeat` rows with the fare snapshot.
+12. Insert the `SeatReservation` rows. The primary key is the **final** guard: if anything above had a bug, this insert still fails and everything rolls back.
 
 After commit:
-12. Emit `seats.changed` (Socket.IO tells other viewers, R13). Release the Redis locks (only if the stored token is ours).
+13. Release the Redis locks (only if the stored token is ours). From part 2: emit `seats.changed` (Socket.IO tells other viewers, R13).
 
-Why both a lock (step 4) and a unique constraint (step 11)? The **constraint is the guarantee**: it is impossible to break, even by a future bug or a forgotten code path. The **lock gives orderly behaviour**: the second user waits a few milliseconds, then gets a clear "seat KA-12 is taken" message from step 6 instead of a raw database error, and multi-step read-then-write logic (lazy expiry, checks) sees a stable picture.
+Why both a lock (step 6) and a unique constraint (step 12)? The **constraint is the guarantee**: it is impossible to break, even by a future bug or a forgotten code path. The **lock gives orderly behaviour**: the second user waits a few milliseconds, then gets a clear "seat KA-12 is taken" message from step 7 instead of a raw database error.
 
-**Isolation level.** PostgreSQL's default, READ COMMITTED, is enough here, because every conflict goes through either a row lock or a constraint. We explain this in the P4 lesson and prove it with concurrency tests.
+**Isolation level.** PostgreSQL's default, READ COMMITTED, is enough here, because every conflict goes through either a row lock or a constraint. `bookingRaces.test.js` proves it, with and without Redis.
 
-**Lock order rule (deadlock prevention).** Every transaction takes locks in the same order: `Booking` rows → `Coach` rows (ascending id) → `DailyTicketCount` → `QuotaAllocation` → `StandingCount` (ascending segment). If PostgreSQL still detects a deadlock (error `40P01`), it cancels one transaction; we turn that into a 409 "please try again", never a half-written booking.
+**Lock order rule (deadlock prevention).** Every transaction takes locks in the same order: `Booking` or `User` row → `Coach` rows (ascending id) → `DailyTicketCount` → `QuotaAllocation` → `StandingCount` (ascending segment). If PostgreSQL still detects a deadlock, it cancels one transaction, so there is never a half-written booking.
 
 ### 8.4 Booking lifecycle (State pattern, table form)
 
@@ -314,8 +316,8 @@ Why both a lock (step 4) and a unique constraint (step 11)? The **constraint is 
 
 | From | To | When |
 |---|---|---|
-| HELD | PENDING_PAYMENT | payment session created |
-| HELD | EXPIRED | 15 minutes passed (job or lazy check) |
+| HELD | PENDING_PAYMENT | the user goes on to the payment. Only the first time, the end moves to 10 minutes from now (BR-09) |
+| HELD | EXPIRED | 8 minutes passed (job or lazy check) |
 | HELD | CANCELLED | user releases the hold (R3.5) |
 | PENDING_PAYMENT | CONFIRMED | validated payment success |
 | PENDING_PAYMENT | HELD | gateway fail or cancel while hold time remains (**BR-15**) |
@@ -326,12 +328,12 @@ Why both a lock (step 4) and a unique constraint (step 11)? The **constraint is 
 
 Note: R5.2 in REQUIREMENTS_TRACE.md was updated on 2026-12-11 to include `PENDING_PAYMENT → HELD` and the BR-15 late-success path (O-5, approved).
 
-`bookingLifecycle.transition()` is the **only** place that changes `Booking.status`. It locks the booking row (`SELECT ... FOR UPDATE`), checks the table, updates the status and timestamps, and in the same transaction adds or removes reservation rows and counter amounts, and creates or cancels email outbox rows.
+`transition()` in `bookingLifecycle.service.js` is the **only** place that changes `Booking.status`. The booking row is locked before (`SELECT ... FOR UPDATE`). It checks the table, updates the status, and in the same transaction gives back the seats, tickets and quota. Taking the seats again (EXPIRED → CONFIRMED) and the emails come with the payment.
 
 ### 8.5 Quotas and the sales window (R7)
 
 - `domain/salesWindow.js`: sales open = 00:00 of the journey day at the boarding station − 10 days (changed 2026-12-15); open pool = origin departure − 48 h; online sales close 30 minutes before the train leaves the boarding station (BR-17).
-- `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**, stored in `QuotaAllocation` when the trip is generated.
+- `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**. The used part is in `QuotaAllocation` (AD-40).
 - Advance window: only journeys ending at the terminal are allowed, and each takes from its boarding station's quota. Open pool: quotas are ignored and any valid pair can book (BR-20). Because advance-window journeys always end at the terminal, the BR-20 rule "segment reuse only after the open pool" falls out naturally.
 - Extra coaches (R25) increase the class's quota totals using the same formula; totals never go below `used`.
 - A cancellation gives the quota back (`used = used - n`).
@@ -351,8 +353,8 @@ Confirmation always locks the booking first:
 
 ### 8.8 Reading availability (no locks, never cached)
 
-- **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → booked (orange), HELD/PENDING_PAYMENT of others → in progress (green), none → available. Seat maps are never cached (BR-30).
-- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. The trains of a search are cached for 30 s (BR-30, AD-32); a stale count is harmless because the hold itself always checks the database (R14.2).
+- **Seat map** (R3.1, R26): one query for the reservations of this trip + class that overlap the passenger's segments, joined to the booking status: CONFIRMED → `BOOKED` (orange), HELD/PENDING_PAYMENT of others → `IN_PROGRESS` (green), an own hold → `MINE` (dark), none → available. Seat maps are never cached (BR-30). Address: `GET /api/trips/:tripId/seat-map`, only with a login (AD-38).
+- **Search counts** (R2.6): seats in class minus distinct seats with any reservation in the range, limited by the station quota during the advance window. The trains of a search are cached for 30 s (BR-30, AD-32); the free seats are counted again for every request. `seatAvailability.service.js` counts for both the search and the seat map, so they always show the same number (R14.2).
 - **Search date** (R2.8): the date is the departure date **from the boarding station**. With `+1` stop times, a trip of day D−1 can leave a later station on day D, so search looks at trips of D−1 and D and filters by the real boarding time.
 
 ## 9. Authentication and authorization
@@ -381,7 +383,7 @@ Confirmation always locks the booking first:
   4. For success, the backend **never trusts the posted data alone**: it calls the gateway's validation API with `val_id` and checks status, `tran_id`, amount and currency against our `Payment` row (R10.4). Only then does it confirm (section 8.6). `valId` is unique in the DB, so a replay cannot confirm twice.
   5. Fail / cancel: PENDING_PAYMENT → HELD while time remains (BR-15).
   6. **Polling fallback (R10.5):** a job asks the gateway about PENDING_PAYMENT bookings with no result after a few minutes and runs the same confirm / fail logic.
-- **One deadline:** the 15-minute `expiresAt` from the first hold covers seat choice and payment (BR-09). The payment step does not extend it.
+- **The deadline:** a hold lasts 8 minutes. Starting the payment sets `expiresAt` once to 10 minutes from that moment (BR-09, changed 2026-12-15). A second try does not give more time.
 - **Idempotency storage:** an `IdempotencyKey` table (durable, visible in lessons). Redis with a TTL is the alternative; the DB version survives restarts and is easier to test.
 - **Refunds:** refund amounts come from `domain/refundPolicy.js` (slabs as a data table, boundary = cheaper slab, BR-38). Settlement is simulated behind `refundSettlementAdapter` (BR-41), so a real refund API can be added later.
 - **Counter sales (BR-06):** the counter service reuses the same guards in one transaction and creates the booking directly as CONFIRMED with `channel = COUNTER` and a cash `Payment`. No gateway.
@@ -535,6 +537,12 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-35 | The class dropdown uses `GET /api/trips`, which already sends the classes of every train. Alternative: an own address for the classes; it would run the same query again (2026-12-15) | 8.8 |
 | AD-36 | The whole search is in the URL of the results page, so reload, back button and shared links work. The seat map (P4) opens with the same class (2026-12-15) | 8.8 |
 | AD-37 | The seat layout has its own address, `GET /api/coach-classes/:code/layout`, and loads only when someone opens it. The frontend gets ready texts such as "UP-18", so the rules for berths stay in one place, the backend (2026-12-15) | 6 |
+| AD-38 | The search and the seat map need a login. Stations, trains and timetables stay public. The search list in the browser of a guest is gone (Sakib, 2026-12-15) | 6, 8.8 |
+| AD-39 | `SeatReservation` has no `tripId`. A coach belongs to one trip, so coach, seat and segment are already unique, and a wrong `tripId` is impossible (2026-12-15) | 7.1 |
+| AD-40 | A quota row is created by the first booking of a station, not with the trip. Alternative: about 110 trips × 8 classes × stations, every day, mostly never used (2026-12-15) | 7.7, 8.5 |
+| AD-41 | A hold first locks the row of the user. Only this stops two holds on two different trains at the same moment, because they share no seat, no coach and, before the first ticket of a day, no counter (2026-12-15) | 8.3 |
+| AD-42 | Holds that are over end in their own transactions before the new hold, not inside it. So a failed hold never brings an old one back, and locks stay short (2026-12-15) | 8.3 |
+| AD-43 | Jobs run in the server process and once at every start. Tests never start them, because only `server.js` does (2026-12-15) | 5 |
 
 ## 18. Open points
 

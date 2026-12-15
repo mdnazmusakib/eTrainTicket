@@ -46,4 +46,6 @@ export const travelRoutes = {
   'GET /stations': () => [200, { stations: STATIONS }],
   'GET /coach-classes': () => [200, { coachClasses: COACH_CLASSES }],
   'GET /trips': () => [200, { trips: [DAY_TRAIN, NIGHT_TRAIN] }],
+  'GET /recent-searches': () => [200, { searches: [] }],
+  'POST /recent-searches': () => [204],
 };

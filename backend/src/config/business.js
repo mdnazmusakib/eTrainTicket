@@ -1,5 +1,11 @@
-/** How many days have trips: today and the next 10. Sales open 10 days before departure (BR-13). */
-const TRIP_DAYS = 11;
+/** All trains of a day go on sale together at 00:00, this many days before (BR-17). */
+const SALES_OPEN_DAYS = 10;
+
+/**
+ * How many days have trips: today, the 10 days on sale, and 1 more (BR-13). The
+ * last day is ready before its sale opens at 00:00.
+ */
+const TRIP_DAYS = SALES_OPEN_DAYS + 2;
 
 /**
  * The coaches of every train, in order from the first coach (BR-42). The berth
@@ -81,14 +87,23 @@ const MIN_DISTANCE_PERCENT = 60;
 /** Added to every ticket: 20 taka (BR-23). */
 const SERVICE_CHARGE_PAISA = 2_000;
 
-/** All trains of a day go on sale together at 00:00, this many days before (BR-17). */
-const SALES_OPEN_DAYS = 10;
-
 /** From this moment on, every journey can be booked (BR-17). */
 const OPEN_POOL_HOURS = 48;
 
 /** Online sales end this long before the train leaves the passenger's station (BR-17). */
 const SALES_CLOSE_MINUTES = 30;
+
+/** How long chosen seats are kept, from the click on "Continue" (BR-09). */
+const HOLD_MINUTES = 8;
+
+/** Starting the payment sets the end to this many minutes later, only once (BR-09). */
+const PAYMENT_MINUTES = 10;
+
+/** For one person on one day, all trains together (BR-08). The database checks it too. */
+const MAX_TICKETS_PER_DAY = 4;
+
+/** The short Redis lock ends by itself after this time, also when a server crashes (BR-31). */
+const SEAT_LOCK_MS = 5_000;
 
 /** Only stations in this first part of the route get a quota (BR-19). */
 const QUOTA_CUTOFF_PERCENT = 65;
@@ -117,6 +132,7 @@ const RATE_LIMITS = Object.freeze({
   // Tries of the current password by a logged-in user.
   PASSWORD: { name: 'password', limit: 5, windowMs: MINUTE_MS },
   SEARCH: { name: 'search', limit: 60, windowMs: MINUTE_MS },
+  HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
 });
 
 module.exports = {
@@ -126,8 +142,11 @@ module.exports = {
   CODE_MAX_TRIES,
   CODE_MINUTES,
   DEFAULT_COACHES,
+  HOLD_MINUTES,
+  MAX_TICKETS_PER_DAY,
   MIN_DISTANCE_PERCENT,
   OPEN_POOL_HOURS,
+  PAYMENT_MINUTES,
   QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
   RATES_PAISA_PER_KM,
@@ -136,6 +155,7 @@ module.exports = {
   REFRESH_TOKEN_DAYS,
   SALES_CLOSE_MINUTES,
   SALES_OPEN_DAYS,
+  SEAT_LOCK_MS,
   SERVICE_CHARGE_PAISA,
   TRIP_DAYS,
 };

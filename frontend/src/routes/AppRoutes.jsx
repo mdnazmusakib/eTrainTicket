@@ -21,7 +21,6 @@ export default function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        <Route path="/search" element={<SearchPage />} />
         <Route path="/trains/:number?" element={<TrainInfoPage />} />
 
         <Route element={<GuestRoute />}>
@@ -30,6 +29,7 @@ export default function AppRoutes() {
         </Route>
 
         <Route element={<ProtectedRoute />}>
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />
