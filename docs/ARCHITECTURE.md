@@ -82,7 +82,7 @@ eTrainTicket/
 ├─ load/                        # k6 scripts (BR-33)
 ├─ data/                        # stations.json, trains_updated.json (read-only templates)
 ├─ docs/                        # ARCHITECTURE*, BUSINESS_RULES, REQUIREMENTS_TRACE, LEARNING_LOG, learn/
-└─ .github/workflows/           # ci.yml, deploy.yml
+└─ .github/workflows/           # ci.yml, e2e.yml, deploy.yml (P9)
 ```
 
 Why layer folders (`services/`, `repositories/`) and not feature folders (`booking/`, `auth/`)? For a beginner, seeing the five layers as five folders makes the flow obvious, and CLAUDE.md section 8 is written in layers. Files are named by feature inside each layer: `booking.service.js`, `booking.repository.js`. If the project grows a lot, switching to feature folders later is a mechanical move.
@@ -434,7 +434,8 @@ flowchart LR
   OK -->|merge to main, approved by Sakib| D[deploy.yml: Render deploy hook + Vercel deploy hook]
 ```
 
-- **`ci.yml`** (GitHub Actions) on every push and pull request (R28.5): backend job (`npm ci`, ESLint, Prettier check, `prisma generate`, `prisma migrate deploy` against a **PostgreSQL service container**, Jest with coverage, Redis service container) and frontend job (`npm ci`, lint, tests, `vite build`). Playwright runs on pull requests to `dev` and `main`. `npm audit --audit-level=high` reports known vulnerable packages.
+- **`ci.yml`** (GitHub Actions) on every push and pull request (R28.5): backend job (`npm ci`, ESLint, Prettier check, `prisma generate`, `prisma migrate deploy` against a **PostgreSQL service container**, Jest with coverage, Redis service container) and frontend job (`npm ci`, lint, tests, `vite build`). `npm audit --audit-level=high` reports known vulnerable packages.
+- **`e2e.yml`**: the Playwright tests, only on pull requests to `dev` and `main`, at the same time as `ci.yml`. Its own file, because a job in `ci.yml` that does not run on a push is shown as "skipped" (2026-12-15).
 - **Branch protection** on `dev` and `main`: changes only by pull request, CI must be green. This enforces CLAUDE.md section 7 and BR-48 with GitHub itself, not only with discipline.
 - **`deploy.yml`** on push to `main` (R28.6): runs only after CI passes, then calls the **Render deploy hook** and the **Vercel deploy hook** (secret URLs stored in GitHub Secrets). Automatic deploys from Git are switched off on both hosts, so a red build can never be deployed. Render's build runs `prisma migrate deploy` (with `DIRECT_URL`) before the new version starts.
 - **Secrets** live in GitHub Secrets, Render and Vercel environment settings. `.env.example` lists every variable with fake values; `.env` is in `.gitignore` (BR-49: the repo is public).
