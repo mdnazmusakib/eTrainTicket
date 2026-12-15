@@ -24,7 +24,7 @@ flowchart LR
 
   DB[("PostgreSQL on Supabase<br/>source of truth")]
   REDIS[("Redis: Upstash<br/>cache, rate limits, first-gate lock")]
-  PAY["SSLCommerz sandbox"]
+  PAY["SSLCommerz and shurjoPay sandboxes"]
   MAIL["SMTP: Ethereal (dev) / Brevo (demo)"]
 
   FE --> STATIC
@@ -124,39 +124,38 @@ sequenceDiagram
   S->>E: seats.changed (trip 7)
 ```
 
-## 4. Sequence: payment with SSLCommerz
+## 4. Sequence: payment
+
+The user chooses the payment company: SSLCommerz, shurjoPay, or in development our own test page. The picture is the same for all.
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant B as Browser
-  participant API as Payment API
+  participant API as Booking API
   participant P as PaymentService
-  participant G as SSLCommerz sandbox
+  participant G as Payment company
   participant DB as PostgreSQL
 
-  B->>API: POST /api/bookings/:id/payments (Idempotency-Key)
-  API->>P: startPayment(user, bookingId, key)
-  P->>DB: lock booking, HELD → PENDING_PAYMENT, create Payment(tranId)
-  P->>G: createSession(amount, tranId, success/fail/cancel/ipn URLs)
-  G-->>P: gateway page URL
-  P-->>B: { redirectUrl }
-  B->>G: pays on the gateway page
-  par server to server
-    G->>API: IPN (val_id, tran_id, status)
-  and browser
-    G->>API: redirect POST to success / fail / cancel URL
+  B->>API: POST /api/bookings/:id/payments (Idempotency-Key, provider)
+  API->>P: start(userId, bookingId, key, provider)
+  P->>DB: lock booking, HELD → PENDING_PAYMENT, save Payment(tranId, provider)
+  P->>G: createSession(payment)
+  G-->>P: address of the payment page, number of the company
+  P-->>B: { paymentUrl }
+  B->>G: pays on the payment page (closes 1 minute before the end)
+  G->>P: message, or the browser comes back → settle(tranId)
+  P->>G: findResult(tranId)
+  G-->>P: result, tranId, amount, currency
+  alt paid, and everything is the same as in our Payment
+    P->>DB: lock booking → CONFIRMED, or a full refund
+  else failed or cancelled
+    P->>DB: PENDING_PAYMENT → HELD while time remains (BR-15)
+  else no result yet
+    Note over P: nothing changes
   end
-  API->>P: handleResult(...)
-  P->>G: validate(val_id)
-  G-->>P: VALID / INVALID + amount
-  alt valid, amount and tran_id match
-    P->>DB: lock booking → CONFIRMED (or late-success path), outbox emails
-  else fail or cancel, time remains
-    P->>DB: PENDING_PAYMENT → HELD (BR-15)
-  end
-  API-->>B: redirect to frontend result page
-  Note over P,G: Polling job: queryByTranId for PENDING_PAYMENT with no result, same logic
+  G-->>B: back to the page of the booking
+  Note over P,G: The job calls settle(tranId) every minute for all open payments
 ```
 
 ## 5. Data model (main entities)
@@ -263,7 +262,7 @@ Seat KA-12 reservation rows (UNIQUE trip+coach+seat+segment):
 ```mermaid
 stateDiagram-v2
   [*] --> HELD: hold seats (8 min)
-  HELD --> PENDING_PAYMENT: start payment (once 10 min)
+  HELD --> PENDING_PAYMENT: start payment (once 2 min more)
   HELD --> EXPIRED: deadline passed
   HELD --> CANCELLED: user releases hold
   PENDING_PAYMENT --> CONFIRMED: validated success

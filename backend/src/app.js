@@ -8,8 +8,10 @@ const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const { createBookingRoutes } = require('./routes/booking.routes');
 const healthRoutes = require('./routes/health.routes');
+const { createPaymentRoutes } = require('./routes/payment.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
+const { createTestGatewayRoutes } = require('./routes/testGateway.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 
 /**
@@ -23,6 +25,8 @@ function createApp({
   adminService,
   authService,
   bookingService,
+  paymentGateways,
+  paymentService,
   profileService,
   rateLimiter,
   recentSearchService,
@@ -65,8 +69,26 @@ function createApp({
 
   app.use(
     '/api/bookings',
-    createBookingRoutes({ authService, bookingService, rateLimiter }),
+    createBookingRoutes({
+      authService,
+      bookingService,
+      paymentService,
+      rateLimiter,
+    }),
   );
+
+  app.use('/api/payments', createPaymentRoutes({ paymentService }));
+
+  // Only our own test page has buttons. A real payment company has its own page.
+  if (paymentGateways.TEST) {
+    app.use(
+      '/api/test-gateway',
+      createTestGatewayRoutes({
+        paymentGateway: paymentGateways.TEST,
+        paymentService,
+      }),
+    );
+  }
 
   // No route above has answered. Without this, Express answers with an HTML page,
   // which programs cannot read.

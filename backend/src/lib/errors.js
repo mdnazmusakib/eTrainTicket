@@ -97,12 +97,38 @@ class EmailNotSentError extends AppError {
   }
 }
 
+class PaymentNotStartedError extends AppError {
+  /** @param {string} company its name for people */
+  constructor(company) {
+    super(
+      503,
+      'PAYMENT_NOT_STARTED',
+      `${company} does not answer right now. You were not charged, and your seats are still held. Please try again, or choose another payment company.`,
+    );
+  }
+}
+
+/**
+ * A booking wants its seats back, but they are gone. Only for our own code: the
+ * payment gives the money back then.
+ */
+class SeatsGoneError extends Error {}
+
+/**
+ * A payment company is down or cannot be reached. Only for our own code. A
+ * company that answers "no" is not down, so that is a normal Error.
+ */
+class NoAnswerError extends Error {}
+
 module.exports = {
   AppError,
   ConflictError,
   EmailNotSentError,
   ForbiddenError,
+  NoAnswerError,
   NotFoundError,
+  PaymentNotStartedError,
+  SeatsGoneError,
   TooManyRequestsError,
   UnauthorizedError,
   ValidationError,

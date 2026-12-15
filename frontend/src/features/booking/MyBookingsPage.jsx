@@ -12,6 +12,10 @@ import PageHeading from '../../components/PageHeading';
 function BookingRow({ booking }) {
   const { id, trip, from, to, departureAt, seats, totalPaisa, status } =
     booking;
+  const refundPaisa = booking.refunds.reduce(
+    (sum, { amountPaisa }) => sum + amountPaisa,
+    0,
+  );
   const day = toDhakaDay(new Date(departureAt));
 
   return (
@@ -29,6 +33,8 @@ function BookingRow({ booking }) {
       </p>
       <p className="mt-1 text-sm font-medium text-slate-700">
         {STATUS_TEXT[status]}
+        {refundPaisa > 0 &&
+          `. Your refund is on its way: ${formatFare(refundPaisa)}`}
       </p>
     </li>
   );

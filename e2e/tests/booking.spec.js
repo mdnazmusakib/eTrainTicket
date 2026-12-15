@@ -1,28 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-const { createPerson, getDay, register, verifyEmail } = require('../helpers');
-
-/** Opens the seats of train 741 (Turna) tomorrow. All free seats are on sale then. */
-async function openSeats(page, className) {
-  await page.goto(`/search?from=CGP&to=DAC&date=${getDay(1)}&class=SHOVAN`);
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: '(741)' })
-    .getByRole('link', { name: className })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Select seats' }),
-  ).toBeVisible();
-}
-
-async function registerAndVerify(page, request) {
-  const person = createPerson();
-  await register(page, person);
-  await verifyEmail(page, request, person.email);
-}
-
-const getSeat = (page, label, state) =>
-  page.getByRole('button', { name: `${label}, ${state}`, exact: true });
+const { getSeat, openSeats, registerAndVerify } = require('../helpers');
 
 /** The number of a "<n> free" class button. */
 async function readFreeSeats(page, className) {
@@ -79,11 +57,30 @@ test('two users: live colours, the pop-up, the payment time, and release', async
     ).toContainText(fare);
   });
 
-  await test.step('the payment gives 10 minutes, also after a reload', async () => {
+  await test.step('the payment adds 2 minutes, also after a reload', async () => {
+    const readSeconds = async () => {
+      const text = await page.getByRole('timer').textContent();
+      const [minutes, seconds] = text.split(':').map(Number);
+      return minutes * 60 + seconds;
+    };
+    /** The time goes on during the test, so some seconds less are fine. */
+    const expectAbout = async (seconds) => {
+      const left = await readSeconds();
+      expect(left).toBeLessThanOrEqual(seconds);
+      expect(left).toBeGreaterThan(seconds - 30);
+    };
+    const before = await readSeconds();
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
-    await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:\d\d)$/);
+    // The payment page closes 1 minute earlier than the seats are free again.
+    await expect(page.getByText('TEST PAGE: no real money')).toBeVisible();
+    await expectAbout(before + 60);
+    const goOn = page.getByRole('button', { name: 'Continue to payment' });
+    await page.goBack();
+    await expect(goOn).toBeVisible();
+    await expectAbout(before + 120);
     await page.reload();
-    await expect(page.getByRole('timer')).toHaveText(/^9:\d\d$/);
+    await expect(goOn).toBeVisible();
+    await expectAbout(before + 120);
   });
 
   await test.step('a released seat is free for the other one at once', async () => {

@@ -67,6 +67,7 @@ describe('live seat updates (R13, BR-29)', () => {
     request(server)
       .post(`/api/bookings${path}`)
       .set('Authorization', `Bearer ${createToken(user.id, currentTime)}`)
+      .set('Idempotency-Key', 'a-key-for-this-test')
       .send(body);
   const hold = (user, seatNumber) =>
     post(user, '', {
@@ -154,7 +155,9 @@ describe('live seat updates (R13, BR-29)', () => {
     const page = await openPage(karim, trip.tripId);
     const { body } = await hold(rahim, 1);
     for (const action of actions) {
-      await post(rahim, `/${body.booking.id}/${action}`);
+      await post(rahim, `/${body.booking.id}/${action}`, {
+        provider: 'TEST',
+      });
     }
     currentTime = new Date(end);
 

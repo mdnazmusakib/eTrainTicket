@@ -1,7 +1,7 @@
 /**
  * Replaces fetch. Tests must not need a running backend.
  *
- * @param {Record<string, (request: { body: any, token: string | undefined, query: Record<string, string> }) => [number, object?] | Promise<[number, object?]>>} routes
+ * @param {Record<string, (request: { body: any, token: string | undefined, idempotencyKey?: string, query: Record<string, string> }) => [number, object?] | Promise<[number, object?]>>} routes
  *   "POST /auth/login" -> a function that returns [status, body]
  */
 export function fakeBackend(routes) {
@@ -19,6 +19,9 @@ export function fakeBackend(routes) {
       const [status, answer] = await route({
         body: body && JSON.parse(body),
         token: headers?.Authorization?.replace('Bearer ', ''),
+        ...(headers?.['Idempotency-Key'] && {
+          idempotencyKey: headers['Idempotency-Key'],
+        }),
         ...(query && {
           query: Object.fromEntries(new URLSearchParams(query)),
         }),

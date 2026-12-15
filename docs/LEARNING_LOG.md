@@ -238,3 +238,33 @@ Full explanation: [docs/learn/18-quality-fixes/explanation.md](learn/18-quality-
 - **Check and act without a pause:** nothing may run between "are there 10?" and "add one"
 - **After a refusal, wait longer:** trying again every 2 seconds makes the problem bigger
 - **Planted bugs also test the tests:** one check was true for the whole page, so it could never fail
+
+## Task 19 (2026-12-15): payment with our own test page (P5 part 1)
+
+Full explanation: [docs/learn/19-payment/explanation.md](learn/19-payment/explanation.md)
+
+- **Idempotency key:** the same key = the same try, so a double click never pays twice
+- **Adapter:** our code knows only the form of a payment service. A test page and a real company fit into the same place
+- **A message is only a reason to ask:** the server asks the payment service itself, and compares number, amount and currency
+- **One way for three callers:** message, browser and job call the same function, so a lost message changes nothing
+- **Compensation:** money cannot be rolled back, so a refund does the opposite. It needs a second transaction
+- **Never wait for another company inside a transaction:** locks and connections would wait too
+- **Partial unique index:** only one PAID payment per booking, guarded by the database
+
+## Task 20 (2026-12-15): SSLCommerz and shurjoPay (P5 part 2)
+
+Full explanation: [docs/learn/20-payment-companies/explanation.md](learn/20-payment-companies/explanation.md). Setup: [docs/setup/payment-sandboxes.md](setup/payment-sandboxes.md)
+
+- **Sandbox:** a practice copy of a company. Try it, because it can be different from its documentation
+- **Token login:** name and password once, then a token for some minutes (shurjoPay)
+- **Check answers from outside:** with Zod, like input from a user. An unknown code means "not ready", never a guess
+- **Save who did it:** each payment knows its company, so the right one is asked later
+- **Change only when it is safe:** the first company is asked before a second page opens
+- **Fake server in tests:** a small real HTTP server finds wrong addresses and field names. A mock of `fetch` does not
+- **IPN:** a message from server to server. It cannot reach `localhost`
+- **Send little personal data:** only what is required, never the NID, never into logs
+- **Never trust the browser:** the server takes the price from its own database, so a changed price in the browser has no effect ([security review](qa/P5-payment-security-review.md))
+- **Rules in code, secrets in `.env`:** rules are the same everywhere and checked by tests
+- **Circuit breaker:** after 2 tries without an answer, stop asking for 2 minutes. The other company still works
+- **"No answer" and "no" are different:** only the first one means that a company is down
+- **Keep-alive:** a small signal every minute, because a quiet connection gets closed

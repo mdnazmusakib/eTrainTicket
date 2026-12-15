@@ -28,6 +28,31 @@ describe('apiRequest', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/stations', options);
   });
 
+  it('keeps the headers of the caller when it sends a body', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    });
+
+    await apiRequest('/payments', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'one' },
+      body: { provider: 'TEST' },
+      token: 'two',
+    });
+
+    expect(global.fetch.mock.calls[0][1]).toEqual({
+      method: 'POST',
+      body: '{"provider":"TEST"}',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'one',
+        Authorization: 'Bearer two',
+      },
+    });
+  });
+
   it('throws an ApiError with the status when the answer is not 2xx', async () => {
     // Arrange
     global.fetch.mockResolvedValue({ ok: false, status: 404 });

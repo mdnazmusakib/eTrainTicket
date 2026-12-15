@@ -1,3 +1,4 @@
+const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createApp } = require('../../src/app');
 const { createServices } = require('../../src/container');
 const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
@@ -15,6 +16,7 @@ const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
  * @param {() => Date} needs.now
  * @param {import('../../src/lib/cache').CacheStore} [needs.cacheStore]
  * @param {import('../../src/lib/seatLock').LockStore} [needs.lockStore]
+ * @param {ReturnType<import('../../src/adapters/payment/createPaymentGateways').createPaymentGateways>} [needs.paymentGateways]
  * @returns {{ app: import('express').Express, services: ReturnType<typeof createServices>, mails: { to: string, subject: string, text: string }[], mailer: import('../../src/lib/mailer').Mailer }}
  */
 function createTestApp({
@@ -22,6 +24,7 @@ function createTestApp({
   now,
   cacheStore = NO_CACHE,
   lockStore = createMemoryLockStore(),
+  paymentGateways = { TEST: createTestGateway({ now, isProduction: false }) },
 }) {
   const mails = [];
   const mailer = {
@@ -36,6 +39,7 @@ function createTestApp({
     windowStore: createMemoryWindowStore(),
     cacheStore,
     lockStore,
+    paymentGateways,
     now,
   });
 

@@ -175,6 +175,7 @@ describe('attacks that must fail', () => {
         jwtSecret: JWT_SECRET,
         mailer: { send: async () => {} },
         windowStore: { hit: broken, clear: broken },
+        paymentGateways: {},
         now: () => currentTime,
       });
       const appWithoutRedis = createApp(services);

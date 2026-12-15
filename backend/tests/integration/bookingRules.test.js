@@ -1,4 +1,6 @@
+const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createEventBus } = require('../../src/events/eventBus');
+const { SeatsGoneError } = require('../../src/lib/errors');
 const { createSeatLock } = require('../../src/lib/seatLock');
 const bookingRepository = require('../../src/repositories/booking.repository');
 const ticketCounterRepository = require('../../src/repositories/ticketCounter.repository');
@@ -6,6 +8,7 @@ const { createBookingService } = require('../../src/services/booking.service');
 const {
   createBookingLifecycle,
 } = require('../../src/services/bookingLifecycle.service');
+const { createPaymentService } = require('../../src/services/payment.service');
 const {
   IN_SIX_DAYS,
   NOON,
@@ -48,7 +51,23 @@ describe('rules of the booking tables', () => {
       now,
     });
 
-    return { ...bookingLifecycle, hold: bookingService.hold };
+    const paymentService = createPaymentService({
+      prisma: client,
+      bookingLifecycle,
+      gateways: { TEST: createTestGateway({ now, isProduction: false }) },
+      events,
+      now,
+    });
+
+    return {
+      ...bookingLifecycle,
+      hold: bookingService.hold,
+      startPayment: (userId, id) =>
+        paymentService.start(userId, id, {
+          idempotencyKey: `key-${id}`,
+          provider: 'TEST',
+        }),
+    };
   }
 
   const holdInput = (numbers, change) => ({
@@ -68,7 +87,7 @@ describe('rules of the booking tables', () => {
   const statusOf = async (id) =>
     (await prisma.booking.findUnique({ where: { id } })).status;
 
-  /** Moves a booking like the payment will do it in P5. */
+  /** Moves a booking without money. */
   function move(id, status) {
     const { transition } = createServices();
     return prisma.$transaction(async (tx) =>
@@ -305,8 +324,9 @@ describe('rules of the booking tables', () => {
     const { id } = await hold(users[0].id, holdInput([1]));
     waitMinutes(8);
     await expireOverdue();
+    await hold(users[1].id, holdInput([1]));
 
-    await expect(move(id, 'CONFIRMED')).rejects.toThrow('P5');
+    await expect(move(id, 'CONFIRMED')).rejects.toThrow(SeatsGoneError);
     expect(await statusOf(id)).toBe('EXPIRED');
   });
 });

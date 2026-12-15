@@ -1,5 +1,6 @@
 const { MAX_TICKETS_PER_DAY } = require('../config/business');
 const { calculateFare } = require('../domain/fare');
+const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
 const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
 const { toServiceDate } = require('../domain/serviceDate');
@@ -115,7 +116,7 @@ function createSeatMapService({
       throw new ValidationError({ class: 'is not on this train' });
     }
 
-    const [[{ phase, classes }], statesByCoach, ticketCount] =
+    const [[{ phase, classes }], statesByCoach, ticketCount, oldBookings] =
       await Promise.all([
         seatAvailabilityService.addFreeSeats([
           {
@@ -134,6 +135,7 @@ function createSeatMapService({
           userId: viewerId,
           purchaseDate: toServiceDate(now()),
         }),
+        bookingRepository.findOldBookings(prisma, { userId: viewerId, tripId }),
       ]);
     const { aisleAfterColumn, gapsAfterRows, rows } = buildCoachGrid(classCode);
 
@@ -143,6 +145,8 @@ function createSeatMapService({
       arrivalAt: journey.arrivalAt,
       phase,
       ticketsLeftToday: MAX_TICKETS_PER_DAY - ticketCount,
+      // After unpaid holds, this user must wait on this train (BR-32).
+      waitMs: Math.max(0, (getWaitUntil(oldBookings) ?? now()) - now()),
       classes: classes.map(({ code, freeSeats }) => ({
         code,
         freeSeats,

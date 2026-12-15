@@ -21,7 +21,7 @@ function toDetails(issues) {
  * so controllers and services only see correct data.
  *
  * @param {import('zod').ZodType} schema
- * @param {'body' | 'params' | 'query'} [source] which part of the request
+ * @param {'body' | 'headers' | 'params' | 'query'} [source] which part of the request
  * @returns {import('express').RequestHandler}
  */
 function validate(schema, source = 'body') {

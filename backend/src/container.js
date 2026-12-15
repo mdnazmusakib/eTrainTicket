@@ -10,6 +10,7 @@ const { createBookingService } = require('./services/booking.service');
 const {
   createBookingLifecycle,
 } = require('./services/bookingLifecycle.service');
+const { createPaymentService } = require('./services/payment.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
 const {
@@ -37,6 +38,7 @@ const {
  * @param {import('./lib/rateLimiter').WindowStore} needs.windowStore remembers the last requests for the rate limits
  * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
  * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
+ * @param {ReturnType<import('./adapters/payment/createPaymentGateways').createPaymentGateways>} needs.paymentGateways the payment companies
  * @param {() => Date} [needs.now]
  */
 function createServices({
@@ -46,6 +48,7 @@ function createServices({
   windowStore,
   cacheStore,
   lockStore,
+  paymentGateways,
   now = () => new Date(),
 }) {
   const events = createEventBus();
@@ -109,6 +112,14 @@ function createServices({
     events,
     now,
   });
+  const paymentService = createPaymentService({
+    prisma,
+    bookingLifecycle,
+    gateways: paymentGateways,
+    events,
+    rateLimiter,
+    now,
+  });
   const seatMapService = createSeatMapService({
     prisma,
     bookingLifecycle,
@@ -122,6 +133,8 @@ function createServices({
     bookingLifecycle,
     bookingService,
     events,
+    paymentGateways,
+    paymentService,
     profileService,
     rateLimiter,
     recentSearchService,

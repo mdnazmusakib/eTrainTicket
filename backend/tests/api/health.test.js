@@ -3,7 +3,7 @@ const request = require('supertest');
 const { createApp } = require('../../src/app');
 
 // The health check needs no database and no real secret.
-const app = createApp({ jwtSecret: 'not-used-here' });
+const app = createApp({ jwtSecret: 'not-used-here', paymentGateways: {} });
 
 // Supertest runs the app on a temporary free port, so server.js is not needed.
 describe('GET /api/health', () => {

@@ -96,8 +96,40 @@ const SALES_CLOSE_MINUTES = 30;
 /** How long chosen seats are kept, from the click on "Continue" (BR-09). */
 const HOLD_MINUTES = 8;
 
-/** Starting the payment sets the end to this many minutes later, only once (BR-09). */
-const PAYMENT_MINUTES = 10;
+/** Starting the payment adds this to the time that is left, only once (BR-09). */
+const PAYMENT_EXTRA_MINUTES = 2;
+
+/**
+ * The payment page closes this long before the seats are free again (BR-09), so
+ * the confirmation can still come in time.
+ */
+const PAYMENT_CLOSE_MINUTES = 1;
+
+/** After this time without a result, we stop asking the payment service (BR-37). */
+const PAYMENT_CHECK_HOURS = 24;
+
+/**
+ * A failed or cancelled payment is asked again for this long. The page of the
+ * payment company may still be open in another tab (BR-37).
+ */
+const PAYMENT_RECHECK_HOURS = 1;
+
+/**
+ * After so many tries in a row without an answer, a payment company cannot be
+ * chosen for some minutes (BR-50).
+ */
+const COMPANY_PAUSE_TRIES = 2;
+const COMPANY_PAUSE_MINUTES = 2;
+
+/** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
+const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
+
+/** After so much time without an unpaid hold, the count starts again (BR-32). */
+const HOLD_WAIT_RESET_HOURS = 2;
+
+/** A release in the first minutes does not count as unpaid, some times per trip and day (BR-32). */
+const FREE_RELEASE_MINUTES = 2;
+const FREE_RELEASES_PER_DAY = 3;
 
 /** For one person on one day, all trains together (BR-08). The database checks it too. */
 const MAX_TICKETS_PER_DAY = 4;
@@ -141,6 +173,9 @@ const RATE_LIMITS = Object.freeze({
     windowMs: 60_000,
   },
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
+  PAYMENT: { name: 'payment', limit: 10, windowMs: MINUTE_MS },
+  // For one payment: how often a message or a browser makes us ask the company.
+  PAYMENT_RESULT: { name: 'payment-result', limit: 10, windowMs: MINUTE_MS },
 });
 
 /** One user can have this many seat pages open at the same time (BR-32). */
@@ -152,13 +187,22 @@ module.exports = {
   COACH_CODES,
   CODE_MAX_TRIES,
   CODE_MINUTES,
+  COMPANY_PAUSE_MINUTES,
+  COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
+  FREE_RELEASE_MINUTES,
+  FREE_RELEASES_PER_DAY,
   HOLD_MINUTES,
+  HOLD_WAIT_MINUTES,
+  HOLD_WAIT_RESET_HOURS,
   MAX_LIVE_CONNECTIONS,
   MAX_TICKETS_PER_DAY,
   MIN_DISTANCE_PERCENT,
   OPEN_POOL_HOURS,
-  PAYMENT_MINUTES,
+  PAYMENT_CHECK_HOURS,
+  PAYMENT_CLOSE_MINUTES,
+  PAYMENT_EXTRA_MINUTES,
+  PAYMENT_RECHECK_HOURS,
   QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
   RATES_PAISA_PER_KM,

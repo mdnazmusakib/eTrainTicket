@@ -11,6 +11,8 @@ const { validate } = require('../middleware/validate');
 const {
   bookingIdSchema,
   holdSchema,
+  idempotencyKeySchema,
+  paymentSchema,
 } = require('../validators/booking.validator');
 
 /**
@@ -20,12 +22,21 @@ const {
  * @param {object} services
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/booking.service').createBookingService>} services.bookingService
+ * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
  * @returns {import('express').Router}
  */
-function createBookingRoutes({ authService, bookingService, rateLimiter }) {
+function createBookingRoutes({
+  authService,
+  bookingService,
+  paymentService,
+  rateLimiter,
+}) {
   const router = express.Router();
-  const controller = createBookingController(bookingService);
+  const controller = createBookingController({
+    bookingService,
+    paymentService,
+  });
   const rateLimit = createRateLimit(rateLimiter);
   const checkId = validate(bookingIdSchema, 'params');
 
@@ -40,7 +51,14 @@ function createBookingRoutes({ authService, bookingService, rateLimiter }) {
     controller.hold,
   );
   router.get('/:id', checkId, controller.get);
-  router.post('/:id/payments', checkId, controller.startPayment);
+  router.post(
+    '/:id/payments',
+    rateLimit(RATE_LIMITS.PAYMENT),
+    checkId,
+    validate(idempotencyKeySchema, 'headers'),
+    validate(paymentSchema),
+    controller.startPayment,
+  );
   router.post('/:id/release', checkId, controller.release);
 
   return router;

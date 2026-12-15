@@ -148,7 +148,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-05 | Roles (R1.6) | One role per user; every role can also do normal USER actions. | Simpler checks and tests. |
 | BR-06 | Counter sales (R1.9) | Payment recorded as cash, no gateway; no account required. The 4-per-day limit (BR-08) is tracked by NID and **shared between counter and online tickets** (U10). Standing tickets at the counter use the BR-23 price. | Matches a real counter; one person cannot exceed 4 by mixing channels. |
 | BR-07 | TTE upgrades (R1.12) | Only standing → seat upgrades. Class upgrades are out of scope for now. | Keeps scope small. |
-| BR-09 | Hold time (R3.2, R10.2) | **8 minutes** from the click on "Continue". Starting the payment sets the end **once** to **10 minutes** from that moment. Both in config. **Changed on 2026-12-15 (before: 15 minutes in total), see section 4.** The clock of the server decides; the exact end is too late. **For P5:** the payment page closes after 9 minutes. | Seats are free again sooner, and everyone has enough time to pay. |
+| BR-09 | Hold time (R3.2, R10.2) | **8 minutes** from the click on "Continue". Starting the payment adds **2 minutes** to the time that is left, **once** (6:00 left becomes 8:00). So seats are kept for at most 10 minutes. Both in config. **Changed on 2026-12-15 (before: 15 minutes in total), and corrected by Sakib on the same day: 2 minutes are added, the time does not start again. See section 4.** The clock of the server decides; the exact end is too late. The payment page closes 1 minute before the end. | Seats are free again sooner, and everyone has enough time to pay. |
 | BR-10 | Trains vs organizer trips (R2.3) | Seeded templates create daily trips automatically; organizers can also create one-off special trains. | Uses the provided data and still meets R2. |
 | BR-11 | Refund state (R5) | Booking becomes `CANCELLED`; refund progress is tracked in a separate `Refund` table. | Small booking state machine. |
 | BR-12 | Search time (R2.8) | Search by date only; results sorted by departure time. | Simple and enough. |
@@ -169,7 +169,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-29 | Real-time seat map (R13) | Socket.IO. Target: other users see a change within 2 seconds (2026-12-15). | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. | Protects the riskiest endpoints. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user, and messages about one payment 10/min for this payment (2026-12-15). | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | The last 5 searches of the user, in the database. **Changed on 2026-12-15: guests have no list any more, because the search needs a login (section 4).** | Works on every device. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -184,6 +184,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-47 | Hosting (R28.6) | Vercel (frontend) + Render (backend) + Supabase (DB) + Upstash (Redis), free tiers. | Free and well documented. |
 | BR-48 | Branching vs R29 (R28.6, R29.2) | Keep the `dev` strategy (CLAUDE.md section 7). Pull requests for feature → `dev` and for `dev` → `main`. CD runs on `main`. | Keeps `main` stable and satisfies R29. |
 | BR-49 | Public repo and demo credentials (R29.1, R29.4) | The repo `github.com/mdnazmusakib/eTrainTicket` is public (U8). Because it is public, demo credentials in the README are fictional, never real admin passwords, and no secrets are ever committed. | R29 requires a public repo; public means anyone can read it. |
+| BR-50 | A payment company is down (R10.1) | **After 2 tries in a row without an answer, it cannot be chosen for 2 minutes** (Sakib, 2026-12-15). One more try without an answer starts the next pause. An open payment page still works. Never all companies at once: then the user could not even try, and the hold would count as unpaid (BR-32). A company that answers "no" is not down. | Nobody waits 10 seconds for nothing. |
 
 **Technology approvals recorded:** Nodemailer + Ethereal (and Brevo for the demo), Socket.IO, node-cron, a Redis client (own lock, no `redlock`), Docker, Upstash, k6, Vercel, Render. Each one is still added only inside an approved task, with an explanation first (CLAUDE.md section 2). Graphify: source confirmed (`safishamsi/graphify`), install approved only inside its P9 task. The QR code library for BR-26 and an SSLCommerz SDK (if used) were not named as decisions, so they still need approval when their task is planned.
 
@@ -330,7 +331,7 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 
 | Question | Choice (Sakib, 2026-12-14) | Reason |
 |---|---|---|
-| Until when can a ticket be bought online? | **Until 30 minutes before the train leaves the passenger's boarding station.** | A hold and its payment last at most 18 minutes (BR-09). Nobody is still paying when the train leaves. |
+| Until when can a ticket be bought online? | **Until 30 minutes before the train leaves the passenger's boarding station.** | A hold and its payment last at most 10 minutes (BR-09). Nobody is still paying when the train leaves. |
 | Which dates can be picked? | **A calendar with only the dates on sale: today and the next 10 days.** | Nobody picks a date that has no tickets. |
 | A train runs on this date, but this journey cannot be bought now. What does the search show? | **The train, with the tag "No seats available".** This is also so for a middle part of a route more than 48 hours before (BR-17, BR-20) and for trains that close in less than 30 minutes. | If the train were hidden, people would think that it does not run. |
 | Trains of today? | **Only trains that have already left the passenger's station are hidden.** A train whose online sale has closed, but which has not left yet, is shown with the tag. | Same reason. |
@@ -351,7 +352,7 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
 | When does a hold start? | **When the user clicks "Continue" with all chosen seats**, not at every click on a seat. | One clear clock for all seats. |
-| How long does it last? | **8 minutes. Starting the payment changes the end to 10 minutes from that moment, only once.** Before: 15 minutes in total. | 15 minutes block a seat too long. "Once" means: after a failed payment, the old end stays, so nobody can keep a seat forever. |
+| How long does it last? | **8 minutes. Starting the payment adds 2 minutes to the time that is left, only once** (6:00 left becomes 8:00). Before: 15 minutes in total. **Corrected by Sakib on 2026-12-15:** I had understood "10 minutes from the start of the payment". | 15 minutes block a seat too long. "Once" means: after a failed payment, the old end stays, so nobody can keep a seat forever. |
 | Can a user have several holds at the same time? | **Yes, but only on the same trip** (same train, same date). A hold on another trip gets 409 while the first one is active. The limit of 4 tickets per day (BR-08) counts them all. | Nobody blocks seats on many trains. Tickets that are already paid do not stop a hold on another train. |
 | Who can see the seat map? | **Only logged-in users.** | Sakib's choice. |
 | Who can search for trains? | **Only logged-in users.** This replaces the rule of P3, where guests could search. Guests are sent to the login and then back to their search. The list of last searches in the browser of a guest is removed. "Train information", the list of stations and the class descriptions stay public. | Sakib's choice, asked again because it changes P3. |
@@ -366,16 +367,54 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 | Can one booking have seats of different classes? | **No. One class, but several coaches of it** (BR-25 stays), for example JA-55 and NEO-55. Changing the class clears the chosen seats, with a message. This replaces Sakib's first idea that each class remembers its seats. | One booking, one class, one clear price. |
 | When is the seat of an ended hold free again? | **At once.** Every check compares the end with the clock of the server. A timer tells open seat pages 1 to 2 seconds after the end. The job every minute stays as a safety net. | Sakib's rule: follow the design of big ticket sites. No extra work for the database. |
 | Payment started in the last second of the 8 minutes? | **The request must reach the server before the end.** At exactly 8:00 it is refused. The button disappears 5 seconds before the end. | The clock of the server decides, not the clock of the user. |
-| **For P5:** how long is the payment page open? | **9 minutes.** The seats stay 10 minutes, so 1 minute is left for the confirmation. | Fewer payments come too late. |
-| **For P5:** the confirmation comes after the 10 minutes? | If the **same seats are still free: confirm.** If not: **full refund** (BR-15). A job also asks the payment service about open payments. | Nobody pays without a seat or a refund. |
+| **For P5:** how long is the payment page open? | **Until 1 minute before the seats are free again.** This minute is for the confirmation. | Fewer payments come too late. |
+| **For P5:** the confirmation comes after the end? | If the **same seats are still free: confirm.** If not: **full refund** (BR-15). A job also asks the payment service about open payments. | Nobody pays without a seat or a refund. |
 
 ### Limits and rules for P5: BR-09, BR-15, BR-32 (2026-12-15)
 
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
 | Limits that the test report asked for? | **10 open seat pages (live connections) for one user, and 30 new access tokens per minute for one IP address.** | Nobody can use up the memory or the database. The second limit must be checked in P9: in a very large network with one IP address, a page load over the limit looks like a logout until the next reload. |
-| **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The P5 plan proposes the steps, when the count starts again at zero, and if "Release seats" counts too. | Nobody can block a train without paying. |
+| **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The steps are in the table "Payment" below. | Nobody can block a train without paying. |
 | **For P5:** how do we stop a double payment? | **An idempotency key** for "start payment" (from our page), **and** the transaction number of the payment service, unique in the database, for its confirmations. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
+
+### Payment: BR-09, BR-11, BR-15, BR-32, BR-37 (2026-12-15)
+
+Sakib approved part 1 of P5 on 2026-12-15 ("approved and go with your recommendation"), and wants it to work like the payment of well-known ticket sites.
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| How long is the waiting time after an unpaid hold? | **5, 10, 20, and then always 30 minutes**, for one user and one trip (one train on one date). The time counts from the end of the last unpaid hold. | Short for an accident, long for somebody who blocks seats. |
+| When does the count go back to zero? | **After a paid ticket on this trip, or after 2 hours without an unpaid hold.** | An honest user is never blocked for long. |
+| Does "Release seats" count as unpaid? | **Not within 2 minutes after the hold, at most 3 times per trip and day** (day in Bangladesh). Every other release counts. | A wrong seat costs nothing. But nobody can hold, release and hold again without an end. |
+| What never counts as unpaid? | A hold whose payment could not start because **our payment service failed**, and a hold whose **money arrived too late**. | It was not the fault of the user. |
+| How often can one booking be paid? | **Once.** The database allows only one successful payment per booking. Any further one gets a **full refund**. | Nobody pays twice. |
+| How do we stop a double payment? | **Three guards:** an **idempotency key** for "start payment"; one open payment per booking, so a second tab goes to the same payment; and the **number of the payment service**, unique in the database. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
+| When do we believe that somebody has paid? | **Only after our server has asked the payment service.** Number, amount and currency must be the same as ours. A message from outside is only a reason to ask. | A message can be false. |
+| How long is the payment page open? | **Until 1 minute before the seats are free again.** Example: 6:00 left, the click adds 2 minutes, so the seats are kept for 8:00 and the page is open for 7:00. A second try gives no new time, and cannot start in the last minute. | Time for the confirmation. |
+| The payment fails, or the user cancels it? | The seats stay held until the same end, with "Try again" (BR-15). | Like big ticket sites. |
+| The money comes after the end? | **The same seats are still free and the train has not left: the booking is confirmed.** (After the train has left: always a full refund. Confirmed by Sakib on 2026-12-15.) It takes the seats, the daily tickets and the seats of the station again, with the same checks as a hold. One check says no: **full refund**. | Nobody pays without a seat or a refund. |
+| The user has released the seats, and then pays in another tab? | **Full refund.** | A released booking stays released. |
+| No confirmation comes? | **A job asks the payment service every minute.** After 24 hours without a payment, it stops. | Messages can get lost. |
+| What happens with a refund in P5? | It is **saved and shown** ("Your refund is on its way"). The simulated payout comes in P7 (BR-41). | The refund rules are one task of their own. |
+| Which payment service? | **Part 1: our own test page,** clearly marked as a test. **The server refuses to start with it in production.** Part 2: the sandbox of SSLCommerz. No real money in both. **Changed by Sakib on 2026-12-15: SSLCommerz and shurjoPay,** see the next table. | The tests must not depend on another company. |
+
+### Payment companies: BR-11, BR-15 (2026-12-15, P5 part 2)
+
+| Question | Choice (Sakib, 2026-12-15) | Reason |
+|---|---|---|
+| Which companies? | **SSLCommerz and shurjoPay, both as sandbox.** The user chooses under "Pay with". Alternatives: only SSLCommerz (its sandbox was down on this day), or only one other company. | Like big ticket sites. If one company is down, the other one works. |
+| Which ones does the user see? | **Only companies that have settings in `.env`.** Our own test page is there in development and CI, never in production. | Nobody clicks on something that cannot work. |
+| Which data of the user do we send? | **What a real project sends:** name, email and mobile number of the logged-in user, and for shurjoPay the IP address (its server needs it). Never the NID. The required address is a fixed text. Not written into logs. | Sakib wants to learn it for real projects. Less data is safer. |
+| The company says "paid, but risky"? | **No ticket, full refund** (`RISKY_PAYMENT`). While there is time, the user can try another card. | The card may be stolen. |
+
+Details that follow from these rules, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| The user changes the company while a page is still open? | We ask the first company. Nobody has tried to pay: it is closed, and the other page opens. Maybe paid, or no answer: **refused**, "do not pay twice". | Two open pages could take the money twice. |
+| How long do we look for money after "failed" or "cancelled"? | **1 more hour**, every minute. | One payment can have several tries at the company. |
+| Live addresses? | **The server refuses them.** | Real money must never move in this project. |
 
 ### Still open
 

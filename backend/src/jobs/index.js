@@ -16,10 +16,11 @@ const { generateTrips } = require('../services/tripGeneration.service');
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../services/bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
+ * @param {ReturnType<import('../services/payment.service').createPaymentService>} needs.paymentService
  * @param {() => Date} needs.now
  * @returns {Job[]}
  */
-function createJobs({ prisma, bookingLifecycle, now }) {
+function createJobs({ prisma, bookingLifecycle, paymentService, now }) {
   return [
     {
       name: 'end holds that are over',
@@ -30,6 +31,12 @@ function createJobs({ prisma, bookingLifecycle, now }) {
           console.log(`Holds ended: ${count}`);
         }
       },
+    },
+    {
+      // R10.5: a message of the payment service can get lost.
+      name: 'ask for open payments',
+      schedule: '* * * * *',
+      run: () => paymentService.checkOpenPayments(),
     },
     {
       name: 'create the trips of new days',
