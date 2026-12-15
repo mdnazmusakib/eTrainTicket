@@ -99,6 +99,9 @@ const QUOTA_CUTOFF_PERCENT = 65;
  */
 const CACHE_SECONDS = Object.freeze({ TIMETABLE: 60 * 60, SEARCH: 30 });
 
+/** How many of the last searches a user sees (BR-35). */
+const RECENT_SEARCHES = 5;
+
 const MINUTE_MS = 60 * 1000;
 
 /** At most "limit" requests in any period of "windowMs" (BR-32). */
@@ -128,6 +131,7 @@ module.exports = {
   QUOTA_CUTOFF_PERCENT,
   RATE_LIMITS,
   RATES_PAISA_PER_KM,
+  RECENT_SEARCHES,
   REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_DAYS,
   SALES_CLOSE_MINUTES,

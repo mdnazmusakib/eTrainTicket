@@ -10,18 +10,14 @@ const {
   clearReferenceData,
   createTestClient,
 } = require('../helpers/testDatabase');
+const { FIVE_TRAINS } = require('../helpers/testTrains');
 
 const stations = require('../../../data/stations.json');
-const allTrains = require('../../../data/trains_updated.json');
 
 jest.setTimeout(60_000);
 
-// Real trains from Chattogram (CGP) to Dhaka (DAC), and 802 for the way back:
-// 701 direct at 07:00, 703 at 15:00, 741 over night at 23:30, 801 at 06:00.
-// 801 stops at Feni (FNN, km 79), Laksam (LKS, km 118) and Bhairab (BHA, km 218 of 298).
-const TRAINS = allTrains.filter(({ number }) =>
-  [701, 703, 741, 801, 802].includes(Number(number)),
-);
+// Train 801 stops at Feni (FNN, km 79), Laksam (LKS, km 118) and Bhairab (BHA,
+// km 218 of 298).
 
 // Monday 14 December 2026, 12:00 in Dhaka.
 const NOW = new Date('2026-12-14T06:00:00Z');
@@ -49,7 +45,7 @@ describe('stations, trains and trip search', () => {
   beforeAll(async () => {
     prisma = createTestClient();
     await clearReferenceData(prisma);
-    await seedReferenceData(prisma, { stations, trains: TRAINS });
+    await seedReferenceData(prisma, { stations, trains: FIVE_TRAINS });
     // One day before, so the night train of yesterday exists too.
     await generateTrips(prisma, new Date('2026-12-13T06:00:00Z'), 12);
   });
@@ -105,7 +101,7 @@ describe('stations, trains and trip search', () => {
       expect(status).toBe(200);
       expect(body.train).toMatchObject({ number: 741, offDay: null });
       expect(body.train.stops.map(({ code }) => code)).toEqual(
-        TRAINS.find(({ number }) => Number(number) === 741).stops.map(
+        FIVE_TRAINS.find(({ number }) => Number(number) === 741).stops.map(
           ({ station }) => station,
         ),
       );

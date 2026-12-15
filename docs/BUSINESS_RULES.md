@@ -332,9 +332,11 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 |---|---|---|
 | Until when can a ticket be bought online? | **Until 30 minutes before the train leaves the passenger's boarding station.** | A hold lasts 15 minutes (BR-09). Nobody is still paying when the train leaves. |
 | Which dates can be picked? | **A calendar with only the dates on sale: today and the next 10 days.** | Nobody picks a date that has no tickets. |
-| A train runs on this date, but this journey cannot be bought now. What does the search show? | **The train, with the tag "No seats available".** This is also so for a middle part of a route more than 48 hours before (BR-17, BR-20), for trains that close in less than 30 minutes, and for a train without the chosen class. | If the train were hidden, people would think that it does not run. |
+| A train runs on this date, but this journey cannot be bought now. What does the search show? | **The train, with the tag "No seats available".** This is also so for a middle part of a route more than 48 hours before (BR-17, BR-20) and for trains that close in less than 30 minutes. | If the train were hidden, people would think that it does not run. |
 | Trains of today? | **Only trains that have already left the passenger's station are hidden.** A train whose online sale has closed, but which has not left yet, is shown with the tag. | Same reason. |
 | Must people choose a coach class? | **Yes.** The results still show the fare and free seats of every class. The chosen class opens first on the seat map (P4), and people can change the class there. | Same steps as in the seat layout screenshots. |
+| Which classes can be chosen? | **A dropdown that opens only after From, To and the date are chosen. It lists only the classes that run on this route on this day.** | Nobody can choose a class that does not exist there. |
+| Some trains on the route do not have the chosen class. What do they show? | **They are shown with "This class is not on this train", and with their other classes and fares.** | People see every train, and can take another class. |
 | Last searches of a guest who logs in? | **They stay in this browser.** A logged-in user has an own list in the account. | On a shared PC, nobody gets the searches of another person. |
 
 ### Still open

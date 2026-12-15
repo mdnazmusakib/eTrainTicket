@@ -1,13 +1,6 @@
 import { useState } from 'react';
 
-import { ApiError } from '../api/apiClient';
-
-/** @param {Error} error */
-function toMessage(error) {
-  return error instanceof ApiError
-    ? error.message
-    : 'The server does not answer. Please try again.';
-}
+import { toMessage } from '../api/errorMessage';
 
 /**
  * The same steps for every form: send the values, block a second click, and

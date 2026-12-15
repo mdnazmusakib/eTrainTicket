@@ -1,6 +1,6 @@
 const { CACHE_SECONDS } = require('../config/business');
 const { formatStopTime } = require('../domain/stopTime');
-const { NotFoundError } = require('../lib/errors');
+const { NotFoundError, ValidationError } = require('../lib/errors');
 const stationRepository = require('../repositories/station.repository');
 const trainRepository = require('../repositories/train.repository');
 
@@ -18,6 +18,19 @@ function createTrainInfoService({ prisma, cache }) {
     return cache.getOrLoad('stations', CACHE_SECONDS.TIMETABLE, () =>
       stationRepository.findStations(prisma),
     );
+  }
+
+  /**
+   * @param {Record<string, string>} codes field name -> station code
+   * @throws {ValidationError} for the first unknown station
+   */
+  async function checkStations(codes) {
+    const stations = await listStations();
+    for (const [field, code] of Object.entries(codes)) {
+      if (!stations.some((station) => station.code === code)) {
+        throw new ValidationError({ [field]: 'is not a known station' });
+      }
+    }
   }
 
   /** @returns {Promise<{ number: number, nameEn: string, nameBn: string }[]>} sorted by number */
@@ -65,7 +78,7 @@ function createTrainInfoService({ prisma, cache }) {
     );
   }
 
-  return { getTrain, listStations, listTrains };
+  return { checkStations, getTrain, listStations, listTrains };
 }
 
 module.exports = { createTrainInfoService };

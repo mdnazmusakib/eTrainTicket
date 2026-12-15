@@ -8,8 +8,11 @@ import VerifyEmailPage from '../features/auth/VerifyEmailPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
 import ProfilePage from '../features/profile/ProfilePage';
+import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
 import ComingSoonPage from '../features/staff/ComingSoonPage';
+import TrainListPage from '../features/trains/TrainListPage';
+import TrainPage from '../features/trains/TrainPage';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
 import { ROLE_PAGES } from './rolePages';
 
@@ -19,6 +22,9 @@ export default function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/trains" element={<TrainListPage />} />
+        <Route path="/trains/:number" element={<TrainPage />} />
 
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />

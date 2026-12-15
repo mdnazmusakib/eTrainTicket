@@ -8,7 +8,7 @@ A train e-ticketing website for Bangladesh, built step by step as a full-stack l
 
 ## Status
 
-You can create an account, verify the email, log in, and change your profile. The admin can give roles. The backend can already search trains and calculate fares; the search pages come next. Seat booking, payment and tickets come in later phases: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+You can create an account, verify the email, log in, and change your profile. The admin can give roles. You can search trains by route, date and class, and see fares, free seats and timetables. Seat booking, payment and tickets come in later phases: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
 
 |                      |                    |
 | -------------------- | ------------------ |

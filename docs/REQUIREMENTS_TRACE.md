@@ -36,11 +36,11 @@
 | ID | Requirement (short) | Sub-reqs | Depends on | Main test types | Phase | Status | Code files | Test files |
 |---|---|---|---|---|---|---|---|---|
 | R1 | Users, verification, login, RBAC, admin, counter portal, TTE portal | R1.1 to R1.12 | R2, R4, R8, R19, R22 | U, I, API, E2E, C | P2 (portals P8) | In Progress | `auth.service.js`, `seedAdmin.service.js`, `middleware/`, `frontend/src/features/auth/`, `guards.jsx` | `auth.test.js`, `authMiddleware.test.js`, `seedAdmin.test.js`, `auth.test.jsx`, `account.spec.js` |
-| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js`, `tripSearch.service.js` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js`, `travel.test.js` |
+| R2 | Train and coach setup, segment search, intermediate route matching | R2.1 to R2.8 | R6, R7, R9, R24, R27 | U, I, API, E2E, L | P1, P3, P8 | In Progress | `seedReferenceData.service.js`, `tripGeneration.service.js`, `domain/seatLayouts.js`, `tripSearch.service.js`, `features/search/` | `seedReferenceData.test.js`, `tripGeneration.test.js`, `seatLayouts.test.js`, `travel.test.js`, `SearchPage.test.jsx`, `search.spec.js` |
 | R3 | Seat selection with temporary hold | R3.1 to R3.5 | R2, R4, R5, R8, R13 | U, I, API, C, E2E | P4 | Not Started | none | none |
 | R4 | Max 4 tickets per user per day, all trains (BR-08) | R4.1 to R4.3 | R1, R3, R5 | U, I, API, C | P4 | Not Started | none | none |
 | R5 | Booking lifecycle held → pending payment → confirmed / expired / cancelled | R5.1 to R5.5 | R3, R10, R22 | U, I, C | P4, P5 | Not Started | none | none |
-| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1, P3 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js` |
+| R6 | 8 seat categories, AC / Non-AC, berths only on night trains | R6.1 to R6.3 | R24, R27 | U, I | P1, P3 | In Progress | `domain/coachClasses.js`, `domain/nightTrain.js`, `domain/coachComposition.js`, `ClassField.jsx` | `coachClasses.test.js`, `nightTrain.test.js`, `coachComposition.test.js`, `SearchForm.test.jsx` |
 | R7 | Quota rules: 10-day window, destination quotas, cutoff, 48-hour open pool | R7.1 to R7.8 | R2, R8, R9 | U, I, API, C | P3, P4 | In Progress | `domain/salesWindow.js`, `domain/quota.js` | `salesWindow.test.js`, `quota.test.js`, `travel.test.js` |
 | R8 | Segment-based seat reuse and in-transit standing-to-seat upgrade | R8.1 to R8.6 | R3, R7, R12, R13 | U, I, C, E2E | P4 (8B in P8) | Not Started | none | none |
 | R9 | Coach class rates (BR-23), minimum billable distance, standing price | R9.1 to R9.6 | R2, R6, R25 | U, I | P3 | In Progress | `domain/fare.js` | `fare.test.js`, `travel.test.js` |
@@ -52,9 +52,9 @@
 | R15 | Rate limiting (token bucket or sliding window) | R15.1 to R15.3 | R1 | U, API, L | P2, P9 | In Progress | `rateLimiter.js`, `redisWindowStore.js` | `rateLimit.test.js`, `windowStore.test.js` |
 | R16 | Unit, integration, concurrency, load, E2E (Jest, Playwright) tests | R16.1 to R16.6 | all | all | P0 to P9 | In Progress | `backend/jest.config.js`, `frontend/jest.config.js`, `frontend/tests/setup.js`, `e2e/playwright.config.js` | `backend/tests/{unit,integration,api}/`, `frontend/src/**/*.test.{js,jsx}`, `e2e/tests/` |
 | R17 | Graph representation of the work with Graphify (BR-34) | R17.1 to R17.2 | none | M | P9 | Not Started | none | none |
-| R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | In Progress | `trainInfo.service.js` | `travel.test.js` |
+| R18 | Modify search, previous / next day, recent searches as suggestions | R18.1 to R18.4 | R2 | U, API, E2E | P3 | In Progress | `trainInfo.service.js`, `recentSearch.service.js`, `features/search/` | `travel.test.js`, `recentSearch.test.js`, `SearchForm.test.jsx`, `SearchPage.test.jsx`, `search.spec.js` |
 | R19 | Verify whether a ticket is real (all roles) | R19.1 to R19.3 | R1, R5 | U, API, E2E | P6 | Not Started | none | none |
-| R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | In Progress | `trainInfo.service.js` | `travel.test.js` |
+| R20 | Train information: timing and route | R20.1 to R20.2 | R2 | U, API, E2E | P3 | In Progress | `trainInfo.service.js`, `features/trains/` | `travel.test.js`, `trains.test.jsx`, `search.spec.js` |
 | R21 | Profile, change password, purchase history, cancel upcoming | R21.1 to R21.4 | R1, R5, R22 | API, E2E | P2, P7 | In Progress | `profile.service.js`, `frontend/src/features/profile/` | `profile.test.js`, `ProfilePage.test.jsx`, `profile.spec.js` |
 | R22 | Refund and cancellation policy (slabs, rules, OTP, settlement) | R22.1 to R22.12 | R5, R9, R10, R21, R25 | U, I, API, C | P7 | Not Started | none | none |
 | R23 | SOLID principles and valid design patterns | R23.1 to R23.2 | all | M (review) | all | In Progress | `docs/ARCHITECTURE.md`, `backend/src/repositories/` | none |
@@ -101,9 +101,9 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 | R2.2 | Generate trips (train + date) | For a date range, one trip is created per train per day, except on its `offDay` (0 = Sunday ... 6 = Saturday, `null` = daily; checked: it matches `offDayNames`). The next 11 days of trips are always generated; a daily job adds the new day (BR-13). **Note (2026-12-14):** built and tested: one trip per train per day, off days, 11 days with today included (`tripGeneration.service.js`, `npm run db:trips`). Still missing: the daily job, which comes in P4 (BR-37). | U, I | In Progress |
 | R2.3 | Organizer schedules a new train | ORGANIZER can create a train with an ordered list of stops (at least 2, no duplicate station, km strictly increasing), departure/arrival date-time and coach categories. Invalid input returns 400. Seeded templates create daily trips automatically; organizer-created trains are one-off special trains (BR-10). | U, API, E2E | Not Started |
 | R2.4 | Coach category maps its seat layout automatically | Adding a coach of category X creates exactly the seat set defined for X in R27 (for example SHOVAN = 56 seats). Every generated trip gets the default coach counts of BR-42 (night trains 21 coaches / 1,021 seats; day trains 19 coaches / 981 seats). **Confirmed by Sakib (2026-12-14):** built and tested: the seat set per class (`seatLayouts.js`) and the coaches of every trip (`coachComposition.js`). | U, I | Done |
-| R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. **Note (2026-12-15):** the search uses the fare calculator (`tripSearch.service.js`, `travel.test.js`). The page comes in P3 subtask 2. | U, I | In Progress |
-| R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. **Note (2026-12-15):** the API is built: `GET /api/trips` (`travel.test.js`). Seats are the full number or the quota until bookings exist (P4). The page comes in subtask 2. | U, I, API, L | In Progress |
-| R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. **Note (2026-12-15):** the API is built and tested with Feni → Laksam (`travel.test.js`). | I, API, E2E | In Progress |
+| R2.5 | Fares calculated automatically | For any stop pair and class, the fare shown equals the R9 formula. **Note (2026-12-15):** the search uses the fare calculator (`tripSearch.service.js`, `travel.test.js`). The page shows them (`SearchPage.test.jsx`, `search.spec.js`). | U, I | In Progress |
+| R2.6 | Search by from, to, class and date | Searching A → B on date D returns every trip on D whose stops include A before B, with available seat count per class for that segment. Trains where B comes before A are not returned. **Note (2026-12-15):** the API is built: `GET /api/trips` (`travel.test.js`). Seats are the full number or the quota until bookings exist (P4). The page is built (`SearchPage.test.jsx`, `search.spec.js`). | U, I, API, L | In Progress |
+| R2.7 | Intermediate route matching | Example from the document: a Chattogram → Dhaka train passing Feni and Laksam appears in a Feni → Laksam search, with the segment fare and segment availability. Quota rules (R7) still apply. **Note (2026-12-15):** the API is built and tested with Feni → Laksam (`travel.test.js`). **Note (2026-12-15):** the page is tested in a real browser with Feni → Laksam (`search.spec.js`). | I, API, E2E | In Progress |
 | R2.8 | "Date-time" in search | Search by date returns trips departing from the boarding station on that date (Asia/Dhaka time). Search is by date only; results are sorted by departure time (BR-12). **Note (2026-12-15):** the API is built: the date counts at the boarding station (`travel.test.js`). | U, API | In Progress |
 
 - **FE:** search form (from, to, class, date), results list, organizer train-creation form.
@@ -156,7 +156,7 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 |---|---|---|---|---|
 | R6.1 | 8 categories exist | The system knows exactly AC_B, AC_S, SNIGDHA (AC) and F_BERTH, F_CHAIR, F_SEAT, S_CHAIR, SHOVAN (Non-AC), each with a display name and AC flag. **Confirmed by Sakib (2026-12-14):** built and tested (`coachClasses.js`). | U | Done |
 | R6.2 | Berths only on night trains | AC_B and F_BERTH coaches can only be attached to trips of night trains. Trying to add one to a day train returns 400. Night train = has a next-day (`+1`) time OR departs its origin between 20:00 and 05:00; computed flag that the organizer can override (BR-16). **Note (2026-12-14):** generated trips follow this rule (tested). Still missing: the 400 answer, which needs the organizer API (P8). | U, I | In Progress |
-| R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. **Phase (Sakib, 2026-12-14):** P3, with the search page. **Note (2026-12-15):** the descriptions are in `coachClasses.js` and `GET /api/coach-classes`. The page comes in subtask 2. | E2E | In Progress |
+| R6.3 | Category descriptions | Each category shows its description (from the document) in the UI. **Phase (Sakib, 2026-12-14):** P3, with the search page. **Note (2026-12-15):** the descriptions are in `coachClasses.js` and `GET /api/coach-classes`. The form shows the description of the chosen class (`ClassField.jsx`, `SearchForm.test.jsx`). | E2E | In Progress |
 
 - **FE:** class picker, class labels.
 - **BE:** coach-class config.
@@ -305,10 +305,10 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R18.1 | Modify search | On the results page, the user can change from, to, class or date without going back, and the results refresh. | E2E | Not Started |
-| R18.2 | Previous / next day | Buttons move the search date by -1 / +1 day. Previous day is disabled for dates before today; next day is disabled beyond the sales window (R7.1). | U, E2E | Not Started |
-| R18.3 | Recent searches | The last 5 searches are saved (`localStorage` for guests, database for logged-in users, BR-35) and offered as suggestions in the search form. | U, API, E2E | Not Started |
-| R18.4 | Station suggestions | Typing in from/to suggests matching stations (English and Bangla names are both in `stations.json`). **Note (2026-12-15):** the API is built: `GET /api/stations`. The field comes in subtask 2. | U, E2E | In Progress |
+| R18.1 | Modify search | On the results page, the user can change from, to, class or date without going back, and the results refresh. **Note (2026-12-15):** built: "Change search" on the results page (`SearchPage.test.jsx`, `search.spec.js`). | E2E | In Progress |
+| R18.2 | Previous / next day | Buttons move the search date by -1 / +1 day. Previous day is disabled for dates before today; next day is disabled beyond the sales window (R7.1). **Note (2026-12-15):** built (`SearchPage.test.jsx`, `search.spec.js`). | U, E2E | In Progress |
+| R18.3 | Recent searches | The last 5 searches are saved (`localStorage` for guests, database for logged-in users, BR-35) and offered as suggestions in the search form. **Note (2026-12-15):** built: `RecentSearches.jsx`, `recentSearch.service.js` (`SearchForm.test.jsx`, `recentSearch.test.js`, `search.spec.js`). | U, API, E2E | In Progress |
+| R18.4 | Station suggestions | Typing in from/to suggests matching stations (English and Bangla names are both in `stations.json`). **Note (2026-12-15):** the API is built: `GET /api/stations`. The field is built (`SearchForm.test.jsx`, `search.spec.js`). | U, E2E | In Progress |
 
 ### R19. Ticket verification
 
@@ -322,8 +322,8 @@ Each section lists sub-requirements, acceptance criteria, test types and status,
 
 | ID | Sub-requirement | Acceptance criteria | Tests | Status |
 |---|---|---|---|---|
-| R20.1 | Train timetable | For any train, the page shows every stop in order with arrival and departure times (including next-day `+1` times) and the off day. **Note (2026-12-15):** the API is built: `GET /api/trains/:number` (`travel.test.js`). The page comes in subtask 2. | U, API, E2E | In Progress |
-| R20.2 | Train route | The page shows the route (ordered stations with km). **Note (2026-12-15):** the API is built, with km. The page comes in subtask 2. | API, E2E | In Progress |
+| R20.1 | Train timetable | For any train, the page shows every stop in order with arrival and departure times (including next-day `+1` times) and the off day. **Note (2026-12-15):** the API is built: `GET /api/trains/:number` (`travel.test.js`). The page is built (`TrainPage.jsx`, `trains.test.jsx`, `search.spec.js`). | U, API, E2E | In Progress |
+| R20.2 | Train route | The page shows the route (ordered stations with km). **Note (2026-12-15):** the API is built, with km. The page is built (`trains.test.jsx`). | API, E2E | In Progress |
 
 ### R21. Profile and purchase history
 

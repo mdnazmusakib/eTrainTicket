@@ -151,11 +151,11 @@ frontend/src/
 ├─ routes/                    # route table, ProtectedRoute, RoleRoute
 ├─ api/                       # apiClient.js (fetch wrapper) + one file per backend area (auth.api.js, search.api.js, ...)
 ├─ context/AuthContext.jsx    # current user + access token (in memory only)
-├─ hooks/                     # useSearch, useSeatMap, useHoldCountdown, useSocketRoom
+├─ hooks/                     # useApi (loads data for a page), useSubmit, useSeatMap, useHoldCountdown, useSocketRoom
 ├─ features/                  # one folder per area: auth, search, trainInfo, seatMap, checkout, tickets, profile,
 │                             #   feedback, verifyTicket, admin, organizer, counter, tte, sms
 ├─ components/                # shared UI: Button, Input, Modal, Badge, SeatLegend, ErrorMessage
-└─ utils/                     # money formatting (paisa → "371 BDT"), dates in Asia/Dhaka, masking
+└─ lib/                       # dates.js: days and times in Asia/Dhaka
 ```
 
 - **Routing.** React Router with three kinds of routes: public (search, train info, login), logged in (`ProtectedRoute`: checkout, tickets, profile), and role pages (`RoleRoute roles={['ADMIN']}` and so on, R1.7). The backend still checks every request; frontend guards are only for a good user experience.
@@ -532,6 +532,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-32 | The search cache holds only data that does not depend on the time: trains, times, seat totals. Fares and free seats are calculated for each request, so a saved search still closes at the right moment (2026-12-15) | 8.8, 15 |
 | AD-33 | The search shows every train that runs, with 0 free seats when it cannot be booked. Only departed trains are hidden (Sakib, 2026-12-14) | 8.8 |
 | AD-34 | The search asks for all trains with both stations in one query, and compares the order of the stops in JavaScript. Alternative: raw SQL that joins the stops twice. Not needed: about 40 ms with all 122 trains (2026-12-15) | 8.8 |
+| AD-35 | The class dropdown uses `GET /api/trips`, which already sends the classes of every train. Alternative: an own address for the classes; it would run the same query again (2026-12-15) | 8.8 |
+| AD-36 | The whole search is in the URL of the results page, so reload, back button and shared links work. The seat map (P4) opens with the same class (2026-12-15) | 8.8 |
 
 ## 18. Open points
 

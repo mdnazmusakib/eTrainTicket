@@ -183,3 +183,15 @@ Full explanation: [docs/learn/14-search-and-fares/explanation.md](learn/14-searc
 - **N+1 queries:** one query per train is slow. One query for all trains was about 10 times faster
 - **Cache with an end time (TTL):** save what rarely changes, and calculate what depends on the time
 - **Cache as a helper, not a need:** every Redis problem means "ask the database"
+
+## Task 15 (2026-12-15): search and train pages (P3 subtask 2)
+
+Full explanation: [docs/learn/15-search-pages/explanation.md](learn/15-search-pages/explanation.md)
+
+- **Search in the URL:** reload, back button and shared links work. But check every part, because people can change it
+- **Race condition in the browser:** a slow old answer must never replace a newer one
+- **Derived values:** calculate them from the state, do not save them a second time
+- **`datalist`:** suggestions without a package
+- **`localStorage`:** only for data without secrets, and the text in it may be broken
+- **File names on Windows:** `A.jsx` and `a.js` are the same name there, but not on Linux
+- **Planted bugs test the tests:** one bug was missed at first, so the test was too weak

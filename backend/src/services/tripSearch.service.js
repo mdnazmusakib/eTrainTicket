@@ -39,13 +39,7 @@ function createTripSearchService({ prisma, cache, trainInfoService, now }) {
         date: 'must be today or in the next 10 days',
       });
     }
-
-    const stations = await trainInfoService.listStations();
-    for (const [field, code] of Object.entries({ from, to })) {
-      if (!stations.some((station) => station.code === code)) {
-        throw new ValidationError({ [field]: 'is not a known station' });
-      }
-    }
+    await trainInfoService.checkStations({ from, to });
   }
 
   /**

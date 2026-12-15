@@ -11,11 +11,15 @@ const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
+const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 const { createAdminService } = require('./services/admin.service');
 const { createAuthService } = require('./services/auth.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
+const {
+  createRecentSearchService,
+} = require('./services/recentSearch.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
@@ -87,6 +91,12 @@ function createApp({
     now,
   });
 
+  const recentSearchService = createRecentSearchService({
+    prisma,
+    trainInfoService,
+    now,
+  });
+
   // Adds headers that switch on protections in the browser.
   app.use(helmet());
   app.use(express.json());
@@ -104,6 +114,11 @@ function createApp({
   app.use(
     '/api',
     createTravelRoutes({ trainInfoService, tripSearchService, rateLimiter }),
+  );
+
+  app.use(
+    '/api/recent-searches',
+    createRecentSearchRoutes({ authService, recentSearchService }),
   );
 
   // Must be last: it handles the errors of everything above.
