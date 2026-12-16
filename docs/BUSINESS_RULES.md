@@ -686,7 +686,7 @@ Sakib tried part 5 and changed it. **This replaces** the button "Arrived" (who, 
 | Question | Choice (Sakib, 2026-12-16) | Reason |
 |---|---|---|
 | Who moves the train? | The timetable in the database, by itself. There is no button. The pages show "Current stop" and "Next stop" | The TTE sees every running train, and has nothing to press. |
-| Which messages go out? | Email and SMS after the change is done. No message that a seat is free | A standing passenger looks in "My bookings", or asks the TTE. |
+| Which messages go out? | Email and SMS after the change is done. No message that a seat is free. **Changed by Sakib on the same day: see "Messages when a seat is free"** | A standing passenger looks in "My bookings", or asks the TTE. |
 | Which trains does the TTE see? | From the planned start at the first station until the planned arrival at the last one | Only running trains. |
 | Holding a seat online | 5 minutes to pay. After a hold without a payment, 5 minutes of waiting | Nobody can keep a seat for free. |
 
@@ -698,6 +698,16 @@ The details:
 - **With the TTE:** they find the passenger by NID, by PNR or in the list, choose a free seat, and take 50 taka in cash.
 - The passenger gets an email and an SMS with the new seat. A customer of the counter has no account, so they get only the SMS.
 - A real train can be late, but the system does not know it. This is fine for a simulation.
+
+### Messages when a seat is free: BR-22 (Sakib, 2026-12-16, after the correction)
+
+Sakib wants an email and an SMS when a seat is free, so nobody has to look at the website all the time. **This replaces** "No message that a seat is free" in the correction above.
+
+- After the train has left a stop, the system looks at every passenger who stands. It sends a message when a normal SHOVAN seat (no XTRA coach) is free from the next stop to their last station.
+- When a seat gets free only later on the way to the next stop, the message goes out then.
+- **One email and one SMS for each journey** (Sakib, 2026-12-16; before, it was one for each stop). Who has got it can look again in "My bookings". A customer of the counter has no account, so they get only the SMS.
+- The message holds no seat and names no seat. The first one who takes it gets it.
+- No message goes out when no seat is free, when the passenger gets off at the next stop, when they have a seat, or while they are paying for one.
 
 ## 5. Notes for other documents
 

@@ -404,14 +404,15 @@ model Booking {
   pnr              String?        @unique
 
   // Restrict: a user or a trip with bookings cannot be deleted.
-  user     User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  soldBy   User?         @relation("SoldBookings", fields: [soldById], references: [id], onDelete: Restrict)
-  trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
-  seats    BookingSeat[]
-  payments Payment[]
-  upgrades SeatUpgrade[]
-  emails   EmailOutbox[]
-  feedback Feedback?
+  user       User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  soldBy     User?         @relation("SoldBookings", fields: [soldById], references: [id], onDelete: Restrict)
+  trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  seats      BookingSeat[]
+  payments   Payment[]
+  upgrades   SeatUpgrade[]
+  emails     EmailOutbox[]
+  seatNotice SeatNotice?
+  feedback   Feedback?
   // The migration also has: a CONFIRMED booking always has a PNR.
 
   // "The past journeys of this user, the newest first"
@@ -638,6 +639,8 @@ enum EmailType {
   TRIP_CANCELLED
   /// "You have a seat now" (BR-22).
   UPGRADE_DONE
+  /// "A seat is free for you", once for each journey (BR-22).
+  SEAT_FREE
 }
 
 enum EmailStatus {
@@ -650,12 +653,28 @@ enum EmailStatus {
   CANCELLED
 }
 
+/// The passenger has heard that a seat is free (BR-22). A row and not only an
+/// email: a customer of the counter has no email address.
+model SeatNotice {
+  bookingId Int
+  /// The next stop of the train at that time. The seat is free from there on.
+  stopIndex Int
+  createdAt DateTime @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  // THE GUARD: one message for each journey, also when two servers run the job
+  @@id([bookingId])
+}
+
 /// Emails that must go out (AD-13). A row is saved together with the booking, so
 /// no email is ever forgotten. A job sends it later.
 model EmailOutbox {
   id        Int         @id @default(autoincrement())
   bookingId Int
   type      EmailType
+  /// Only for SEAT_FREE: from which stop on the seat is free. 0 for all others.
+  stopIndex Int         @default(0)
   toEmail   String
   /// Not before this moment. After a failed try, it is the time of the next one.
   sendAfter DateTime    @db.Timestamptz(3)

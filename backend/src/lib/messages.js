@@ -2,6 +2,7 @@ const {
   CODE_MINUTES,
   FEEDBACK_DAYS,
   REFUND_PAYOUT_MINUTES,
+  UPGRADE,
 } = require('../config/business');
 
 const FOOTER =
@@ -225,6 +226,38 @@ function tripCancelledEmail({
 }
 
 /**
+ * The SMS when a seat is free for a standing passenger (BR-22). It names no seat,
+ * because nobody holds one.
+ *
+ * @param {{ train: { nameEn: string, number: number }, to: object, freeFrom: object, hasAccount: boolean }} input freeFrom = the next stop of the train
+ */
+function seatFreeSms({ train, to, freeFrom, hasAccount }) {
+  const how = hasAccount
+    ? 'Open My bookings and click "Look for a free seat", or ask the TTE.'
+    : 'Ask the TTE on the train.';
+
+  return `eTrainTicket: A seat is free on ${train.nameEn} (${train.number}) from ${freeFrom.nameEn} to ${to.nameEn}, for ${formatTaka(UPGRADE.PRICE_PAISA)}. ${how} First come, first served.`;
+}
+
+/**
+ * The email when a seat is free for a standing passenger.
+ *
+ * @param {{ name: string, train: object, to: object, freeFrom: object, upgradeUrl: string }} input
+ */
+function seatFreeEmail({ name, train, to, freeFrom, upgradeUrl }) {
+  return {
+    subject: `A seat is free: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `You have a standing ticket. A seat is free now from ${freeFrom.nameEn} to ${to.nameEn}. It costs ${formatTaka(UPGRADE.PRICE_PAISA)} more.`,
+      `Take it here: ${upgradeUrl}`,
+      'Or ask the TTE on the train. First come, first served.',
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
  * The SMS after the change to a seat (BR-22).
  *
  * @param {{ train: { nameEn: string, number: number }, to: object, seats: { label: string }[], seatFrom: object }} input
@@ -289,6 +322,8 @@ module.exports = {
   codeSms,
   feedbackEmail,
   refundPaidEmail,
+  seatFreeEmail,
+  seatFreeSms,
   ticketEmail,
   tripCancelledEmail,
   tripCancelledSms,

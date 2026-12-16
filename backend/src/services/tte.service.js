@@ -21,11 +21,7 @@ const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const tripRepository = require('../repositories/trip.repository');
 const upgradeRepository = require('../repositories/upgrade.repository');
-
-const HOUR_MS = 60 * 60_000;
-
-/** No train is longer on its way. Older ones do not have to be read. */
-const LONGEST_HOURS = 24;
+const { findRunningTrips } = require('./runningTrips');
 
 /**
  * Creates the service for the pages of the TTE, the person who checks the tickets on
@@ -65,15 +61,7 @@ function createTteService({ prisma, seatUpgradeService, now }) {
 
   /** The trains that run now, by the timetable. */
   async function listTrips() {
-    const time = now();
-    const trips = await tripRepository.findTripsByDeparture(prisma, {
-      from: new Date(time.getTime() - LONGEST_HOURS * HOUR_MS),
-      until: time,
-    });
-
-    return trips
-      .filter((trip) => getPosition(trip).phase === 'RUNNING')
-      .map(describeTrain);
+    return (await findRunningTrips(prisma, now())).map(describeTrain);
   }
 
   /** @throws {NotFoundError} also for a cancelled train: nobody is on it */

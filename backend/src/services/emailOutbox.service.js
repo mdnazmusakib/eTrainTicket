@@ -1,10 +1,12 @@
 const { EMAIL_RETRY_MINUTES } = require('../config/business');
 const { describeBooking } = require('../domain/bookingDetails');
 const { getFeedbackPhase } = require('../domain/feedback');
+const { getTrainPosition } = require('../domain/trainPosition');
 const {
   cancelledEmail,
   feedbackEmail,
   refundPaidEmail,
+  seatFreeEmail,
   ticketEmail,
   tripCancelledEmail,
   upgradeDoneEmail,
@@ -81,6 +83,13 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
           .reduce((total, { amountPaisa }) => total + amountPaisa, 0),
         bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
       }),
+    SEAT_FREE: (booking, stopIndex) =>
+      seatFreeEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        freeFrom: booking.trip.train.stops[stopIndex].station,
+        upgradeUrl: `${websiteUrl}/bookings/${booking.id}/upgrade`,
+      }),
     UPGRADE_DONE: (booking) =>
       upgradeDoneEmail({
         ...describeBooking(booking),
@@ -94,9 +103,17 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
    * WHY only now: an email can wait for days, or for a mail server. The ticket can
    * be cancelled in between, or the passenger has already rated the journey.
    */
-  function isStillNeeded(type, booking) {
+  function isStillNeeded(type, booking, stopIndex) {
     if (type === 'PURCHASE_CONFIRMATION') {
       return booking.status === 'CONFIRMED';
+    }
+    if (type === 'SEAT_FREE') {
+      // After a late try, the train may be further, or the passenger has a seat.
+      return (
+        booking.status === 'CONFIRMED' &&
+        booking.isStanding &&
+        getTrainPosition(booking.trip, now()).seatsFrom === stopIndex
+      );
     }
     return (
       type !== 'FEEDBACK_REQUEST' || getFeedbackPhase(booking, now()) === 'OPEN'
@@ -112,11 +129,11 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
     );
 
   /** @param {import('@prisma/client').EmailOutbox} email */
-  async function send({ id, type, toEmail, bookingId, attempts }) {
+  async function send({ id, type, stopIndex, toEmail, bookingId, attempts }) {
     const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
     try {
       const booking = await bookingRepository.findById(prisma, bookingId);
-      if (!isStillNeeded(type, booking)) {
+      if (!isStillNeeded(type, booking, stopIndex)) {
         await emailOutboxRepository.updateEmail(prisma, id, {
           status: 'CANCELLED',
         });
@@ -125,7 +142,7 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
       await emailSender.send({
         userId: booking.user.id,
         to: toEmail,
-        ...WRITERS[type](booking),
+        ...WRITERS[type](booking, stopIndex),
         willRetry: !isLastTry,
       });
     } catch (error) {

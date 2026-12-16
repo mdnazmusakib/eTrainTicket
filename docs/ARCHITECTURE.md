@@ -207,7 +207,8 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `StandingPassenger` | `tripId`, `nid` (person key) | **PK (`tripId`, `nid`)**: one standing ticket for each person on a trip (BR-21) |
 | Money | `Payment` | `bookingId`, `upgradeId` (null = for the ticket), `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking, and one per change to a seat** (partial unique indexes) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa`, `deductionPaisa`, `status` (PENDING or PAID), `paidAt` | BR-11, BR-41. **CHECK: the refund is above 0, the deduction is not below 0, and PAID always has a `paidAt`** |
-| Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
+| Messages | `EmailOutbox` | `bookingId`, `type`, `stopIndex`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4). `stopIndex` is 0, but for `SEAT_FREE` it is the stop from where the seat was free |
+| | `SeatNotice` | `bookingId`, `stopIndex`, `createdAt` | key `bookingId` = one message "a seat is free" for each journey (AD-95). `stopIndex` = from where the seat was free |
 | | `EmailLog` | `userId`, `toEmail`, `subject`, `text`, `status` (SENT or FAILED), `createdAt` | what was really sent, for the page `/email` (AD-64). Codes are hidden in `text`. Index (`userId`, `id`) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
 | | `SeatUpgrade` | `bookingId`, `coachId`, `seatNumber`, `fromStopIndex`, `status` (HELD, DONE, EXPIRED, RELEASED), `pricePaisa`, `createdAt`, `expiresAt`, `endedAt`, `doneById` (the TTE, only for cash) | BR-22. **One HELD or DONE row per booking** (partial unique index). CHECK: `endedAt` exactly when it is over |
@@ -384,6 +385,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
 - **Online:** the first click holds the seat for 5 minutes (`SeatUpgrade` HELD and rows in `SeatReservation`), then the passenger pays 50 taka. **Cash:** the TTE does both in one transaction.
 - **Guards:** the key of `SeatReservation` for the seat, and `SeatUpgrade_one_active_key` for the passenger: never online and cash together. `lockCoaches` lets two people look one after the other.
 - **After the payment:** the same `Booking` and PNR. `isStanding` becomes false, the `BookingSeat` gets the seat, and the standing place is free for the rest of the route. It stays one ticket for the 4 per day. The email goes into the outbox in the transaction, and the SMS goes out after it.
+- **"A seat is free":** a job asks every minute (`seatNotice.service.js`). For each running train between two stops, it looks at the standing passengers who have not got the message yet. When a seat is free, it saves a `SeatNotice` and the email in one transaction, and then sends the SMS. It holds no seat (AD-95).
 - **Late money** gets the same seat if it is still free. If not, only the 50 taka go back, and the standing ticket stays.
 
 ### 8.8 Reading availability (no locks, never cached)
@@ -655,10 +657,11 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-88 | **Replaced by AD-93.** "Arrived" was a button of the TTE (2026-12-17) | 8.7 |
 | AD-89 | A free seat is asked for at the moment when it is needed, and no table of offers exists. Alternative: save one offer for each seat; but then offers get old, and the same truth is in two places (2026-12-17) | 8.7 |
 | AD-90 | One payment service for tickets and for the change to a seat (Strategy, `payables.js`). Alternative: an own service for the 50 taka; but late money and second clicks need everything twice (2026-12-17) | 10, 16 |
-| AD-91 | **Not used any more**, like the messages "a seat is free". `EmailOutbox` had the stop in its unique key (2026-12-17) | 11 |
+| AD-91 | `EmailOutbox` has the stop of "a seat is free", so a late email can be stopped when the train is further. It is not part of the key any more: the message comes once for each journey (Sakib, 2026-12-16) | 11 |
 | AD-92 | After an unpaid hold, the passenger waits 5 minutes before the next one. Without it, somebody could keep a seat for free the whole way. They can still pay the TTE. Confirmed by Sakib (2026-12-16) | 8.7 |
 | AD-93 | The timetable says where a train is, and it is calculated for each request (Sakib, 2026-12-16). Alternatives: a button of the TTE, but then it stands still when nobody presses; or a job that saves the stop every minute, but then the same truth is in two places and can be old. Cost: a late train is not known | 8.7 |
 | AD-94 | The TTE sends the seat that they have chosen, and the server checks it after the locks. The page shows free seats without a lock, so a seat can be gone: then the answer is 409, and the TTE chooses again. Alternative: lock the seat while the TTE looks; but then a closed page keeps a seat (2026-12-17) | 8.7 |
+| AD-95 | The message "a seat is free" has its own small table, and a row is saved before the SMS goes out. Alternative: only the email row; but a customer of the counter has no email, and would get the SMS every minute. When the server stops between the row and the SMS, one SMS is lost. This is better than sending it twice (2026-12-17) | 8.7, 11 |
 
 ## 18. Open points
 

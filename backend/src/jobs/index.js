@@ -18,6 +18,8 @@ const { generateTrips } = require('../services/tripGeneration.service');
  * @param {ReturnType<import('../services/bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} needs.paymentService
  * @param {ReturnType<import('../services/refund.service').createRefundService>} needs.refundService
+ * @param {ReturnType<import('../services/seatNotice.service').createSeatNoticeService>} needs.seatNoticeService
+ * @param {ReturnType<import('../services/seatUpgrade.service').createSeatUpgradeService>} needs.seatUpgradeService
  * @param {ReturnType<import('../services/tripCancellation.service').createTripCancellationService>} needs.tripCancellationService
  * @param {ReturnType<import('../services/emailOutbox.service').createEmailOutboxService>} needs.emailOutboxService
  * @param {() => Date} needs.now
@@ -28,6 +30,7 @@ function createJobs({
   bookingLifecycle,
   paymentService,
   refundService,
+  seatNoticeService,
   seatUpgradeService,
   tripCancellationService,
   emailOutboxService,
@@ -65,6 +68,12 @@ function createJobs({
       name: 'pay refunds back',
       schedule: '* * * * *',
       run: () => refundService.payDue(),
+    },
+    {
+      // R8.6. Before the emails: it makes new ones.
+      name: 'tell standing passengers about free seats',
+      schedule: '* * * * *',
+      run: () => seatNoticeService.tellStanding(),
     },
     {
       name: 'send emails',

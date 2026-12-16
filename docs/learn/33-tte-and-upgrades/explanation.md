@@ -16,7 +16,7 @@ The TTE is the person who checks the tickets on the train. A standing passenger 
 
 Or he gives his NID and 50 taka to the TTE. The TTE searches for the NID, clicks "Find a free seat", chooses one, and confirms the cash.
 
-**What has changed (2026-12-16):** in the first version, the TTE pressed a button at every station, and a message went to all standing passengers. Sakib wanted the timetable to do it. So the button, its column in the database, and these messages are gone.
+**What has changed (2026-12-16):** in the first version, the TTE pressed a button at every station, and a message went to all standing passengers. Sakib wanted the timetable to do it. So the button and its column in the database are gone. The messages are back, but now a job sends them (section 5).
 
 ## 2. Where is the train? (`domain/trainPosition.js`)
 
@@ -96,13 +96,13 @@ If the lock was missing, the key of `SeatReservation` would still stop the secon
 
 | Line | Function | What it does |
 |---|---|---|
-| 67 | `listTrips` | the trains that run now, by the timetable |
-| 117 | `getTrip` | one train: position, coaches, standing passengers |
-| 146 | `getCoach` | every seat: who sits there, and from where it is free. NID and phone are hidden |
-| 229 | `findTickets` | search by PNR or NID, only on this train |
-| 262 | `listFreeSeats` | the seats for one standing passenger |
-| 288 | `sellUpgrade` | the change for cash |
-| 321 | `listCash` | the cash of this TTE today |
+| 63 | `listTrips` | the trains that run now, by the timetable |
+| 105 | `getTrip` | one train: position, coaches, standing passengers |
+| 134 | `getCoach` | every seat: who sits there, and from where it is free. NID and phone are hidden |
+| 217 | `findTickets` | search by PNR or NID, only on this train |
+| 250 | `listFreeSeats` | the seats for one standing passenger |
+| 276 | `sellUpgrade` | the change for cash |
+| 309 | `listCash` | the cash of this TTE today |
 
 **The TTE chooses KA-12, but somebody is faster.** The page shows the free seats without a lock, so the list can be old. `takeSeat` locks the coaches and looks **again**. If KA-12 is gone, the TTE reads "This seat is not free any more. Please choose another one." They have to give the cash back or take another seat.
 
@@ -111,6 +111,27 @@ If the lock was missing, the key of `SeatReservation` would still stop the secon
 **Email and SMS.** The email is a row in `EmailOutbox`, saved in the same transaction as the seat. So there is no email without a seat. The SMS goes out after the transaction. When it fails, the passenger still has the seat. Two equal messages of the payment company send only one SMS: `takeMoney` in `payment.service.js` says `true` only for the first one.
 
 **"Updates by itself":** `useLiveApi.js` asks the server again every 20 seconds, and when the TTE comes back to the tab.
+
+### The message "a seat is free" (`services/seatNotice.service.js`)
+
+A standing passenger should not look at the website all the time. So a job looks for them every minute.
+
+| Line | Function | What it does |
+|---|---|---|
+| 119 | `tellStanding` | the start: goes through all running trains |
+| 83 | `tellTrain` | one train: who stands, and who has not got the message yet? |
+| 67 | `tellPassenger` | is a seat free for this passenger? Then save the message and send the SMS |
+| 33 | `saveNotice` | one transaction: lock the booking, save the `SeatNotice` and the email |
+
+**Example:** at 15:00 train 703 leaves Chattogram. The job sees: next stop Feni, and KA-12 is free from Feni to Dhaka. Rahim gets an email and an SMS. At 15:01 the job runs again, but Rahim has a row in `SeatNotice`, so nothing happens. At the next stops, he gets no message either: **one for each journey**. First it was one for each stop, but on a train with many stops this is too much (Sakib, 2026-12-16).
+
+**Idempotent** means: run it twice, and the result is the same as once. The key of `SeatNotice` does it. `createMany` with `skipDuplicates` gives the count 1 only to the first one, and only the first one sends the SMS.
+
+**The row first, then the SMS.** If the server stops in between, one SMS is lost. The other way round, the passenger could get the same SMS again and again.
+
+**A late email is not sent.** When the mail server was down and the train is already further, `isStillNeeded` in `emailOutbox.service.js` stops the email.
+
+**It holds no seat.** Everybody who stands gets the message, and the first one who clicks gets the seat.
 
 ## 6. The payment (`services/payables.js`, line 40)
 
@@ -126,12 +147,15 @@ The payment code already knows many difficult cases: second clicks, lost message
 
 | New | Why |
 |---|---|
+| `SeatNotice` | this passenger has heard about a free seat. One row for each journey |
 | `SeatUpgrade` | one row for each try: HELD, DONE, EXPIRED or RELEASED |
 | `Payment.upgradeId` | empty: for the ticket. Else: for the change |
 
 **Two migrations.** `20261216180000_add_seat_upgrades` was already used and pushed, so nobody may change it any more. `20261217010000_move_trains_by_timetable` takes back what the timetable does now: two columns and one email type. PostgreSQL cannot remove a value from an enum. So the migration makes a new enum, moves the column to it, and deletes the old one.
 
 **A partial unique index** looks only at some rows: `UNIQUE (bookingId) WHERE status IN ('HELD', 'DONE')`. So a booking can have many old tries, but only one that counts.
+
+**A third migration:** `20261217020000_add_seat_notices` adds the table `SeatNotice`, the email type `SEAT_FREE`, and the stop in `EmailOutbox`. `20261217030000_one_seat_notice_per_journey` changes the keys to one message for each journey.
 
 ## 8. The website
 
@@ -166,14 +190,14 @@ The beginner version is in `beginner/seatUpgrade.service.beginner.js`. I tried i
 | File | What it checks |
 |---|---|
 | `backend/tests/unit/trainPosition.test.js` | 17 tests: position and seats, minute by minute, also over midnight |
-| `backend/tests/api/upgrade.test.js` | 39 tests with the real database: list, seat, price, NID, SMS, two people, online and cash, late money, roles |
+| `backend/tests/api/upgrade.test.js` | 48 tests with the real database: list, seat, price, NID, SMS, the messages about a free seat, two people, online and cash, late money, roles |
 | `backend/tests/integration/bookingRules.test.js` | the database refuses a second change, and a second payment |
 | `features/tte/tte.test.jsx`, `features/booking/UpgradePage.test.jsx` | 30 tests of the new pages |
 | `e2e/tests/tte.spec.js` | a real browser at 375 px: one passenger pays online, the other one shows the NID and pays the TTE |
 
 The tests of the button are gone, because the button is gone.
 
-**How a test finds a bug:** I planted 10 bugs in a copy of the code. One was "every message of the payment company sends an SMS". The first test did not find it, because its messages came one after the other. Now three come at the same moment, and the bug is found.
+**How a test finds a bug:** I planted 10 bugs in a copy of the code. One was "every message of the payment company sends an SMS". The first test did not find it, because its messages came one after the other. Now three come at the same moment, and the bug is found. For the messages about a free seat, I planted 6 more bugs, and all were found.
 
 ## 11. Security and performance
 

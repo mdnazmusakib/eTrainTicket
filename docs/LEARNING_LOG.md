@@ -405,6 +405,7 @@ Full explanation: [docs/learn/32-password-eye/explanation.md](learn/32-password-
 Full explanation: [docs/learn/33-tte-and-upgrades/explanation.md](learn/33-tte-and-upgrades/explanation.md)
 
 - **Calculate, do not save:** the timetable and the clock already say where a train is. A saved position must be moved by somebody, and can be wrong
+- **Idempotent job:** it runs every minute, but the key (one row for each booking) lets each message go out only once, also with two servers
 - **Day offset:** a stop at 00:30 on the next day is "30 minutes, day 1". Forget the day, and the night trains are wrong
 - **Say what you have chosen:** the TTE sends the seat, and the server checks it again after the lock
 - **Look again after the lock:** the second person waits, and then asks again which seat is free

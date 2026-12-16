@@ -585,6 +585,180 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     };
   }
 
+  describe('the message that a seat is free (R8.6)', () => {
+    const tell = () => services.seatNoticeService.tellStanding();
+    const readSms = () =>
+      prisma.smsLog.findMany({
+        orderBy: { id: 'asc' },
+        select: { userId: true, phone: true, text: true },
+      });
+    const seatMails = () =>
+      mails.filter(({ subject }) => subject.startsWith('A seat is free'));
+    const sendEmails = () => services.emailOutboxService.sendDue();
+
+    it('comes once for each journey, as email and SMS, when the train has left', async () => {
+      const id = await buyStanding(rahim);
+      setTime(BEFORE_START);
+      await tell();
+      expect(await readSms()).toEqual([]);
+
+      setTime('15:00');
+      await tell();
+      await tell();
+      await sendEmails();
+
+      expect(await readSms()).toEqual([
+        {
+          userId: rahim.id,
+          phone: rahim.phone,
+          text: expect.stringMatching(
+            /^eTrainTicket: A seat is free on .* \(703\) from Feni to Dhaka, .*My bookings.*TTE/,
+          ),
+        },
+      ]);
+      expect(seatMails()).toEqual([
+        expect.objectContaining({
+          to: rahim.email,
+          text: expect.stringContaining(`/bookings/${id}/upgrade`),
+        }),
+      ]);
+      expect(seatMails()[0].text).toContain('from Feni to Dhaka');
+
+      for (const later of ['16:20', ON_THE_WAY_TO_GUNABATI, '18:00']) {
+        setTime(later);
+        await tell();
+        await sendEmails();
+      }
+      expect(await readSms()).toHaveLength(1);
+      expect(seatMails()).toHaveLength(1);
+    });
+
+    it('waits while the train stands in a station', async () => {
+      await buyStanding(rahim);
+      setTime('16:20');
+      await tell();
+      expect(await readSms()).toEqual([]);
+
+      setTime(ON_THE_WAY_TO_GUNABATI);
+      await tell();
+
+      expect((await readSms())[0].text).toMatch(/from Gunabati to Dhaka/);
+    });
+
+    it('comes only once when two servers run the job together', async () => {
+      await buyStanding(rahim);
+      setTime(ON_THE_WAY_TO_FENI);
+
+      await Promise.all([tell(), tell(), tell()]);
+      await sendEmails();
+
+      expect(await readSms()).toHaveLength(1);
+      expect(seatMails()).toHaveLength(1);
+    });
+
+    it('is only an SMS for a customer of the counter, who can ask the TTE', async () => {
+      await sellStanding();
+      setTime(ON_THE_WAY_TO_FENI);
+
+      await tell();
+
+      const [sms, ...others] = await readSms();
+      expect(others).toEqual([]);
+      expect(sms).toMatchObject({ userId: null, phone: SALMA.phone });
+      expect(sms.text).toContain('Ask the TTE');
+      expect(sms.text).not.toContain('My bookings');
+      expect(
+        await prisma.emailOutbox.count({ where: { type: 'SEAT_FREE' } }),
+      ).toBe(0);
+    });
+
+    it('does not come without a free seat, but as soon as there is one', async () => {
+      await buySeat(asha, 1, { from: 'FNN' });
+      await buyStanding(rahim);
+      setTime(ON_THE_WAY_TO_FENI);
+      await tell();
+      expect(await readSms()).toEqual([]);
+
+      await prisma.seatReservation.deleteMany({
+        where: { bookingSeat: { booking: { userId: asha.id } } },
+      });
+      await tell();
+
+      expect(await readSms()).toHaveLength(1);
+    });
+
+    it('does not count the seats of an XTRA coach', async () => {
+      await buySeat(asha, 1, { from: 'FNN' });
+      await buyStanding(rahim);
+      const plan = await prisma.extraCoachPlan.create({
+        data: await extraPlan(),
+      });
+      const xtra = await prisma.coach.create({
+        data: {
+          tripId: trip.tripId,
+          classCode: 'SHOVAN',
+          code: 'XTRA-KA',
+          position: 90,
+          seatCount: 60,
+          planId: plan.id,
+        },
+      });
+      setTime(ON_THE_WAY_TO_FENI);
+      await tell();
+      const sms = await readSms();
+      await prisma.coach.delete({ where: { id: xtra.id } });
+      await prisma.extraCoachPlan.delete({ where: { id: plan.id } });
+
+      expect(sms).toEqual([]);
+    });
+
+    it('does not come to somebody who gets off at the next stop, or is not on the train', async () => {
+      await buyStanding(rahim, { to: 'FNN' });
+      await buyStanding(karim, { from: 'GNB' });
+      setTime(ON_THE_WAY_TO_FENI);
+
+      await tell();
+
+      expect(await readSms()).toEqual([]);
+    });
+
+    it('does not come while the passenger pays, or after the change', async () => {
+      const id = await buyStanding(rahim);
+      await prisma.coach.update({
+        where: { id: trip.coaches[0].id },
+        data: { seatCount: 3 },
+      });
+      setTime(ON_THE_WAY_TO_FENI);
+      await expectOk(take(id), 201);
+      await tell();
+      const whilePaying = await readSms();
+      await pay(`/bookings/${id}/upgrade`, rahim);
+      setTime(ON_THE_WAY_TO_GUNABATI);
+      await tell();
+      const after = await readSms();
+      await prisma.coach.update({
+        where: { id: trip.coaches[0].id },
+        data: { seatCount: 2 },
+      });
+
+      expect(whilePaying).toEqual([]);
+      expect(after.map(({ text }) => text)).toEqual([
+        expect.stringContaining('You have seat'),
+      ]);
+    });
+
+    it('is not sent late: a waiting email stops when the train is further', async () => {
+      await buyStanding(rahim);
+      setTime(ON_THE_WAY_TO_FENI);
+      await tell();
+      setTime(ON_THE_WAY_TO_GUNABATI);
+
+      await sendEmails();
+
+      expect(seatMails()).toEqual([]);
+    });
+  });
+
   describe('paying the TTE', () => {
     it('gives the seat, and counts the cash of this TTE today', async () => {
       const id = await sellStanding();

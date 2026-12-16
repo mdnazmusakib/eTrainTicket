@@ -33,6 +33,7 @@ const {
 } = require('./services/seatAvailability.service');
 const { createRefundService } = require('./services/refund.service');
 const { createSeatSale } = require('./services/seatSale.service');
+const { createSeatNoticeService } = require('./services/seatNotice.service');
 const { createSeatUpgradeService } = require('./services/seatUpgrade.service');
 const { createSeatMapService } = require('./services/seatMap.service');
 const { createTicketService } = require('./services/ticket.service');
@@ -215,6 +216,12 @@ function createServices({
     now,
   });
   const ticketService = createTicketService({ prisma, now });
+  const seatNoticeService = createSeatNoticeService({
+    prisma,
+    seatUpgradeService,
+    smsSender,
+    now,
+  });
   const emailOutboxService = createEmailOutboxService({
     prisma,
     emailSender,
@@ -246,6 +253,7 @@ function createServices({
     recentSearchService,
     refundService,
     seatMapService,
+    seatNoticeService,
     seatUpgradeService,
     ticketService,
     trainInfoService,
