@@ -26,16 +26,17 @@ function createApp({
   adminService,
   authService,
   bookingService,
-  emailOutboxService,
   feedbackService,
   paymentGateways,
   paymentService,
   profileService,
   rateLimiter,
   recentSearchService,
+  refundService,
   seatMapService,
   ticketService,
   trainInfoService,
+  tripCancellationService,
   tripSearchService,
   verificationService,
 }) {
@@ -55,12 +56,14 @@ function createApp({
   );
   app.use(
     '/api/admin',
-    createAdminRoutes({ authService, adminService, feedbackService }),
+    createAdminRoutes({
+      authService,
+      adminService,
+      feedbackService,
+      tripCancellationService,
+    }),
   );
-  app.use(
-    '/api',
-    createProfileRoutes({ authService, profileService, emailOutboxService }),
-  );
+  app.use('/api', createProfileRoutes({ authService, profileService }));
   app.use(
     '/api',
     createTravelRoutes({
@@ -85,6 +88,7 @@ function createApp({
       feedbackService,
       paymentService,
       rateLimiter,
+      refundService,
     }),
   );
 

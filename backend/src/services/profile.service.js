@@ -1,6 +1,6 @@
 const {
-  EMAIL_PAGE_DAYS,
   EMAILS_PER_PAGE,
+  MESSAGE_PAGE_DAYS,
   RATE_LIMITS,
 } = require('../config/business');
 const { ConflictError, WrongPasswordError } = require('../lib/errors');
@@ -185,14 +185,18 @@ function createProfileService({
     return session;
   }
 
+  /** Older messages stay in the database, but nobody sees them. */
+  const getOldestMoment = () =>
+    new Date(now().getTime() - MESSAGE_PAGE_DAYS * DAY_MS);
+
   /** @param {number} userId */
   function listSms(userId) {
-    return smsLogRepository.findNewestSms(prisma, userId);
+    return smsLogRepository.findNewestSms(prisma, userId, getOldestMoment());
   }
 
   /**
-   * The emails to this user from the last days, the newest first. Older ones stay
-   * in the database. A new email address changes nothing here: the list belongs to
+   * The emails that were sent to this user in the last days, the newest first. Like
+   * in a mailbox, waiting and failed ones are not here. A new email address changes nothing here: the list belongs to
    * the account.
    *
    * @param {number} userId
@@ -202,7 +206,7 @@ function createProfileService({
     // One more than we show: so we know if there are others.
     const rows = await emailLogRepository.findEmails(prisma, {
       userId,
-      newerThan: new Date(now().getTime() - EMAIL_PAGE_DAYS * DAY_MS),
+      newerThan: getOldestMoment(),
       afterId,
       limit: EMAILS_PER_PAGE + 1,
     });

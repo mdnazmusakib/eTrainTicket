@@ -137,9 +137,10 @@ Database    commits all or nothing
 | send emails | every minute | `emailOutbox.sendDue()` (R11) |
 | expire upgrade offers | every minute | `upgradeService.expireOffers()` |
 | generate trips | daily 03:00 Asia/Dhaka, and at every server start | `generateTrips(prisma, now)` (BR-13) |
-| settle refunds (simulated) | every 5 minutes | `refundService.advanceSimulated()` (BR-41) |
+| cancel the bookings of cancelled trips | every minute | `tripCancellationService.cancelBookings()` (R22.11) |
+| pay refunds back (simulated) | every minute | `refundService.payDue()` (BR-41) |
 
-  Built (`src/jobs/index.js`): expire holds and generate trips (P4), and ask for open payments (P5). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
+  Built (`src/jobs/index.js`): expire holds and generate trips (P4), ask for open payments (P5), send emails (P6), cancel the bookings of cancelled trips and pay refunds back (P7). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
 - **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11). The room `user:<userId>` comes with the upgrade offers (P8).
 - **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
 
@@ -190,7 +191,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Reference | `Station` | `code` unique, `nameEn`, `nameBn` | 225 rows from `stations.json` |
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
 | | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
-| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. Built: the first 3 columns; the others follow (AD-20) |
+| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `specialOccasion`, `cancelledAt`, `cancelReason`, `cancelledById`, `currentStopIndex` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. CHECK: a reason exactly when cancelled. Built: all but `currentStopIndex` (AD-20) |
 | | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
@@ -202,7 +203,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
 | | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
 | Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
-| | `Refund` | `paymentId` unique, `reason`, `amountPaisa` | BR-11, BR-41. P5 only saves full refunds. P7 adds the deduction, the status and the payout |
+| | `Refund` | `paymentId` unique, `reason`, `amountPaisa`, `deductionPaisa`, `status` (PENDING or PAID), `paidAt` | BR-11, BR-41. **CHECK: the refund is above 0, the deduction is not below 0, and PAID always has a `paidAt`** |
 | Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
 | | `EmailLog` | `userId`, `toEmail`, `subject`, `text`, `status` (SENT or FAILED), `createdAt` | what was really sent, for the page `/email` (AD-64). Codes are hidden in `text`. Index (`userId`, `id`) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
@@ -242,6 +243,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 | `Booking (userId, arrivalAt, id)` | "My bookings": upcoming and past, page by page (R21.3) |
 | `Booking (tripId, status)` | railway cancellation, TTE views |
 | `Payment (status, createdAt)` | polling job |
+| `Refund (status, createdAt)` | payout job: "not paid yet, and old enough" |
 | `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
 | primary key `Feedback (id)` | ADMIN feedback list, the newest first. Not every filter has an index: only the admin uses them |
 
@@ -402,7 +404,29 @@ The passenger is never charged without a seat. The database allows only one `PAI
 - **The deadline:** a hold lasts 8 minutes. Starting the payment moves `expiresAt` 2 minutes later, once (BR-09, corrected 2026-12-15). So a seat is never blocked for more than 10 minutes. A second try does not give more time.
 - **Idempotency (AD-50):** the key is a column of `Payment`, unique for each booking. The saved payment is the saved answer. Two tabs with two keys get the same open payment.
 - **Waiting time (BR-32):** `domain/holdWait.js` gets the old bookings of a user on one trip, and says until when the user must wait. Nothing is counted in a table of its own (AD-53).
-- **Refunds:** refund amounts come from `domain/refundPolicy.js` (slabs as a data table, boundary = cheaper slab, BR-38). Settlement is simulated behind `refundSettlementAdapter` (BR-41), so a real refund API can be added later.
+- **Refunds:** refund amounts come from `domain/refundPolicy.js` (slabs as a data table, boundary = cheaper slab, BR-38). The payout is simulated in `adapters/refund/simulatedRefund.js` (BR-41), so a real refund API can be added later.
+
+  **Cancel a ticket (R22.12, P7 part 1).** `GET /api/bookings/:id` has `cancellation`: the amount now, or why it is not possible. Then two steps:
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as API
+    participant D as Database
+    participant J as Job (every minute)
+    U->>A: POST /bookings/9/cancel/code
+    A->>D: save the hash of a code for ticket 9
+    A-->>U: simulated SMS with the code and the amount
+    U->>A: POST /bookings/9/cancel { code, refundPaisa }
+    Note over A,D: one transaction, or nothing
+    A->>D: check the code, lock the booking, calculate again
+    A->>D: CANCELLED, seats + quota + daily count back
+    A->>D: Refund PENDING, email saved
+    A-->>U: "Your refund is on its way"
+    J->>D: refunds older than 10 minutes
+    J->>J: payBack(refundId) to the company (simulated)
+    J->>D: Refund PAID, email saved
+```
 - **Counter sales (BR-06):** the counter service reuses the same guards in one transaction and creates the booking directly as CONFIRMED with `channel = COUNTER` and a cash `Payment`. No gateway.
 
 ## 11. Notification architecture
@@ -415,7 +439,7 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
    Both are built (P6). The feedback email waits for days, so `isStillNeeded()` looks at the booking again when its time has come: a cancelled or already rated journey gets no email, and the row becomes CANCELLED (AD-62). When a user changes the email address, the waiting rows change too. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (5 more times). `takeDueEmail()` takes one row with `FOR UPDATE SKIP LOCKED` and saves the time of the next try **before** it sends. So two servers never send the same email, and after a crash it is tried again (AD-58).
    This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
-   **One way out (AD-64).** Every email goes through `emailSender.send()`, also codes and notices that are sent at once. It calls the email adapter, and then saves a copy in `EmailLog`. `GET /api/emails` shows users their own emails from the last 3 days, and `GET /api/emails/waiting` shows what is still in the outbox.
+   **One way out (AD-64).** Every email goes through `emailSender.send()`, also codes and notices that are sent at once. It calls the email adapter, and then saves a copy in `EmailLog`. `GET /api/emails` shows users their own sent emails from the last 3 days. Emails that wait or have failed are not shown (Sakib, 2026-12-16).
 3. **SMS (simulated, BR-01).** `smsSender.send()` writes to `SmsLog`. Each logged-in user reads their own messages with `GET /api/sms`, also in the demo (AD-25).
 
 **Ratings (BR-27):** saving feedback with stars and updating `TrainRating.starsSum / ratingCount` happen in one transaction (`feedback.service.js`). The rating is **never cached** (AD-63): search and train page read it new for each request, with one question for all trains, so the next request shows the new average (R11.6).
@@ -538,7 +562,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
-| AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
+| AD-20 | Tables and columns are added with the feature that uses them. `Trip.currentStopIndex`, `Coach.isExtra` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14; list updated 2026-12-16) | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
 | AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
@@ -584,6 +608,12 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-63 | Ratings are not cached. Alternative: cache them and delete the entry after each new rating; but a search result has many trains, and a failed delete would show an old rating. The read is one small question by primary key (2026-12-16) | 11, 15 |
 | AD-64 | A copy of each sent email is in its own table `EmailLog`, without the verification codes. Alternative: use `EmailOutbox` for all emails; but its rows wait for a job and belong to a booking, and a code email has no booking and must go out at once (2026-12-16) | 11 |
 | AD-65 | Longer time limits for the tests: website 30 s, server 60 s, browser 20 s for one check and 120 s for a test. Passwords keep bcrypt cost 12, also in the tests. Alternative: a lower cost in tests; but then the tests do not check what runs in production (2026-12-16) | 12 |
+| AD-66 | The limits of the refund are rows in `REFUND_SLABS` (`business.js`), and `refundPolicy.js` finds the first row that fits. Alternatives: `if/else` for each limit (a new price list changes logic), or a Strategy class for each limit (4 classes with the same formula) (2026-12-16) | 10, 16 |
+| AD-67 | The page sends the amount that the user has seen, and the server compares it with its own. When it is different, nothing is cancelled. The server never pays the amount from the page. Alternative: calculate only on the server; but then the user can get less than the page has said (2026-12-16) | 10 |
+| AD-68 | Payout: first `payBack` at the company, then PAID in our database. When the server stops in between, the next run asks again with the same refund number. Alternative: first PAID; but then the money can be lost without a trace (2026-12-16) | 10 |
+| AD-69 | `Payment.status` stays PAID after a cancellation. The payment did happen, and `Refund` says what went back. Alternative: REFUNDED; but this means a payment that never became a ticket (2026-12-16) | 7.1 |
+| AD-70 | The railway cancels a trip in two steps: first `Trip.cancelledAt` in one UPDATE, then every booking in its own transaction, and a job finishes what is left. A hold and a payment read the trip with `FOR SHARE`, so no ticket is sold during the first step; buyers do not wait for each other. Alternative: one big transaction; but it locks hundreds of rows, and one problem stops everybody (2026-12-16) | 10 |
+| AD-71 | If a trip is cancelled is never cached: the search asks the database each time, with one small query for all trains. Alternative: delete the cache entries; but one trip is in the searches of many pairs of stations (2026-12-16) | 10 |
 
 ## 18. Open points
 

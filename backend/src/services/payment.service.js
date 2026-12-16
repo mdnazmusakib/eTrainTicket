@@ -19,6 +19,8 @@ const {
 } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
+const refundRepository = require('../repositories/refund.repository');
+const tripRepository = require('../repositories/trip.repository');
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -33,11 +35,22 @@ const PAGE_WAIT = { tries: 44, pauseMs: 250 };
 /** This money is already counted. FAILED is not here: money may still come. */
 const hasMoney = ({ status }) => ['PAID', 'REFUNDED'].includes(status);
 
-/** Bookings that cannot take money any more -> why it goes back. */
-const REFUND_REASONS = Object.freeze({
-  CONFIRMED: 'SECOND_PAYMENT',
-  CANCELLED: 'RELEASED',
-});
+/**
+ * Why a booking cannot take money any more, or undefined.
+ *
+ * @param {LockedBooking} booking
+ * @param {boolean} isTripCancelled
+ */
+function getRefundReason({ status, pnr }, isTripCancelled) {
+  // It was paid before, also when the ticket is cancelled now.
+  if (pnr) {
+    return 'SECOND_PAYMENT';
+  }
+  if (isTripCancelled) {
+    return 'CANCELLED_BY_RAILWAY';
+  }
+  return status === 'CANCELLED' ? 'RELEASED' : undefined;
+}
 
 const addMinutes = (date, minutes) =>
   new Date(date.getTime() + minutes * MINUTE_MS);
@@ -373,7 +386,11 @@ function createPaymentService({
       if (hasMoney(fresh)) {
         return;
       }
-      const reason = REFUND_REASONS[booking.status] ?? refundReason;
+      const isTripCancelled = await tripRepository.lockAndCheckCancelled(
+        tx,
+        booking.tripId,
+      );
+      const reason = getRefundReason(booking, isTripCancelled) ?? refundReason;
       const finishedAt = now();
 
       if (!reason) {
@@ -385,7 +402,7 @@ function createPaymentService({
         finishedAt,
       });
       if (reason) {
-        await paymentRepository.insertRefund(tx, {
+        await refundRepository.insertRefund(tx, {
           paymentId: payment.id,
           reason,
           amountPaisa: payment.amountPaisa,

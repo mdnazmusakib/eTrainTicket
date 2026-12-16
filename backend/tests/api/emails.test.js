@@ -52,8 +52,6 @@ describe('emails of a user', () => {
     expect({ status, error: body.error }).toEqual({ status: 200 });
     return body;
   };
-  const listWaiting = async (user = rahim) =>
-    (await call('get', '/emails/waiting', user)).body.emails;
   const breakMailServer = () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.spyOn(mailer, 'send').mockRejectedValue(new Error('server is down'));
@@ -138,7 +136,6 @@ describe('emails of a user', () => {
           toEmail: rahim.email,
           subject: mails[0].subject,
           text: mails[0].text,
-          status: 'SENT',
           createdAt: currentTime.toISOString(),
         },
       ],
@@ -166,7 +163,7 @@ describe('emails of a user', () => {
     expect(Object.keys(mails[0]).sort()).toEqual(['subject', 'text', 'to']);
   });
 
-  it('has a code email that could not be sent, also without the code', async () => {
+  it('does not show a code email that could not be sent, and saves it without the code', async () => {
     await prisma.user.update({
       where: { id: rahim.id },
       data: { isVerified: false },
@@ -177,29 +174,26 @@ describe('emails of a user', () => {
 
     expect(response.status).toBe(503);
     const code = mailer.send.mock.calls[0][0].text.match(/\b\d{6}\b/)[0];
-    const { emails } = await list();
-    expect(emails).toMatchObject([{ status: 'FAILED' }]);
-    expect(emails[0].text).not.toContain(code);
+    expect((await list()).emails).toEqual([]);
+    const saved = await prisma.emailLog.findMany();
+    expect(saved).toMatchObject([{ status: 'FAILED' }]);
+    expect(saved[0].text).not.toContain(code);
   });
 
-  describe('when the mail server is down', () => {
-    it('shows a ticket email as waiting, and as failed after the last try', async () => {
-      await buy();
-      breakMailServer();
+  it('never shows an email that could not be sent (Sakib, 2026-12-16)', async () => {
+    await buy();
+    breakMailServer();
 
-      for (const minutes of [0, ...EMAIL_RETRY_MINUTES]) {
-        // Not one row for each try.
-        expect((await list()).emails).toEqual([]);
-        expect(await listWaiting()).toHaveLength(2);
-        waitMs(minutes * MINUTE);
-        await services.emailOutboxService.sendDue();
-      }
+    for (const minutes of [0, ...EMAIL_RETRY_MINUTES]) {
+      waitMs(minutes * MINUTE);
+      await services.emailOutboxService.sendDue();
+      expect((await list()).emails).toEqual([]);
+    }
 
-      expect((await list()).emails).toMatchObject([
-        { status: 'FAILED', subject: expect.stringMatching(/^Your ticket/) },
-      ]);
-      expect(await listWaiting()).toHaveLength(1);
-    });
+    // Only for us: one row, and not one for each try.
+    expect(await prisma.emailLog.findMany()).toMatchObject([
+      { status: 'FAILED', subject: expect.stringMatching(/^Your ticket/) },
+    ]);
   });
 
   it('never sends an email twice when it cannot be saved', async () => {
@@ -217,48 +211,18 @@ describe('emails of a user', () => {
     expect(mails).toHaveLength(1);
   });
 
-  describe('emails that go out later', () => {
-    it('has the question after the journey, with its time', async () => {
-      const booking = await buy();
-      await services.emailOutboxService.sendDue();
+  it('shows the question after the journey only when it was sent', async () => {
+    const { arrivalAt } = await buy();
+    await services.emailOutboxService.sendDue();
+    const subjectsOf = async () =>
+      (await list()).emails.map(({ subject }) => subject);
+    expect(await subjectsOf()).toEqual([expect.stringMatching(/^Your ticket/)]);
+    expect((await call('get', '/emails/waiting', rahim)).status).toBe(404);
 
-      const waiting = await listWaiting();
+    currentTime = new Date(arrivalAt.getTime() + 60 * MINUTE);
+    await services.emailOutboxService.sendDue();
 
-      expect(waiting).toEqual([
-        {
-          id: expect.any(Number),
-          toEmail: rahim.email,
-          subject: expect.stringMatching(/^How was your journey\? .*\(703\)$/),
-          sendAfter: new Date(
-            booking.arrivalAt.getTime() + 60 * MINUTE,
-          ).toISOString(),
-        },
-      ]);
-      expect(await listWaiting(karim)).toEqual([]);
-    });
-
-    it('does not promise an email for a cancelled or a rated journey', async () => {
-      const { id, arrivalAt } = await buy();
-      await services.emailOutboxService.sendDue();
-      await prisma.booking.update({
-        where: { id },
-        data: { status: 'CANCELLED' },
-      });
-      expect(await listWaiting()).toEqual([]);
-      await prisma.booking.update({
-        where: { id },
-        data: { status: 'CONFIRMED' },
-      });
-      expect(await listWaiting()).toHaveLength(1);
-
-      currentTime = arrivalAt;
-      const rated = await call('post', `/bookings/${id}/feedback`, rahim).send({
-        stars: 5,
-      });
-
-      expect(rated.status).toBe(201);
-      expect(await listWaiting()).toEqual([]);
-    });
+    expect((await subjectsOf())[0]).toMatch(/^How was your journey\?/);
   });
 
   describe('only the own emails', () => {

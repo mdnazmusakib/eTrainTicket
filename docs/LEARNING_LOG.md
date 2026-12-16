@@ -323,3 +323,25 @@ Full explanation: [docs/learn/25-stable-tests/explanation.md](learn/25-stable-te
 - **Test isolation:** each test must clean up, also an open request, or it breaks the next test
 - **Random order (`jest --randomize`):** finds tests that depend on each other
 - **Fixed date in a test:** also give the test a fixed clock, or it fails when the day is over
+
+## Task 26 (2026-12-16): cancel a ticket and get the money back (P7 part 1)
+
+Full explanation: [docs/learn/26-cancellation/explanation.md](learn/26-cancellation/explanation.md)
+
+- **Rules as data:** the refund limits are a table. A loop finds the row, so a new price list changes no logic
+- **Edge of a limit:** test exactly 48 hours, and 1 millisecond less. Most mistakes are there
+- **Check again after the lock:** between "look" and "do", the time or another click can change everything
+- **The amount from the page is only compared, never paid:** the server calculates it itself
+- **Idempotent payout:** the same refund number twice is one payment. So "try again" is safe
+- **Order with an outside service:** first the company, then our database. Decide which mistake is less bad
+- **Simulation behind an adapter:** a real refund API later changes one file
+
+## Task 27 (2026-12-16): the railway cancels a train (P7 part 2)
+
+Full explanation: [docs/learn/27-trip-cancellation/explanation.md](learn/27-trip-cancellation/explanation.md)
+
+- **Mark first, then work:** one small change stops the sale at once. The long work comes after it
+- **Job that finishes the work:** it looks for what is left, so a stopped server forgets nobody
+- **`FOR SHARE` and `FOR UPDATE`:** many readers can hold the first lock together, but a writer must wait for all of them
+- **Question inside the UPDATE (`WHERE cancelledAt IS NULL`):** of two clicks, only one changes something
+- **Do not cache what must be true now:** the list of trains may be 1 minute old, "cancelled" may not

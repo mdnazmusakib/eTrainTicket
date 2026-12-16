@@ -206,6 +206,7 @@ describe('stations, trains and trip search', () => {
         // 07:00 in Dhaka
         departureAt: '2026-12-15T01:00:00.000Z',
         arrivalAt: expect.any(String),
+        isCancelled: false,
         classes: expect.any(Array),
       });
       expect(classOf(body.trips[1], 'SHOVAN')).toEqual({
@@ -392,10 +393,17 @@ describe('stations, trains and trip search', () => {
       const findMany = jest.spyOn(prisma.trip, 'findMany');
       await search('CGP', 'DAC', TOMORROW);
       await search('CGP', 'DAC', TOMORROW);
-      const calls = findMany.mock.calls.length;
+      const questions = findMany.mock.calls.map(([{ where }]) => where);
       findMany.mockRestore();
 
-      expect(calls).toBe(1);
+      // The trains of the day: only once.
+      expect(questions.filter((where) => 'serviceDate' in where)).toHaveLength(
+        1,
+      );
+      // What the railway has cancelled: each time, so nobody sees old news.
+      expect(questions.filter((where) => 'cancelledAt' in where)).toHaveLength(
+        2,
+      );
     });
 
     it('never saves the time, so a saved search still closes', async () => {

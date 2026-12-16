@@ -1,3 +1,4 @@
+const { createSimulatedRefund } = require('./adapters/refund/simulatedRefund');
 const { createEventBus } = require('./events/eventBus');
 const { createCache } = require('./lib/cache');
 const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
@@ -22,9 +23,13 @@ const {
 const {
   createSeatAvailabilityService,
 } = require('./services/seatAvailability.service');
+const { createRefundService } = require('./services/refund.service');
 const { createSeatMapService } = require('./services/seatMap.service');
 const { createTicketService } = require('./services/ticket.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
+const {
+  createTripCancellationService,
+} = require('./services/tripCancellation.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
   createVerificationService,
@@ -43,6 +48,7 @@ const {
  * @param {import('./lib/cache').CacheStore} needs.cacheStore keeps answers that are used often
  * @param {import('./lib/seatLock').LockStore} needs.lockStore keeps the short seat locks
  * @param {ReturnType<import('./adapters/payment/createPaymentGateways').createPaymentGateways>} needs.paymentGateways the payment companies
+ * @param {ReturnType<typeof createSimulatedRefund>} [needs.refundGateway] sends money back
  * @param {string} needs.websiteUrl for links in emails
  * @param {() => Date} [needs.now]
  */
@@ -54,11 +60,13 @@ function createServices({
   cacheStore,
   lockStore,
   paymentGateways,
+  refundGateway = createSimulatedRefund(),
   websiteUrl,
   now = () => new Date(),
 }) {
   const events = createEventBus();
   const emailSender = createEmailSender({ prisma, mailer, now });
+  const smsSender = createSmsSender({ prisma, now });
   const rateLimiter = createRateLimiter({
     store: windowStore,
     fallbackStore: createMemoryWindowStore(),
@@ -85,7 +93,7 @@ function createServices({
   const profileService = createProfileService({
     prisma,
     emailSender,
-    smsSender: createSmsSender({ prisma, now }),
+    smsSender,
     rateLimiter,
     oneTimeCodeService,
     authService,
@@ -134,6 +142,22 @@ function createServices({
     rateLimiter,
     now,
   });
+  const refundService = createRefundService({
+    prisma,
+    bookingLifecycle,
+    oneTimeCodeService,
+    smsSender,
+    refundGateway,
+    events,
+    now,
+  });
+  const tripCancellationService = createTripCancellationService({
+    prisma,
+    bookingLifecycle,
+    smsSender,
+    events,
+    now,
+  });
   const seatMapService = createSeatMapService({
     prisma,
     bookingLifecycle,
@@ -162,9 +186,11 @@ function createServices({
     profileService,
     rateLimiter,
     recentSearchService,
+    refundService,
     seatMapService,
     ticketService,
     trainInfoService,
+    tripCancellationService,
     tripSearchService,
     verificationService,
   };

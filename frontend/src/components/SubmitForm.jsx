@@ -1,3 +1,10 @@
+/** How the button looks. danger = nobody can undo it, quiet = the less important one. */
+const LOOKS = {
+  normal: 'bg-emerald-800 text-white hover:bg-emerald-900',
+  danger: 'bg-red-700 text-white hover:bg-red-800',
+  quiet: 'border border-slate-400 bg-white text-slate-900 hover:bg-slate-50',
+};
+
 /**
  * A form with its fields, a button and the result.
  *
@@ -5,9 +12,16 @@
  * @param {ReturnType<typeof import('../hooks/useSubmit').useSubmit>} props.form
  * @param {string} props.button
  * @param {string} [props.doneText] - Shown after success.
- * @param {import('react').ReactNode} props.children - The fields.
+ * @param {keyof typeof LOOKS} [props.look]
+ * @param {import('react').ReactNode} [props.children] - The fields.
  */
-export default function SubmitForm({ form, button, doneText, children }) {
+export default function SubmitForm({
+  form,
+  button,
+  doneText,
+  look = 'normal',
+  children,
+}) {
   return (
     <form onSubmit={form.handleSubmit}>
       {children}
@@ -24,7 +38,7 @@ export default function SubmitForm({ form, button, doneText, children }) {
       )}
       <button
         disabled={form.isSending}
-        className="mt-6 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900 disabled:cursor-default disabled:bg-slate-500"
+        className={`mt-6 min-h-11 w-full cursor-pointer rounded-md px-4 py-2 font-medium disabled:cursor-default disabled:bg-slate-500 disabled:text-white ${LOOKS[look]}`}
       >
         {form.isSending ? 'Please wait...' : button}
       </button>

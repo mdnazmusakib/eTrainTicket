@@ -13,6 +13,7 @@ const { calculateFare } = require('../domain/fare');
 const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
+const { getCancellation } = require('../domain/refundPolicy');
 const { calculateQuotas } = require('../domain/quota');
 const { getSalesPhase } = require('../domain/salesWindow');
 const { formatSeatLabel } = require('../domain/seatLayouts');
@@ -35,6 +36,7 @@ const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 10_000 };
 const NOT_ON_SALE = {
   NOT_OPEN: 'Tickets for this train are not on sale yet.',
   CLOSED: 'Online sales for this train have ended.',
+  CANCELLED: 'The railway has cancelled this train.',
 };
 
 /**
@@ -89,7 +91,8 @@ function createBookingService({
       payment: booking.payments.at(-1)?.status ?? null,
       paymentProvider: booking.payments.at(-1)?.provider ?? null,
       refunds: booking.payments.flatMap(({ refund }) => refund ?? []),
-      trip: { id: trip.id, train },
+      // cancelReason: why the railway has cancelled the trip, or null (R22.11).
+      trip: { id: trip.id, train, cancelReason: trip.cancelReason },
       class: classCode,
       from: from.code,
       to: to.code,
@@ -105,6 +108,16 @@ function createBookingService({
         phase: getFeedbackPhase(booking, now()),
         stars: booking.feedback?.stars ?? null,
       },
+      // If the user can cancel this ticket now, and what goes back (R22).
+      cancellation:
+        status === 'CONFIRMED'
+          ? {
+              ...getCancellation(booking, now()),
+              // The times of the rules count until this moment.
+              trainFrom: trip.train.stops[0].station.code,
+              trainDepartureAt: trip.departureAt,
+            }
+          : null,
     };
   }
 
@@ -114,7 +127,11 @@ function createBookingService({
    */
   function checkSale(trip, { departureAt, stopKms, toIndex }) {
     const phase = getSalesPhase(
-      { departureAt: trip.departureAt, boardingAt: departureAt },
+      {
+        departureAt: trip.departureAt,
+        boardingAt: departureAt,
+        isCancelled: trip.cancelledAt !== null,
+      },
       now(),
     );
     if (NOT_ON_SALE[phase]) {
@@ -221,7 +238,7 @@ function createBookingService({
 
   /**
    * The steps of one hold in one transaction: an error in any step takes back all
-   * steps before it. The locks always come in the same order: user, coaches,
+   * steps before it. The locks always come in the same order: user, trip, coaches,
    * ticket count, quota.
    *
    * @param {import('@prisma/client').Prisma.TransactionClient} tx
@@ -258,6 +275,10 @@ function createBookingService({
       );
     }
 
+    // Asked again: the admin may have cancelled the trip since planHold.
+    if (await tripRepository.lockAndCheckCancelled(tx, tripId)) {
+      throw new ConflictError('SALE_CANCELLED', NOT_ON_SALE.CANCELLED);
+    }
     await bookingRepository.lockCoaches(
       tx,
       seats.map(({ coachId }) => coachId),

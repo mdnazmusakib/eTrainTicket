@@ -1,4 +1,8 @@
-const { CODE_MINUTES, FEEDBACK_DAYS } = require('../config/business');
+const {
+  CODE_MINUTES,
+  FEEDBACK_DAYS,
+  REFUND_PAYOUT_MINUTES,
+} = require('../config/business');
 
 const FOOTER =
   'This is a learning project, not an official Bangladesh Railway service.';
@@ -28,9 +32,27 @@ function codeEmail({ code }) {
   };
 }
 
+/** @param {number} paisa @returns {string} for example "BDT 1,200" or "BDT 315.90" */
+function formatTaka(paisa) {
+  return `BDT ${(paisa / 100).toLocaleString('en', {
+    minimumFractionDigits: paisa % 100 ? 2 : 0,
+  })}`;
+}
+
 /** @param {{ code: string }} input */
 function codeSms({ code }) {
   return `eTrainTicket: your code is ${code}. It works for ${CODE_MINUTES} minutes.`;
+}
+
+/**
+ * WHY with the train and the money: the user must see what this code does, before
+ * somebody talks them into sharing it.
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { code: string, refundPaisa: number }} input
+ */
+function cancelSms({ code, train, seats, refundPaisa }) {
+  const labels = seats.map(({ label }) => label).join(', ');
+  return `eTrainTicket: ${code} is your code to CANCEL your ticket for ${train.nameEn} (${train.number}), ${labels}. You get back ${formatTaka(refundPaisa)}. It works for ${CODE_MINUTES} minutes. Never share it.`;
 }
 
 /**
@@ -92,7 +114,7 @@ function ticketEmail({
         `From: ${from.nameEn}, ${MOMENT_FORMAT.format(departureAt)}`,
         `To: ${to.nameEn}, ${MOMENT_FORMAT.format(arrivalAt)}`,
         `Seats: ${seats.map(({ label }) => label).join(', ')}`,
-        `Paid: BDT ${(totalPaisa / 100).toLocaleString('en')}`,
+        `Paid: ${formatTaka(totalPaisa)}`,
       ].join('\n'),
       `Open or print your ticket: ${ticketUrl}`,
       'Show your PNR only to people who must check your ticket.',
@@ -119,10 +141,99 @@ function feedbackEmail({ name, train, from, to, departureAt, feedbackUrl }) {
   };
 }
 
+const writeJourney = ({ train, from, to, departureAt }) =>
+  `${train.nameEn} (${train.number}) from ${from.nameEn} to ${to.nameEn} on ${MOMENT_FORMAT.format(departureAt)}`;
+
+/**
+ * The email after a ticket was cancelled (R22.12).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, refund: { amountPaisa: number, deductionPaisa: number }, bookingUrl: string }} input
+ */
+function cancelledEmail({ name, refund, bookingUrl, ...journey }) {
+  const { seats, train } = journey;
+  const addUp = (key) => seats.reduce((total, seat) => total + seat[key], 0);
+
+  return {
+    subject: `Your ticket is cancelled: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `You have cancelled your ticket for ${writeJourney(journey)}. It is not valid any more.`,
+      [
+        `Seats: ${seats.map(({ label }) => label).join(', ')}`,
+        `Paid: ${formatTaka(addUp('farePaisa'))}`,
+        `Deduction: ${formatTaka(refund.deductionPaisa)}`,
+        `Service charge, not refundable: ${formatTaka(addUp('serviceChargePaisa'))}`,
+        `You get back: ${formatTaka(refund.amountPaisa)}`,
+      ].join('\n'),
+      `The money goes back the same way that you paid. In real life, this takes up to 8 working days. In this simulation, it takes about ${REFUND_PAYOUT_MINUTES} minutes. See your refund: ${bookingUrl}`,
+      'If this was not you, please change your password.',
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * The SMS when the railway cancels a trip (R22.11).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { refundPaisa: number, reason: string }} input
+ */
+function tripCancelledSms({ train, departureAt, refundPaisa, reason }) {
+  return `eTrainTicket: The railway has cancelled ${train.nameEn} (${train.number}) on ${MOMENT_FORMAT.format(departureAt)}. Reason: ${reason}. You get all your money back: ${formatTaka(refundPaisa)}. You do not need to do anything.`;
+}
+
+/**
+ * The email when the railway cancels a trip (R22.11).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, refundPaisa: number, reason: string, bookingUrl: string }} input
+ */
+function tripCancelledEmail({
+  name,
+  refundPaisa,
+  reason,
+  bookingUrl,
+  ...journey
+}) {
+  const { train } = journey;
+
+  return {
+    subject: `Your train is cancelled: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `We are sorry. The railway has cancelled ${writeJourney(journey)}. Your ticket is not valid any more.`,
+      `Reason: ${reason}`,
+      `You get everything back, also the service charge: ${formatTaka(refundPaisa)}. You do not need to do anything.`,
+      `The money goes back the same way that you paid. In real life, this takes up to 8 working days. In this simulation, it takes about ${REFUND_PAYOUT_MINUTES} minutes. See your refund: ${bookingUrl}`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * The email after the money went back (R22.12).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, amountPaisa: number, bookingUrl: string }} input
+ */
+function refundPaidEmail({ name, amountPaisa, bookingUrl, ...journey }) {
+  return {
+    subject: `Your refund is paid: ${formatTaka(amountPaisa)}`,
+    text: [
+      `Hello ${name},`,
+      `We have sent ${formatTaka(amountPaisa)} back to you. It belongs to your booking for ${writeJourney(journey)}.`,
+      `This is a simulation, so no real money moves. See your refund: ${bookingUrl}`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
 module.exports = {
+  cancelSms,
+  cancelledEmail,
   changeEmail,
   codeEmail,
   codeSms,
   feedbackEmail,
+  refundPaidEmail,
   ticketEmail,
+  tripCancelledEmail,
+  tripCancelledSms,
 };

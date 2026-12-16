@@ -22,16 +22,14 @@ const createEmail = (changes) => ({
   toEmail: 'rahim@example.com',
   subject: 'Your ticket: Subarna Express (701)',
   text: 'Hello Rahim,\n\nOpen it: http://localhost:5173/bookings/9/ticket\n\nBye',
-  status: 'SENT',
   createdAt: '2026-12-14T20:30:00.000Z',
   ...changes,
 });
 
-/** Opens the page. "waiting" and "emails" are the answers of the backend. */
-async function openEmails({ emails = [], waiting = [], ...routes }) {
+/** Opens the page. "emails" is the answer of the backend. */
+async function openEmails({ emails = [], ...routes }) {
   open('/email', {
     ...asUser(RAHIM),
-    'GET /emails/waiting': () => [200, { emails: waiting }],
     'GET /emails?': () => [200, { emails, hasMore: false }],
     ...routes,
   });
@@ -79,33 +77,6 @@ describe('EmailPage', () => {
     expect(row.queryByRole('link')).toBeNull();
   });
 
-  it('says when an email could not be sent', async () => {
-    await openEmails({ emails: [createEmail({ status: 'FAILED' })] });
-
-    expect(await screen.findByText('Could not be sent')).toBeVisible();
-  });
-
-  it('shows what goes out later', async () => {
-    await openEmails({
-      waiting: [
-        {
-          id: 5,
-          toEmail: 'rahim@example.com',
-          subject: 'How was your journey?',
-          sendAfter: '2026-12-20T06:10:00.000Z',
-        },
-      ],
-    });
-
-    const part = within(
-      await screen.findByRole('region', { name: 'Not sent yet' }),
-    );
-    expect(part.getByText('How was your journey?')).toBeVisible();
-    expect(
-      part.getByText('Goes to rahim@example.com, 20 Dec 2026, 12:10'),
-    ).toBeVisible();
-  });
-
   it('says when there is nothing', async () => {
     await openEmails({});
 
@@ -115,7 +86,7 @@ describe('EmailPage', () => {
     expect(
       await screen.findByText('No emails in the last 3 days.'),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Not sent yet' })).toBeNull();
+    expect(screen.queryByText(/Not sent yet/)).toBeNull();
   });
 
   it('shows older emails below, and moves the focus to them', async () => {
@@ -145,7 +116,6 @@ describe('EmailPage', () => {
   it('is in the menu of every user', async () => {
     open('/', {
       ...asUser(RAHIM),
-      'GET /emails/waiting': () => [200, { emails: [] }],
       'GET /emails?': () => [200, { emails: [], hasMore: false }],
     });
     await screen.findByRole('link', { name: 'Emails' });

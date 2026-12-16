@@ -13,7 +13,12 @@ function insertEmail(db, data) {
 function findEmails(db, { userId, newerThan, afterId, limit }) {
   return db.emailLog.findMany({
     // For Prisma, undefined means "no condition".
-    where: { userId, createdAt: { gt: newerThan }, id: { lt: afterId } },
+    where: {
+      userId,
+      status: 'SENT',
+      createdAt: { gt: newerThan },
+      id: { lt: afterId },
+    },
     orderBy: { id: 'desc' },
     take: limit,
     select: {
@@ -21,7 +26,6 @@ function findEmails(db, { userId, newerThan, afterId, limit }) {
       toEmail: true,
       subject: true,
       text: true,
-      status: true,
       createdAt: true,
     },
   });

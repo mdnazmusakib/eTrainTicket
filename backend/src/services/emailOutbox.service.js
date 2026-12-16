@@ -1,7 +1,13 @@
 const { EMAIL_RETRY_MINUTES } = require('../config/business');
 const { describeBooking } = require('../domain/bookingDetails');
 const { getFeedbackPhase } = require('../domain/feedback');
-const { feedbackEmail, ticketEmail } = require('../lib/messages');
+const {
+  cancelledEmail,
+  feedbackEmail,
+  refundPaidEmail,
+  ticketEmail,
+  tripCancelledEmail,
+} = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 
@@ -12,6 +18,9 @@ const MAX_EMAILS_PER_RUN = 50;
 
 /** Error texts can be very long. */
 const MAX_ERROR_LENGTH = 300;
+
+const getRefunds = ({ payments }) =>
+  payments.flatMap(({ refund }) => refund ?? []);
 
 /**
  * Creates the service that sends the saved emails (R11, AD-13).
@@ -38,14 +47,49 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
         name: booking.user.name,
         feedbackUrl: `${websiteUrl}/bookings/${booking.id}/feedback`,
       }),
+    TICKET_CANCELLED: (booking) =>
+      cancelledEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        refund: getRefunds(booking).find(
+          ({ reason }) => reason === 'CANCELLED_BY_USER',
+        ),
+        bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
+      }),
+    TRIP_CANCELLED: (booking) =>
+      tripCancelledEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        refundPaisa: getRefunds(booking).find(
+          ({ reason }) => reason === 'CANCELLED_BY_RAILWAY',
+        ).amountPaisa,
+        reason: booking.trip.cancelReason,
+        bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
+      }),
+    REFUND_PAID: (booking) =>
+      refundPaidEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        // Nearly always one. Two, when somebody paid twice and then cancelled.
+        amountPaisa: getRefunds(booking)
+          .filter(({ status }) => status === 'PAID')
+          .reduce((total, { amountPaisa }) => total + amountPaisa, 0),
+        bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
+      }),
   };
 
   /**
-   * WHY only now: this email waits for days. The ticket can be cancelled in
-   * between, or the passenger has already rated the journey.
+   * WHY only now: an email can wait for days, or for a mail server. The ticket can
+   * be cancelled in between, or the passenger has already rated the journey.
    */
-  const isStillNeeded = (type, booking) =>
-    type !== 'FEEDBACK_REQUEST' || getFeedbackPhase(booking, now()) === 'OPEN';
+  function isStillNeeded(type, booking) {
+    if (type === 'PURCHASE_CONFIRMATION') {
+      return booking.status === 'CONFIRMED';
+    }
+    return (
+      type !== 'FEEDBACK_REQUEST' || getFeedbackPhase(booking, now()) === 'OPEN'
+    );
+  }
 
   // After the last try there is no next one, but the row needs a time.
   const getNextTry = (attempts) =>
@@ -107,23 +151,7 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
     }
   }
 
-  /**
-   * The emails of this user that have not gone out yet, the next one first.
-   *
-   * @param {number} userId
-   */
-  async function listWaiting(userId) {
-    const emails = await emailOutboxRepository.findWaiting(prisma, userId);
-
-    return emails.map(({ id, type, toEmail, sendAfter, booking }) => ({
-      id,
-      toEmail,
-      subject: WRITERS[type](booking).subject,
-      sendAfter,
-    }));
-  }
-
-  return { listWaiting, sendDue };
+  return { sendDue };
 }
 
 module.exports = { createEmailOutboxService };

@@ -1,6 +1,9 @@
 const { Prisma } = require('@prisma/client');
 
-const { HOLD_STATUSES } = require('../domain/bookingStateMachine');
+const {
+  HOLD_STATUSES,
+  SEAT_STATUSES,
+} = require('../domain/bookingStateMachine');
 const { TRIP_WITH_STOPS } = require('./trip.repository');
 
 /**
@@ -39,7 +42,15 @@ const DETAILS = {
     select: {
       status: true,
       provider: true,
-      refund: { select: { reason: true, amountPaisa: true } },
+      refund: {
+        select: {
+          reason: true,
+          status: true,
+          amountPaisa: true,
+          deductionPaisa: true,
+          paidAt: true,
+        },
+      },
     },
   },
 };
@@ -89,7 +100,7 @@ async function lockBooking(tx, id) {
   return tx.booking.findUnique({
     where: { id },
     include: {
-      user: { select: { nid: true, email: true } },
+      user: { select: { nid: true, email: true, phone: true } },
       _count: { select: { seats: true } },
     },
   });
@@ -416,13 +427,69 @@ function countTakenSeats(db, journeys, now) {
     GROUP BY coach."tripId", coach."classCode"`;
 }
 
+/**
+ * Finds the bookings that still have seats on a trip that the railway has
+ * cancelled, the oldest first.
+ *
+ * @param {Db} db
+ * @param {{ tripId?: number, limit?: number }} [only] without it, of all trips
+ * @returns {Promise<number[]>}
+ */
+async function findIdsOnCancelledTrips(db, { tripId, limit } = {}) {
+  const bookings = await db.booking.findMany({
+    where: {
+      // For Prisma, undefined means "no condition".
+      tripId,
+      status: { in: SEAT_STATUSES },
+      trip: { cancelledAt: { not: null } },
+    },
+    orderBy: { id: 'asc' },
+    take: limit,
+    select: { id: true },
+  });
+
+  return bookings.map(({ id }) => id);
+}
+
+/**
+ * Who loses something when a trip is cancelled.
+ *
+ * @param {Db} db
+ * @param {number} tripId
+ * @param {Date} now holds that are over do not count
+ * @returns {Promise<{ paidBookings: number, paidSeats: number, paidPaisa: number, holds: number }>}
+ */
+async function countForTrip(db, tripId, now) {
+  const paid = { tripId, status: 'CONFIRMED' };
+  const [paidBookings, paidSeats, money, holds] = await Promise.all([
+    db.booking.count({ where: paid }),
+    db.bookingSeat.count({ where: { booking: paid } }),
+    db.payment.aggregate({
+      where: { status: 'PAID', booking: paid },
+      _sum: { amountPaisa: true },
+    }),
+    db.booking.count({
+      where: { tripId, status: { in: HOLD_STATUSES }, expiresAt: { gt: now } },
+    }),
+  ]);
+
+  return {
+    paidBookings,
+    paidSeats,
+    paidPaisa: money._sum.amountPaisa ?? 0,
+    holds,
+  };
+}
+
 module.exports = {
   DETAILS,
+  countForTrip,
   countTakenSeats,
   deleteReservations,
   findBooking,
   findById,
   findByPnr,
+  findIdsOnCancelledTrips,
   findOldBookings,
   findOpenBookings,
   findOverdueIds,

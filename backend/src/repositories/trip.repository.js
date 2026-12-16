@@ -3,6 +3,9 @@ const TRIP_WITH_STOPS = {
   id: true,
   serviceDate: true,
   departureAt: true,
+  specialOccasion: true,
+  cancelledAt: true,
+  cancelReason: true,
   train: {
     select: {
       number: true,
@@ -119,11 +122,95 @@ async function countSeatsByClass(db, tripIds) {
   return classesByTrip;
 }
 
+/**
+ * Says if the trip is cancelled, and makes sure that the answer stays true until
+ * the end of the transaction.
+ *
+ * WHY "FOR SHARE": many buyers may hold this lock together, so they do not wait
+ * for each other. Only the cancellation of the trip must wait for them, and they
+ * for it (AD-70).
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number} id
+ * @returns {Promise<boolean>}
+ */
+async function lockAndCheckCancelled(tx, id) {
+  const [trip] = await tx.$queryRaw`
+    SELECT "cancelledAt" FROM "Trip" WHERE id = ${id} FOR SHARE`;
+
+  return trip.cancelledAt !== null;
+}
+
+/**
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number[]} ids
+ * @returns {Promise<Set<number>>} the ones that the railway has cancelled
+ */
+async function findCancelledIds(db, ids) {
+  const trips = await db.trip.findMany({
+    where: { id: { in: ids }, cancelledAt: { not: null } },
+    select: { id: true },
+  });
+
+  return new Set(trips.map(({ id }) => id));
+}
+
+/**
+ * Marks a trip as cancelled. The question and the change are one step, so of two
+ * clicks only one changes something.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number} id
+ * @param {{ cancelledAt: Date, cancelReason: string, cancelledById: number }} data
+ * @returns {Promise<boolean>} false when it is cancelled already, has left, or does not exist
+ */
+async function markCancelled(db, id, data) {
+  const { count } = await db.trip.updateMany({
+    where: { id, cancelledAt: null, departureAt: { gt: data.cancelledAt } },
+    data,
+  });
+
+  return count === 1;
+}
+
+/**
+ * Finds one trip for the admin.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {{ id: number } | { serviceDate: Date, train: { number: number } }} where
+ */
+function findTripForAdmin(db, where) {
+  return db.trip.findFirst({
+    where,
+    select: {
+      id: true,
+      departureAt: true,
+      cancelledAt: true,
+      cancelReason: true,
+      cancelledBy: { select: { name: true } },
+      train: {
+        select: {
+          number: true,
+          nameEn: true,
+          stops: {
+            orderBy: { stopIndex: 'asc' },
+            select: { station: { select: { nameEn: true } } },
+          },
+        },
+      },
+    },
+  });
+}
+
 module.exports = {
   TRIP_WITH_STOPS,
   countSeatsByClass,
+  findCancelledIds,
+  findTripForAdmin,
   findTripWithCoaches,
   findTripsWithStops,
   insertCoaches,
   insertNewTrips,
+  lockAndCheckCancelled,
+  markCancelled,
 };

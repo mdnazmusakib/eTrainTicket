@@ -3,11 +3,13 @@
  * @param {ReturnType<import('../services/booking.service').createBookingService>} services.bookingService
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
+ * @param {ReturnType<import('../services/refund.service').createRefundService>} services.refundService
  */
 function createBookingController({
   bookingService,
   feedbackService,
   paymentService,
+  refundService,
 }) {
   return {
     async hold(req, res) {
@@ -44,6 +46,18 @@ function createBookingController({
     async release(req, res) {
       const id = Number(req.params.id);
       const booking = await bookingService.release(req.user.id, id);
+      res.status(200).json({ booking });
+    },
+
+    async requestCancelCode(req, res) {
+      await refundService.requestCode(req.user.id, Number(req.params.id));
+      res.status(204).end();
+    },
+
+    async cancel(req, res) {
+      const id = Number(req.params.id);
+      await refundService.cancel(req.user.id, id, req.body);
+      const booking = await bookingService.get(req.user.id, id);
       res.status(200).json({ booking });
     },
 

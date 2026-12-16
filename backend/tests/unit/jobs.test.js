@@ -12,16 +12,40 @@ describe('jobs (BR-37)', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('ends holds, asks for payments and sends emails every minute, and creates trips every day', () => {
+  it('ends holds, asks for payments, cancels bookings, pays refunds and sends emails every minute, and creates trips every day', () => {
     const jobs = createJobs({});
 
     expect(jobs.map((job) => job.schedule)).toEqual([
       '* * * * *',
       '* * * * *',
       '* * * * *',
+      '* * * * *',
+      '* * * * *',
       '0 3 * * *',
     ]);
     expect(jobs.every((job) => cron.validate(job.schedule))).toBe(true);
+  });
+
+  it('pays the refunds back (BR-41)', async () => {
+    const refundService = { payDue: jest.fn(async () => {}) };
+    const job = createJobs({ refundService }).find(
+      ({ name }) => name === 'pay refunds back',
+    );
+
+    await job.run();
+
+    expect(refundService.payDue).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on with the bookings of cancelled trips (R22.11)', async () => {
+    const tripCancellationService = { cancelBookings: jest.fn(async () => {}) };
+    const job = createJobs({ tripCancellationService }).find(
+      ({ name }) => name === 'cancel bookings of cancelled trips',
+    );
+
+    await job.run();
+
+    expect(tripCancellationService.cancelBookings).toHaveBeenCalledTimes(1);
   });
 
   it('runs a job at the start, and plans it in the time of Bangladesh', () => {

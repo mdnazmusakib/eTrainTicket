@@ -150,11 +150,13 @@ function updatePayment(db, id, data) {
 }
 
 /**
- * @param {Tx} tx
- * @param {{ paymentId: number, reason: import('@prisma/client').RefundReason, amountPaisa: number, createdAt: Date }} data
+ * The payment that has paid for a ticket. There is never more than one.
+ *
+ * @param {Db} db
+ * @param {number} bookingId
  */
-function insertRefund(tx, data) {
-  return tx.refund.create({ data });
+function findPaid(db, bookingId) {
+  return db.payment.findFirstOrThrow({ where: { bookingId, status: 'PAID' } });
 }
 
 module.exports = {
@@ -163,11 +165,11 @@ module.exports = {
   findByTranId,
   findOpenElsewhere,
   findOrder,
+  findPaid,
   findReusable,
   findToCheck,
   hasOpenPage,
   insertPayment,
-  insertRefund,
   sumPrice,
   updatePayment,
 };

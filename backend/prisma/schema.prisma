@@ -90,18 +90,26 @@ enum CoachClass {
 
 /// One train on one date, for example train 701 on 20 December.
 model Trip {
-  id          Int      @id @default(autoincrement())
-  trainId     Int
+  id              Int       @id @default(autoincrement())
+  trainId         Int
   /// The Asia/Dhaka date on which the train leaves its origin.
-  serviceDate DateTime @db.Date
+  serviceDate     DateTime  @db.Date
   /// The exact moment it leaves its origin.
-  departureAt DateTime @db.Timestamptz(3)
+  departureAt     DateTime  @db.Timestamptz(3)
+  /// true = Eid or another holiday: tickets cannot be cancelled (BR-40).
+  specialOccasion Boolean   @default(false)
+  /// Set when the railway has cancelled this trip (R22.11). It is final.
+  cancelledAt     DateTime? @db.Timestamptz(3)
+  /// The passengers read it. The migration also has: a reason exactly when cancelled.
+  cancelReason    String?
+  cancelledById   Int?
 
+  cancelledBy User?             @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
   // Restrict: a train that has trips cannot be deleted.
-  train    Train             @relation(fields: [trainId], references: [id], onDelete: Restrict)
-  coaches  Coach[]
-  bookings Booking[]
-  quotas   QuotaAllocation[]
+  train       Train             @relation(fields: [trainId], references: [id], onDelete: Restrict)
+  coaches     Coach[]
+  bookings    Booking[]
+  quotas      QuotaAllocation[]
 
   // One trip per train per day, even if trip generation runs twice.
   @@unique([trainId, serviceDate])
@@ -153,12 +161,14 @@ model User {
   tokenVersion Int      @default(0)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
-  refreshTokens RefreshToken[]
-  otpCodes      OtpCode[]
-  smsLogs       SmsLog[]
-  emailLogs     EmailLog[]
-  searches      RecentSearch[]
-  bookings      Booking[]
+  refreshTokens  RefreshToken[]
+  otpCodes       OtpCode[]
+  smsLogs        SmsLog[]
+  emailLogs      EmailLog[]
+  searches       RecentSearch[]
+  bookings       Booking[]
+  /// Only for an admin.
+  cancelledTrips Trip[]
 }
 
 /// Every refresh adds a new row. The rows of one login share the sessionId.
@@ -189,6 +199,7 @@ enum OtpPurpose {
   VERIFY_EMAIL
   CHANGE_EMAIL
   CHANGE_PHONE
+  CANCEL_BOOKING
 }
 
 /// The newest one-time code of a user. A new code replaces the row, and a used
@@ -439,12 +450,20 @@ enum RefundReason {
   SECOND_PAYMENT
   /// The payment company says that the card may be stolen.
   RISKY_PAYMENT
+  /// The user has cancelled a paid ticket (R22).
+  CANCELLED_BY_USER
+  /// The railway has cancelled the whole trip: everything goes back (R22.11).
+  CANCELLED_BY_RAILWAY
 }
 
 enum EmailType {
   PURCHASE_CONFIRMATION
   /// "How was your journey?", 1 hour after the arrival (BR-27).
   FEEDBACK_REQUEST
+  TICKET_CANCELLED
+  REFUND_PAID
+  /// The railway has cancelled the whole trip.
+  TRIP_CANCELLED
 }
 
 enum EmailStatus {
@@ -507,12 +526,28 @@ model TrainRating {
 }
 
 /// Money that goes back to the user (BR-11). The payout comes in P7.
+enum RefundStatus {
+  /// On its way.
+  PENDING
+  /// The company has sent the money back.
+  PAID
+}
+
 model Refund {
-  id          Int          @id @default(autoincrement())
-  paymentId   Int          @unique
-  reason      RefundReason
-  amountPaisa Int
-  createdAt   DateTime     @db.Timestamptz(3)
+  id             Int          @id @default(autoincrement())
+  paymentId      Int          @unique
+  reason         RefundReason
+  /// What the user gets back.
+  amountPaisa    Int
+  /// What the railway keeps of the fare, without the service charge (BR-38).
+  deductionPaisa Int          @default(0)
+  status         RefundStatus @default(PENDING)
+  createdAt      DateTime     @db.Timestamptz(3)
+  paidAt         DateTime?    @db.Timestamptz(3)
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  // The migration also has: PAID exactly when there is a paidAt.
+
+  // "Which refunds must be paid out now?", asked every minute
+  @@index([status, createdAt])
 }

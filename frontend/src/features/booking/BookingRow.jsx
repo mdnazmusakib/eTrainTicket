@@ -2,10 +2,23 @@ import { Link } from 'react-router';
 
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
 import { countStars } from '../feedback/starText';
-import { STATUS_TEXT, formatFare } from './bookingText';
+import {
+  formatFare,
+  getRefundNotes,
+  getStatusText,
+  isCancelledByRailway,
+} from './bookingText';
 
 const LINK =
   'inline-flex min-h-11 items-center font-medium text-emerald-800 underline';
+
+/** Why there is no link to cancel (R22.5, R22.10, R22.11). */
+const NO_CANCEL = {
+  TRIP_CANCELLED:
+    'The railway has cancelled this train. You get all your money back.',
+  TOO_LATE: 'It is too late to cancel this ticket.',
+  NO_REFUNDS: 'Tickets for this holiday train are not refundable.',
+};
 
 /**
  * One booking in the list, with its ticket, its refund and its rating.
@@ -18,12 +31,11 @@ export default function BookingRow({ booking, names }) {
   const { id, trip, departureAt, pnr, seats, totalPaisa, status } = booking;
   const { phase, stars } = booking.feedback;
   const { from, to, className } = names(booking);
-  const refundPaisa = booking.refunds.reduce(
-    (sum, { amountPaisa }) => sum + amountPaisa,
-    0,
-  );
   const day = toDhakaDay(new Date(departureAt));
   const isPaid = status === 'CONFIRMED';
+  // After the arrival, nobody thinks of a cancellation any more.
+  const cancelPhase =
+    phase === 'TOO_EARLY' ? booking.cancellation?.phase : undefined;
 
   return (
     <li className="mt-3 rounded-lg border border-slate-300 bg-white p-4">
@@ -40,10 +52,15 @@ export default function BookingRow({ booking, names }) {
         {formatFare(totalPaisa)}
       </p>
       <p className="mt-1 text-sm font-medium text-slate-700">
-        {STATUS_TEXT[status]}
-        {refundPaisa > 0 &&
-          `. Your refund is on its way: ${formatFare(refundPaisa)}`}
+        {[getStatusText(booking), ...getRefundNotes(booking.refunds)].join(
+          '. ',
+        )}
       </p>
+      {isCancelledByRailway(booking) && (
+        <p className="mt-1 text-sm wrap-anywhere text-slate-700">
+          Reason: {trip.cancelReason}
+        </p>
+      )}
       {isPaid && (
         <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
           <span>
@@ -53,6 +70,14 @@ export default function BookingRow({ booking, names }) {
             View ticket
           </Link>
         </p>
+      )}
+      {cancelPhase === 'OPEN' && (
+        <Link to={`/bookings/${id}/cancel`} className={LINK}>
+          Cancel ticket
+        </Link>
+      )}
+      {cancelPhase && cancelPhase !== 'OPEN' && (
+        <p className="mt-1 text-sm text-slate-700">{NO_CANCEL[cancelPhase]}</p>
       )}
       {phase === 'OPEN' && (
         // Also for users who have missed the email.

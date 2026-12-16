@@ -10,6 +10,7 @@ const { requireVerified } = require('../middleware/requireVerified');
 const { validate } = require('../middleware/validate');
 const {
   bookingIdSchema,
+  cancelSchema,
   holdSchema,
   idempotencyKeySchema,
   pastSchema,
@@ -27,6 +28,7 @@ const { feedbackSchema } = require('../validators/feedback.validator');
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
+ * @param {ReturnType<import('../services/refund.service').createRefundService>} services.refundService
  * @returns {import('express').Router}
  */
 function createBookingRoutes({
@@ -35,12 +37,14 @@ function createBookingRoutes({
   feedbackService,
   paymentService,
   rateLimiter,
+  refundService,
 }) {
   const router = express.Router();
   const controller = createBookingController({
     bookingService,
     feedbackService,
     paymentService,
+    refundService,
   });
   const rateLimit = createRateLimit(rateLimiter);
   const checkId = validate(bookingIdSchema, 'params');
@@ -67,6 +71,14 @@ function createBookingRoutes({
     controller.startPayment,
   );
   router.post('/:id/release', checkId, controller.release);
+  // A paid ticket: first the code by SMS, and then the cancellation (R22.12).
+  router.post('/:id/cancel/code', checkId, controller.requestCancelCode);
+  router.post(
+    '/:id/cancel',
+    checkId,
+    validate(cancelSchema),
+    controller.cancel,
+  );
   router.post(
     '/:id/feedback',
     checkId,

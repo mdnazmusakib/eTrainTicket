@@ -169,6 +169,45 @@ describe('rules of the booking tables', () => {
         prisma.booking.update({ where: { id }, data }),
       ).rejects.toThrow(constraint);
     });
+
+    it.each([
+      ['a refund of 0', { amountPaisa: 0 }, 'Refund_amount_check'],
+      ['a deduction below 0', { deductionPaisa: -1 }, 'Refund_deduction_check'],
+      [
+        'a paid refund without a time',
+        { status: 'PAID' },
+        'Refund_paidAt_check',
+      ],
+      [
+        'an open refund with a time',
+        { paidAt: new Date() },
+        'Refund_paidAt_check',
+      ],
+    ])('%s (R22.12)', async (_, change, constraint) => {
+      const { id } = await createServices().hold(users[0].id, holdInput([1]));
+      const payment = await prisma.payment.create({
+        data: {
+          bookingId: id,
+          idempotencyKey: 'refund-check',
+          provider: 'TEST',
+          tranId: `refund-check-${id}`,
+          amountPaisa: 40_300,
+          createdAt: new Date(),
+        },
+      });
+
+      await expect(
+        prisma.refund.create({
+          data: {
+            paymentId: payment.id,
+            reason: 'RELEASED',
+            amountPaisa: 40_300,
+            createdAt: new Date(),
+            ...change,
+          },
+        }),
+      ).rejects.toThrow(constraint);
+    });
   });
 
   it('the database refuses the same email twice (R11.4)', async () => {

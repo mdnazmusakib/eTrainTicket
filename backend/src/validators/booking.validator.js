@@ -3,6 +3,7 @@ const { z } = require('zod');
 
 const { MAX_TICKETS_PER_DAY } = require('../config/business');
 const { RESULTS } = require('../adapters/payment/testGateway');
+const { codeSchema } = require('./auth.validator');
 const { id, idText, text } = require('./fields');
 const {
   coachClass,
@@ -30,6 +31,11 @@ const holdSchema = z
       ),
   })
   .refine(...isOtherStation);
+
+/** refundPaisa = the amount that the user has seen on the page. */
+const cancelSchema = codeSchema.extend({
+  refundPaisa: z.int('must be a whole number').min(0, 'must not be below 0'),
+});
 
 const bookingIdSchema = z.strictObject({ id: idText });
 
@@ -60,6 +66,7 @@ const seatMapSchema = z
 
 module.exports = {
   bookingIdSchema,
+  cancelSchema,
   holdSchema,
   idempotencyKeySchema,
   pastSchema,

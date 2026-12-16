@@ -2,7 +2,10 @@ const express = require('express');
 
 const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createApp } = require('../../src/app');
-const { FEEDBACK_EMAIL_MINUTES } = require('../../src/config/business');
+const {
+  FEEDBACK_EMAIL_MINUTES,
+  REFUND_PAYOUT_MINUTES,
+} = require('../../src/config/business');
 const { loadEnv } = require('../../src/config/loadEnv');
 const { createServices } = require('../../src/container');
 const { startHoldTimers } = require('../../src/realtime/holdTimers');
@@ -72,6 +75,16 @@ async function startE2eServer() {
       where: { type: 'FEEDBACK_REQUEST', booking: bookings },
       data: { sendAfter: new Date() },
     });
+    res.sendStatus(204);
+  });
+  /** No test waits 10 minutes: the refunds of this user are paid back now. */
+  app.post('/test/pay-refunds', async (req, res) => {
+    const createdAt = new Date(Date.now() - REFUND_PAYOUT_MINUTES * 60_000);
+    await prisma.refund.updateMany({
+      where: { payment: { booking: { user: { email: req.query.email } } } },
+      data: { createdAt },
+    });
+    await services.refundService.payDue();
     res.sendStatus(204);
   });
   const services = createServices({

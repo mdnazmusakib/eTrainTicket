@@ -43,6 +43,13 @@ async function finishJourney(request, email) {
   });
 }
 
+/** The refunds of this user are paid back now, and not after 10 minutes. */
+async function payRefunds(request, email) {
+  await request.post('http://127.0.0.1:3100/test/pay-refunds', {
+    params: { email },
+  });
+}
+
 async function readCode(request, email) {
   const { text } = await readLastMail(request, email);
 
@@ -137,6 +144,7 @@ module.exports = {
   holdFirstSeat,
   logIn,
   openSeats,
+  payRefunds,
   readCode,
   readLastMail,
   register,

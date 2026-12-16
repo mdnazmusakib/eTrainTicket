@@ -50,6 +50,11 @@ function createTicketService({ prisma, now }) {
       return { result: isRefunded ? 'REFUNDED' : 'CANCELLED', ticket: null };
     }
 
+    // The job has not cancelled this booking yet (R22.11).
+    if (booking.trip.cancelledAt) {
+      return { result: 'CANCELLED', ticket: null };
+    }
+
     const ticket = toTicket(booking);
     return {
       result: ticket.arrivalAt <= now() ? 'JOURNEY_OVER' : 'VALID',

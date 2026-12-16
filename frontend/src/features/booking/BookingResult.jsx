@@ -1,7 +1,14 @@
 import { Link } from 'react-router';
 
-import { toSeatsUrl } from '../search/searchUrls';
-import { REFUND_TEXT, STATUS_TEXT, formatFare } from './bookingText';
+import { formatMoment, toDhakaDay } from '../../lib/dates';
+import { toSearchUrl, toSeatsUrl } from '../search/searchUrls';
+import {
+  REFUND_TEXT,
+  formatFare,
+  getRefundNotes,
+  getStatusText,
+  isCancelledByRailway,
+} from './bookingText';
 
 function Check() {
   return (
@@ -41,14 +48,22 @@ export function ConfirmingPanel({ isOver }) {
 }
 
 /** Money that goes back (BR-11). */
-function RefundNotice({ reason, amountPaisa }) {
+function RefundNotice({ reason, status, amountPaisa, deductionPaisa, paidAt }) {
   return (
     <section className="mt-4 rounded-lg border-2 border-sky-800 bg-sky-50 p-4">
       <h2 className="text-lg font-bold">
-        Your refund is on its way: {formatFare(amountPaisa)}
+        {getRefundNotes([{ status, amountPaisa }])[0]}
       </h2>
       <p className="mt-1">
-        {REFUND_TEXT[reason]} You get the full amount back.
+        {REFUND_TEXT[reason]}{' '}
+        {reason === 'CANCELLED_BY_USER'
+          ? `We kept ${formatFare(deductionPaisa)} and the service charge.`
+          : 'You get the full amount back.'}
+      </p>
+      <p className="mt-1">
+        {status === 'PAID'
+          ? `Paid back on ${formatMoment(paidAt)}. This is a simulation, so no real money moves.`
+          : 'In real life, this takes up to 8 working days. In this simulation, it takes about 10 minutes.'}
       </p>
     </section>
   );
@@ -56,7 +71,8 @@ function RefundNotice({ reason, amountPaisa }) {
 
 /** What has become of a booking that is not a hold any more. */
 export function BookingResult({ booking }) {
-  const { id, pnr, status, trip, totalPaisa, refunds } = booking;
+  const { id, pnr, status, trip, totalPaisa, refunds, departureAt } = booking;
+  const isByRailway = isCancelledByRailway(booking);
 
   return (
     <>
@@ -82,7 +98,14 @@ export function BookingResult({ booking }) {
             </div>
           </section>
         ) : (
-          <h2 className="mt-6 text-lg font-bold">{STATUS_TEXT[status]}</h2>
+          <>
+            <h2 className="mt-6 text-lg font-bold">{getStatusText(booking)}</h2>
+            {isByRailway && (
+              <p className="mt-1 wrap-anywhere">
+                We are sorry. Reason: {trip.cancelReason}
+              </p>
+            )}
+          </>
         )}
         {refunds.map((refund, index) => (
           // Refunds never change their order.
@@ -91,10 +114,19 @@ export function BookingResult({ booking }) {
       </div>
       {['EXPIRED', 'CANCELLED'].includes(status) && (
         <Link
-          to={toSeatsUrl(trip.id, booking)}
+          to={
+            trip.cancelReason
+              ? toSearchUrl({
+                  from: booking.from,
+                  to: booking.to,
+                  class: booking.class,
+                  date: toDhakaDay(new Date(departureAt)),
+                })
+              : toSeatsUrl(trip.id, booking)
+          }
           className="mt-4 inline-block rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
         >
-          Choose seats again
+          {trip.cancelReason ? 'Find another train' : 'Choose seats again'}
         </Link>
       )}
     </>

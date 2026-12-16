@@ -475,10 +475,63 @@ Details, chosen by me and shown to Sakib in the report:
 | Question | What the code does | Reason |
 |---|---|---|
 | Does the page show verification codes? | **No.** The email is in the list, but the code is hidden. The code is not saved as text in the database either. | The code proves that the mailbox belongs to the user (R1.3). If the website showed it, everyone could verify the address of a stranger. |
-| Emails that failed or wait? | Failed ones say "Could not be sent". Waiting ones are in their own part "Not sent yet", with the time. | The user knows what comes. |
+| Emails that failed or wait? | **Not on the page. Changed by Sakib on 2026-12-16** (before: both were shown). Only emails that were really sent are in the list, like in a real mailbox. | Waiting emails are a matter of the app, not of the user. |
 | Emails from before this version? | They are **not on the page.** | Their text was never saved. |
 | The user changes the email address? | The list **stays.** It belongs to the account, not to the address. | It is the history of the user. |
 | Rating and complaint for the same journey? | **One form, sent once** (BR-27). After "Make a complaint", the complaint is the first field. | One feedback for each booking. |
+
+### Cancellation and refunds: BR-38, BR-40, BR-41 (2026-12-16, P7 part 1)
+
+| Question | Options | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|---|
+| The limits of 48, 24, 12 and 6 hours count until which moment? | A) the departure at the passenger's own station. B) the departure at the **first station of the train** | **B.** The page says it: "Times are counted from the train's departure from ... at ..." | One moment for everybody in the train. The document speaks about the departure of the train. |
+| Can a user cancel one seat of a booking? | A) always all seats. B) single seats | **A** | One ticket, one PNR, one refund. |
+| The minimum deduction (40, 30 or 25 taka) is for what? | A) each seat. B) the booking | **A** | Each seat is one ticket with its own fare. |
+| A limit is crossed while the user types the code? | A) cancel with the smaller refund. B) cancel nothing, show the new amount, ask again | **B** | Nobody gets less than the page has promised. |
+| When is the simulated refund paid? | A) by itself after about 10 minutes. B) with a button of the admin | **A.** The page says that it is a simulation, and that it takes up to 8 working days in real life. | No work for anybody, and easy to try. |
+| How old may messages on `/sms` be? | A) like `/email`: 3 days. B) all | **A** | Both pages work in the same way. |
+
+Example: SHOVAN, 351 taka + 20 taka service charge = 371 taka.
+
+| Time before the departure | Deduction | The user gets back |
+|---|---|---|
+| 48 hours or more | 10% = 35.10 | 315.90 |
+| 24 to 48 hours | 25% = 87.75 | 263.25 |
+| 12 to 24 hours | 50% = 175.50 | 175.50 |
+| 6 to 12 hours | 75% = 263.25 | 87.75 |
+| less than 6 hours | not possible | 0 |
+
+Details, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| Which code? | Like for a new phone number: 6 digits, 10 minutes, 5 tries, 3 codes in 10 minutes (BR-32). It works only for this one ticket. | One set of rules for all codes. |
+| Does the ticket count for the limit of 4 after a cancellation? | **No.** The seats, the quota of the station and the daily count all come back. | The same as for a released hold. |
+| Is the ticket email sent when the ticket was cancelled before? | **No.** Only the email about the cancellation goes out. | A cancelled ticket must not look valid. |
+| Two refunds for one booking (paid twice, and then cancelled)? | Both are paid. The email about the payout comes once (R11.4). | Each type of email goes out once for a booking. |
+
+For P8: the purchase page must say "not refundable" **before** somebody buys a ticket for a holiday train (R22.10), and counter tickets get their own refund at the counter (R22.8).
+
+### The railway cancels a whole train: R22.11 (2026-12-16, P7 part 2)
+
+| Question | Options | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|---|
+| Does the service charge of 20 taka go back too? | A) yes, everything. B) only the fare | **A.** 371 of 371 taka | It is not the fault of the passenger. (When the passenger cancels, the service charge stays: R22.7.) |
+| Who can cancel a train? | A) the admin now, the organizer later with the same code. B) wait for P8 | **A** | It works now, and P8 adds only a page. |
+| Until when? | A) until the train leaves its first station. B) also later | **A** | After that, some people have already travelled. |
+| Can the admin undo it? | A) no, the page warns first. B) yes | **A** | The money is already on its way, and the seats are free. |
+| What does the search show? | A) the train in grey with "Cancelled by the railway". B) the train is gone | **A** | Passengers see what has happened, and do not search again and again. |
+
+Details, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| Holiday trains (BR-40)? | Also 100% back. | "Not refundable" is only for passengers who change their mind. |
+| A ticket that the passenger had cancelled before, with a deduction? | Stays as it is. | That refund is finished. |
+| Unpaid holds? | They end. The user can book another train at once. | BR-32 (waiting) is only for people who do not pay. |
+| Money that arrives after the cancellation? | Goes back in full, with the reason "cancelled by the railway". | No ticket can be given any more. |
+| The limit of 4 tickets per day? | The tickets do not count any more. | The same as for every cancellation. |
+| How does the passenger hear about it? | Email and simulated SMS, with the reason. No "How was your journey?". | |
 
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
