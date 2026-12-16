@@ -17,6 +17,7 @@ const DETAILS = {
   id: true,
   status: true,
   classCode: true,
+  isExtra: true,
   fromStopIndex: true,
   toStopIndex: true,
   expiresAt: true,
@@ -81,10 +82,16 @@ async function lockUser(tx, userId) {
  *
  * @param {Tx} tx
  * @param {number[]} coachIds
+ * @returns {Promise<boolean>} false when the organizer has removed one of them.
+ *   After true, nobody can remove them until the end of the transaction.
  */
-function lockCoaches(tx, coachIds) {
-  return tx.$queryRaw`
-    SELECT id FROM "Coach" WHERE id = ANY(${coachIds}) ORDER BY id FOR UPDATE`;
+async function lockCoaches(tx, coachIds) {
+  const coaches = await tx.$queryRaw`
+    SELECT id FROM "Coach"
+    WHERE id = ANY(${coachIds}) AND "removedAt" IS NULL
+    ORDER BY id FOR UPDATE`;
+
+  return coaches.length === new Set(coachIds).size;
 }
 
 /**
@@ -405,7 +412,7 @@ async function findReservations(db, coachIds, segments) {
  * @param {Db} db
  * @param {{ tripId: number, fromIndex: number, toIndex: number }[]} journeys
  * @param {Date} now holds that are over do not count
- * @returns {Promise<{ tripId: number, classCode: string, taken: number }[]>} only classes with taken seats
+ * @returns {Promise<{ tripId: number, classCode: string, isExtra: boolean, taken: number }[]>} only classes with taken seats
  */
 function countTakenSeats(db, journeys, now) {
   const column = (name) =>
@@ -413,6 +420,7 @@ function countTakenSeats(db, journeys, now) {
 
   return db.$queryRaw`
     SELECT coach."tripId", coach."classCode"::text,
+           coach."planId" IS NOT NULL AS "isExtra",
            COUNT(DISTINCT (taken."coachId", taken."seatNumber"))::int AS taken
     FROM unnest(${column('tripId')}, ${column('fromIndex')}, ${column('toIndex')})
            AS journey("tripId", "fromIndex", "toIndex")
@@ -424,7 +432,7 @@ function countTakenSeats(db, journeys, now) {
     JOIN "BookingSeat" seat ON seat.id = taken."bookingSeatId"
     JOIN "Booking" booking ON booking.id = seat."bookingId"
     WHERE booking.status = 'CONFIRMED' OR booking."expiresAt" > ${now}
-    GROUP BY coach."tripId", coach."classCode"`;
+    GROUP BY coach."tripId", coach."classCode", coach."planId" IS NOT NULL`;
 }
 
 /**

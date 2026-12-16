@@ -17,7 +17,7 @@ const NO_CANCEL = {
   TRIP_CANCELLED:
     'The railway has cancelled this train. You get all your money back.',
   TOO_LATE: 'It is too late to cancel this ticket.',
-  NO_REFUNDS: 'Tickets for this holiday train are not refundable.',
+  NO_REFUNDS: 'This ticket is not refundable.',
 };
 
 /**

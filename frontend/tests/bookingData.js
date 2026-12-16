@@ -14,6 +14,8 @@ export const BOOKING = {
   refunds: [],
   trip: { id: 1, train: DAY_TRAIN.train, cancelReason: null },
   class: 'SNIGDHA',
+  isExtra: false,
+  isRefundable: true,
   from: 'CGP',
   to: 'DAC',
   departureAt: DAY_TRAIN.departureAt,

@@ -303,7 +303,6 @@ describe('protected pages', () => {
   });
 
   it.each([
-    ['ORGANIZER', 'Organizer portal'],
     ['COUNTER_STAFF', 'Counter portal'],
     ['TTE', 'TTE portal'],
   ])('%s finds the own page in the header', async (role, title) => {

@@ -26,7 +26,7 @@ const NO_CANCELLATION = {
   },
   NO_REFUNDS: {
     title: 'This ticket cannot be cancelled',
-    text: 'It is for a holiday train. These tickets are not refundable.',
+    text: 'Tickets for XTRA coaches and holiday trains are not refundable.',
   },
   TOO_LATE: {
     title: 'It is too late to cancel',

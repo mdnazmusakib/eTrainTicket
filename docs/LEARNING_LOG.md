@@ -345,3 +345,14 @@ Full explanation: [docs/learn/27-trip-cancellation/explanation.md](learn/27-trip
 - **`FOR SHARE` and `FOR UPDATE`:** many readers can hold the first lock together, but a writer must wait for all of them
 - **Question inside the UPDATE (`WHERE cancelledAt IS NULL`):** of two clicks, only one changes something
 - **Do not cache what must be true now:** the list of trains may be 1 minute old, "cancelled" may not
+
+## Task 28 (2026-12-16): XTRA coaches (P8 part 1)
+
+Full explanation: [docs/learn/28-xtra-coaches/explanation.md](learn/28-xtra-coaches/explanation.md)
+
+- **Plan and real rows:** save the wish for a period, and create the real coaches when the trip exists
+- **Check, then act:** between the count and the insert, another person can do the same. A lock before the count stops this
+- **Lock the parent:** you cannot lock a row that does not exist yet. So lock the train, not the new coach
+- **Soft delete:** `removedAt` in place of DELETE, because old bookings still need the row
+- **Partial unique index:** a rule only for some rows, here only for coaches that are not removed
+- **One router, two areas:** the same code for admin and organizer, and each area checks its own role

@@ -3,7 +3,6 @@ import { Route, Routes } from 'react-router';
 import Layout from '../components/Layout';
 import AdminPage from '../features/admin/AdminPage';
 import FeedbackListPage from '../features/admin/FeedbackListPage';
-import TripsPage from '../features/admin/TripsPage';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
@@ -16,10 +15,12 @@ import FeedbackPage from '../features/feedback/FeedbackPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
 import TestPaymentPage from '../features/payment/TestPaymentPage';
+import ExtraCoachesPage from '../features/organizer/ExtraCoachesPage';
 import ProfilePage from '../features/profile/ProfilePage';
 import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
 import ComingSoonPage from '../features/staff/ComingSoonPage';
+import TripsPage from '../features/staff/TripsPage';
 import TicketPage from '../features/ticket/TicketPage';
 import VerifyTicketPage from '../features/ticket/VerifyTicketPage';
 import TrainInfoPage from '../features/trains/TrainInfoPage';
@@ -29,8 +30,10 @@ import { ROLE_PAGES } from './rolePages';
 /** The pages of one role that are ready. */
 const READY_PAGES = {
   '/admin': <AdminPage />,
-  '/admin/trips': <TripsPage />,
+  '/admin/trips': <TripsPage area="admin" />,
   '/admin/feedback': <FeedbackListPage />,
+  '/organizer': <ExtraCoachesPage />,
+  '/organizer/trips': <TripsPage area="organizer" />,
 };
 
 /** The route table: which page belongs to which URL, and who may open it. */

@@ -41,6 +41,29 @@ describe('calculateFare (R9, BR-23, BR-24)', () => {
     expect(taka({ isStanding: true })).toBe(196);
   });
 
+  describe('a seat in an XTRA coach (R9.3, R25.2, BR-43)', () => {
+    it.each([
+      // 260 km: rate x 260, + 20% or 30%, rounded up, + 20
+      ['SHOVAN', 442],
+      ['S_CHAIR', 535],
+      ['AC_B', 1964],
+      ['AC_S', 1322],
+      ['SNIGDHA', 1102],
+      ['F_BERTH', 1153],
+      ['F_SEAT', 781],
+      ['F_CHAIR', 713],
+    ])('%s costs %i taka on train 701', (classCode, price) => {
+      expect(taka({ classCode, isExtra: true })).toBe(price);
+    });
+
+    it('adds the surcharge to the minimum, and rounds only once (BR-24)', () => {
+      // 60% of 300 km = 180 km x 1.35 = 243, + 20% = 291.6
+      expect(taka({ km: 15, routeKm: 300, isExtra: true })).toBe(292 + 20);
+      // 1 km x 1.35 = 1.35 x 1.2 = 1.62. Rounding twice would give 3.
+      expect(taka({ km: 1, routeKm: 1, isExtra: true })).toBe(2 + 20);
+    });
+  });
+
   it('shows the parts of the price', () => {
     expect(
       calculateFare({ km: 260, routeKm: 260, classCode: 'SHOVAN' }),

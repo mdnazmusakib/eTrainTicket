@@ -11,7 +11,12 @@ const COACH_CLASSES = [
   { code: 'SHOVAN', displayName: 'Shovan', description: 'A simple bench.' },
 ];
 
-const seats = (code, farePaisa, freeSeats) => ({ code, farePaisa, freeSeats });
+export const seats = (code, farePaisa, freeSeats, isExtra = false) => ({
+  code,
+  isExtra,
+  farePaisa,
+  freeSeats,
+});
 
 /** 07:00 to 12:30 in Bangladesh, without a berth. */
 export const DAY_TRAIN = {
@@ -87,6 +92,7 @@ export function createSeatMap(classCode, taken = {}) {
     departureAt,
     arrivalAt,
     phase: 'OPEN',
+    isRefundable: true,
     ticketsLeftToday: 4,
     classes: [seats('SNIGDHA', 85500, 5), seats('SHOVAN', 28500, 5)],
     layout: LAYOUT,

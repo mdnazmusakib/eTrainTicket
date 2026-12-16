@@ -21,6 +21,7 @@ function createTicketService({ prisma, now }) {
     return {
       train,
       class: booking.classCode,
+      isExtra: booking.isExtra,
       from: from.code,
       to: to.code,
       departureAt,

@@ -81,6 +81,24 @@ const RATES_PAISA_PER_KM = Object.freeze({
   SHOVAN: 135,
 });
 
+/** What a seat in an XTRA coach costs more, in percent (R25.2, BR-43). */
+const EXTRA_COACH_SURCHARGE_PERCENT = Object.freeze({
+  AC_B: 30,
+  AC_S: 30,
+  SNIGDHA: 30,
+  F_BERTH: 30,
+  F_SEAT: 30,
+  F_CHAIR: 30,
+  S_CHAIR: 20,
+  SHOVAN: 20,
+});
+
+/** XTRA coaches of one train on one day, all classes together (BR-40). */
+const MAX_EXTRA_COACHES = 5;
+
+/** The longest period of XTRA coaches, first and last day included (BR-40). */
+const MAX_EXTRA_COACH_DAYS = 30;
+
 /** A short journey pays for at least this part of the whole route (BR-24). */
 const MIN_DISTANCE_PERCENT = 60;
 
@@ -253,6 +271,7 @@ module.exports = {
   DEFAULT_COACHES,
   EMAILS_PER_PAGE,
   EMAIL_RETRY_MINUTES,
+  EXTRA_COACH_SURCHARGE_PERCENT,
   FEEDBACK_DAYS,
   FEEDBACK_EMAIL_MINUTES,
   FEEDBACK_PER_PAGE,
@@ -263,6 +282,8 @@ module.exports = {
   HOLD_WAIT_MINUTES,
   HOLD_WAIT_RESET_HOURS,
   MAX_LIVE_CONNECTIONS,
+  MAX_EXTRA_COACHES,
+  MAX_EXTRA_COACH_DAYS,
   MAX_TICKETS_PER_DAY,
   MESSAGE_PAGE_DAYS,
   MIN_DISTANCE_PERCENT,

@@ -134,11 +134,43 @@ function findTimetable(db, number) {
   });
 }
 
+/**
+ * Locks one train for a change of its XTRA coaches, and reads it.
+ *
+ * WHY "NO KEY": only other changes, and the job that creates trips, must wait.
+ * Buyers do not need this lock.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id?: number, number?: number }} where
+ * @returns {Promise<import('@prisma/client').Train | null>}
+ */
+async function lockTrain(tx, { id = null, number = null }) {
+  await tx.$queryRaw`
+    SELECT id FROM "Train" WHERE id = ${id} OR number = ${number}
+    FOR NO KEY UPDATE`;
+
+  return tx.train.findUnique({ where: id === null ? { number } : { id } });
+}
+
+/**
+ * Keeps the XTRA coaches of these trains as they are until the end of the
+ * transaction. Two jobs can have this lock together.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number[]} ids
+ */
+function lockForTripGeneration(tx, ids) {
+  return tx.$queryRaw`
+    SELECT id FROM "Train" WHERE id = ANY(${ids}) ORDER BY id FOR SHARE`;
+}
+
 module.exports = {
   findRegularTrains,
   findStops,
   findTimetable,
   findTrains,
+  lockForTripGeneration,
+  lockTrain,
   replaceStops,
   upsertTrain,
 };

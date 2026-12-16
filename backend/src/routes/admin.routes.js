@@ -7,12 +7,10 @@ const { validate } = require('../middleware/validate');
 const {
   roleSchema,
   searchSchema,
-  tripCancelSchema,
-  tripIdSchema,
-  tripSearchSchema,
   userIdSchema,
 } = require('../validators/admin.validator');
 const { feedbackListSchema } = require('../validators/feedback.validator');
+const { createStaffTripRoutes } = require('./staffTrip.routes');
 
 /**
  * The admin API. The /api/admin prefix is added in app.js.
@@ -31,11 +29,7 @@ function createAdminRoutes({
   tripCancellationService,
 }) {
   const router = express.Router();
-  const controller = createAdminController({
-    adminService,
-    feedbackService,
-    tripCancellationService,
-  });
+  const controller = createAdminController({ adminService, feedbackService });
 
   // WHY here and not on each route: a new admin route is then protected, even
   // when someone forgets to think about it.
@@ -48,17 +42,7 @@ function createAdminRoutes({
     validate(roleSchema),
     controller.changeRole,
   );
-  router.get(
-    '/trips',
-    validate(tripSearchSchema, 'query'),
-    controller.findTrip,
-  );
-  router.post(
-    '/trips/:id/cancel',
-    validate(tripIdSchema, 'params'),
-    validate(tripCancelSchema),
-    controller.cancelTrip,
-  );
+  router.use('/trips', createStaffTripRoutes({ tripCancellationService }));
   router.get(
     '/feedback',
     validate(feedbackListSchema, 'query'),

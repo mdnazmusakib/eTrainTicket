@@ -1,4 +1,5 @@
 const {
+  EXTRA_COACH_SURCHARGE_PERCENT,
   MIN_DISTANCE_PERCENT,
   RATES_PAISA_PER_KM,
   SERVICE_CHARGE_PAISA,
@@ -26,11 +27,18 @@ const PAISA_PER_TAKA = 100;
  * @param {number} journey.km from the boarding station to the destination
  * @param {number} journey.routeKm the whole route of the train
  * @param {string} journey.classCode
+ * @param {boolean} [journey.isExtra] a seat in an XTRA coach costs 20% or 30% more (BR-43)
  * @param {boolean} [journey.isStanding] a standing ticket costs half
  * @returns {Fare}
  * @throws {Error} when the class has no rate
  */
-function calculateFare({ km, routeKm, classCode, isStanding = false }) {
+function calculateFare({
+  km,
+  routeKm,
+  classCode,
+  isExtra = false,
+  isStanding = false,
+}) {
   const rate = RATES_PAISA_PER_KM[classCode];
   if (!rate) {
     throw new Error(`No fare rate for class: ${classCode}`);
@@ -38,8 +46,11 @@ function calculateFare({ km, routeKm, classCode, isStanding = false }) {
 
   // The distance x 100, because the minimum is a percentage (R9.2).
   const billable = Math.max(km * 100, routeKm * MIN_DISTANCE_PERCENT);
-  const divisor = 100 * PAISA_PER_TAKA * (isStanding ? 2 : 1);
-  const baseTaka = Math.ceil((billable * rate) / divisor);
+  // After the minimum, and before the rounding (BR-24).
+  const percent =
+    100 + (isExtra ? EXTRA_COACH_SURCHARGE_PERCENT[classCode] : 0);
+  const divisor = 100 * 100 * PAISA_PER_TAKA * (isStanding ? 2 : 1);
+  const baseTaka = Math.ceil((billable * rate * percent) / divisor);
 
   const basePaisa = baseTaka * PAISA_PER_TAKA;
   return {

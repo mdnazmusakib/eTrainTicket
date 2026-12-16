@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 
 import TrainRating from '../../components/TrainRating';
 import { formatDuration, formatTime } from '../../lib/dates';
+import { getLineKey, getLineName } from './classLines';
 import { toSeatsUrl } from './searchUrls';
 
 function seatText(count) {
@@ -58,17 +59,19 @@ export default function TripCard({ trip, search, classNames }) {
             {!hasClass && <Tag>This class is not on this train</Tag>}
           </div>
           <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {classes.map(({ code, farePaisa, freeSeats }) => (
-              <li key={code}>
+            {classes.map(({ code, isExtra, farePaisa, freeSeats }) => (
+              <li key={getLineKey({ code, isExtra })}>
                 <Link
-                  to={toSeatsUrl(trip.id, { ...search, class: code })}
+                  to={toSeatsUrl(trip.id, { ...search, class: code, isExtra })}
                   className={`flex h-full w-full flex-col rounded-md border-2 p-2 text-left text-sm ${
                     code === chosenClass
                       ? 'border-emerald-800 bg-emerald-50'
                       : 'border-slate-300 hover:border-emerald-700'
                   }`}
                 >
-                  <span className="block font-medium">{classNames[code]}</span>
+                  <span className="block font-medium">
+                    {getLineName(classNames[code], isExtra)}
+                  </span>
                   {/* Fares are always whole taka (BR-24). */}
                   <span className="block">৳{farePaisa / 100}</span>
                   <span className="block text-slate-600">

@@ -63,8 +63,10 @@ function createTravelController({
     },
 
     async getSeatMap(req, res) {
+      const { xtra, ...query } = req.query;
       const seatMap = await seatMapService.getSeatMap(req.user.id, {
-        ...req.query,
+        ...query,
+        isExtra: xtra === 'true',
         tripId: Number(req.params.tripId),
       });
       res.status(200).json({ seatMap });

@@ -13,7 +13,7 @@ const { calculateFare } = require('../domain/fare');
 const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
-const { getCancellation } = require('../domain/refundPolicy');
+const { getCancellation, isRefundable } = require('../domain/refundPolicy');
 const { calculateQuotas } = require('../domain/quota');
 const { getSalesPhase } = require('../domain/salesWindow');
 const { formatSeatLabel } = require('../domain/seatLayouts');
@@ -94,6 +94,9 @@ function createBookingService({
       // cancelReason: why the railway has cancelled the trip, or null (R22.11).
       trip: { id: trip.id, train, cancelReason: trip.cancelReason },
       class: classCode,
+      isExtra: booking.isExtra,
+      // The user must know it before the payment (BR-40).
+      isRefundable: isRefundable(booking),
       from: from.code,
       to: to.code,
       departureAt,
@@ -178,11 +181,22 @@ function createBookingService({
       throw new ValidationError({ seats: 'has a seat that does not exist' });
     }
 
+    // The coaches decide, not the user: XTRA coaches have another price.
+    const { isExtra } = coaches.get(seats[0].coachId);
+    if (seats.some(({ coachId }) => coaches.get(coachId).isExtra !== isExtra)) {
+      throw new ValidationError({
+        seats: 'must all be in normal coaches, or all in XTRA coaches',
+      });
+    }
+
     const { arrivalAt, stopKms, fromIndex, toIndex } = journey;
-    const seatCount = trip.coaches.reduce((sum, c) => sum + c.seatCount, 0);
+    const seatCount = trip.coaches
+      .filter((coach) => coach.isExtra === isExtra)
+      .reduce((sum, coach) => sum + coach.seatCount, 0);
     return {
       tripId,
       classCode,
+      isExtra,
       seats,
       coaches,
       fromIndex,
@@ -195,6 +209,7 @@ function createBookingService({
         km: stopKms[toIndex] - stopKms[fromIndex],
         routeKm: stopKms.at(-1),
         classCode,
+        isExtra,
       }),
     };
   }
@@ -220,10 +235,10 @@ function createBookingService({
 
   /** @param {Plan} plan */
   async function takeStationSeats(tx, plan) {
-    const { tripId, classCode, fromIndex, quota, seats } = plan;
+    const { tripId, classCode, isExtra, fromIndex, quota, seats } = plan;
     const isTaken = await ticketCounterRepository.takeQuota(
       tx,
-      { tripId, classCode, boardingStopIndex: fromIndex },
+      { tripId, classCode, isExtra, boardingStopIndex: fromIndex },
       quota,
       seats.length,
     );
@@ -279,10 +294,16 @@ function createBookingService({
     if (await tripRepository.lockAndCheckCancelled(tx, tripId)) {
       throw new ConflictError('SALE_CANCELLED', NOT_ON_SALE.CANCELLED);
     }
-    await bookingRepository.lockCoaches(
+    const areCoachesThere = await bookingRepository.lockCoaches(
       tx,
       seats.map(({ coachId }) => coachId),
     );
+    if (!areCoachesThere) {
+      throw new ConflictError(
+        'COACH_REMOVED',
+        'This coach is not on the train any more. Please choose another seat.',
+      );
+    }
     await checkSeatsAreFree(tx, plan);
 
     const isWithinLimit = await ticketCounterRepository.addTickets(
@@ -306,6 +327,7 @@ function createBookingService({
         userId,
         tripId,
         classCode,
+        isExtra: plan.isExtra,
         fromStopIndex: plan.fromIndex,
         toStopIndex: plan.toIndex,
         arrivalAt: plan.arrivalAt,

@@ -12,8 +12,12 @@ const tripRepository = require('../repositories/trip.repository');
  * @property {number[]} stopKms
  * @property {number} fromIndex
  * @property {number} toIndex
- * @property {{ code: string, seatCount: number }[]} classes
+ * @property {{ code: string, isExtra: boolean, seatCount: number }[]} classes XTRA coaches of a class are their own line
  */
+
+/** A line of the search: one class, with normal or with XTRA coaches. */
+const toKey = (tripId, classCode, isExtra) =>
+  `${tripId}:${classCode}:${isExtra}`;
 
 /**
  * Creates the service that counts free seats (R2.6, R8.1). The search and the
@@ -38,7 +42,11 @@ function createSeatAvailabilityService({ prisma, now }) {
       return seatCount - taken;
     }
     if (phase === 'QUOTA' && toIndex === stopKms.length - 1) {
-      return calculateQuotas(stopKms, seatCount)[fromIndex] - usedQuota;
+      // A removed XTRA coach makes the quota smaller, maybe below what is sold.
+      return Math.max(
+        0,
+        calculateQuotas(stopKms, seatCount)[fromIndex] - usedQuota,
+      );
     }
     return 0;
   }
@@ -49,7 +57,7 @@ function createSeatAvailabilityService({ prisma, now }) {
    *
    * @template {TripJourney} T
    * @param {T[]} journeys
-   * @returns {Promise<(T & { phase: string, classes: { code: string, seatCount: number, freeSeats: number }[] })[]>}
+   * @returns {Promise<(T & { phase: string, classes: { code: string, isExtra: boolean, seatCount: number, freeSeats: number }[] })[]>}
    */
   async function addFreeSeats(journeys) {
     const tripIds = journeys.map(({ tripId }) => tripId);
@@ -60,11 +68,14 @@ function createSeatAvailabilityService({ prisma, now }) {
       tripRepository.findCancelledIds(prisma, tripIds),
     ]);
     const takenByClass = new Map(
-      takenRows.map((row) => [`${row.tripId}:${row.classCode}`, row.taken]),
+      takenRows.map((row) => [
+        toKey(row.tripId, row.classCode, row.isExtra),
+        row.taken,
+      ]),
     );
     const usedByStation = new Map(
       quotaRows.map((row) => [
-        `${row.tripId}:${row.classCode}:${row.boardingStopIndex}`,
+        `${toKey(row.tripId, row.classCode, row.isExtra)}:${row.boardingStopIndex}`,
         row.used,
       ]),
     );
@@ -83,15 +94,20 @@ function createSeatAvailabilityService({ prisma, now }) {
       return {
         ...journey,
         phase,
-        classes: journey.classes.map(({ code, seatCount }) => ({
-          code,
-          seatCount,
-          freeSeats: countFreeSeats(journey, phase, {
+        classes: journey.classes.map(({ code, isExtra, seatCount }) => {
+          const key = toKey(tripId, code, isExtra);
+
+          return {
+            code,
+            isExtra,
             seatCount,
-            taken: takenByClass.get(`${tripId}:${code}`) ?? 0,
-            usedQuota: usedByStation.get(`${tripId}:${code}:${fromIndex}`) ?? 0,
-          }),
-        })),
+            freeSeats: countFreeSeats(journey, phase, {
+              seatCount,
+              taken: takenByClass.get(key) ?? 0,
+              usedQuota: usedByStation.get(`${key}:${fromIndex}`) ?? 0,
+            }),
+          };
+        }),
       };
     });
   }

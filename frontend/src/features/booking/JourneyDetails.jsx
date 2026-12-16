@@ -25,8 +25,10 @@ export default function JourneyDetails({
   seats,
 }) {
   const day = toDhakaDay(new Date(departureAt));
-  // "KA-12" -> "KA". Coach codes have no "-".
-  const coaches = [...new Set(seats.map(({ label }) => label.split('-')[0]))];
+  // "KA-12" -> "KA", and "XTRA-KA-12" -> "XTRA-KA".
+  const coaches = [
+    ...new Set(seats.map(({ label }) => label.match(/^(XTRA-)?[^-]+/)[0])),
+  ];
 
   return (
     <>

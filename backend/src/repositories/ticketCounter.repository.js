@@ -71,7 +71,7 @@ async function countTickets(db, { userId, purchaseDate }) {
  */
 async function takeQuota(
   tx,
-  { tripId, classCode, boardingStopIndex },
+  { tripId, classCode, isExtra, boardingStopIndex },
   total,
   amount,
 ) {
@@ -81,12 +81,12 @@ async function takeQuota(
   }
   const changedRows = await tx.$executeRaw`
     INSERT INTO "QuotaAllocation" AS quota
-      ("tripId", "classCode", "boardingStopIndex", "total", "used")
+      ("tripId", "classCode", "isExtra", "boardingStopIndex", "total", "used")
     VALUES
-      (${tripId}, ${classCode}::"CoachClass", ${boardingStopIndex}, ${total}, ${amount})
-    ON CONFLICT ("tripId", "classCode", "boardingStopIndex")
-    DO UPDATE SET "used" = quota."used" + ${amount}
-    WHERE quota."used" + ${amount} <= quota."total"`;
+      (${tripId}, ${classCode}::"CoachClass", ${isExtra}, ${boardingStopIndex}, ${total}, ${amount})
+    ON CONFLICT ("tripId", "classCode", "isExtra", "boardingStopIndex")
+    DO UPDATE SET "used" = quota."used" + ${amount}, "total" = ${total}
+    WHERE quota."used" + ${amount} <= ${total}`;
 
   return changedRows === 1;
 }
@@ -101,7 +101,7 @@ async function takeQuota(
  */
 async function takeQuotaAgain(tx, key, amount) {
   const { total } = await tx.quotaAllocation.findUniqueOrThrow({
-    where: { tripId_classCode_boardingStopIndex: key },
+    where: { tripId_classCode_isExtra_boardingStopIndex: key },
     select: { total: true },
   });
 
@@ -115,7 +115,7 @@ async function takeQuotaAgain(tx, key, amount) {
  */
 function returnQuota(tx, key, amount) {
   return tx.quotaAllocation.update({
-    where: { tripId_classCode_boardingStopIndex: key },
+    where: { tripId_classCode_isExtra_boardingStopIndex: key },
     data: { used: { decrement: amount } },
   });
 }
@@ -133,7 +133,7 @@ function returnQuota(tx, key, amount) {
  */
 function findUsedQuotas(db, tripIds, now) {
   return db.$queryRaw`
-    SELECT booking."tripId", booking."classCode"::text,
+    SELECT booking."tripId", booking."classCode"::text, booking."isExtra",
            booking."fromStopIndex" AS "boardingStopIndex",
            COUNT(*)::int AS used
     FROM "Booking" booking
@@ -143,7 +143,8 @@ function findUsedQuotas(db, tripIds, now) {
       AND (booking.status = 'CONFIRMED' OR
            (booking.status IN ('HELD', 'PENDING_PAYMENT')
              AND booking."expiresAt" > ${now}))
-    GROUP BY booking."tripId", booking."classCode", booking."fromStopIndex"`;
+    GROUP BY booking."tripId", booking."classCode", booking."isExtra",
+             booking."fromStopIndex"`;
 }
 
 module.exports = {

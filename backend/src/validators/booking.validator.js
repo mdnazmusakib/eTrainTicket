@@ -61,7 +61,13 @@ const testPaymentSchema = z.strictObject({
 const tripIdSchema = z.strictObject({ tripId: idText });
 
 const seatMapSchema = z
-  .strictObject({ from: stationCode, to: stationCode, class: coachClass })
+  .strictObject({
+    from: stationCode,
+    to: stationCode,
+    class: coachClass,
+    // Only for the XTRA coaches of the class. An address has texts, no booleans.
+    xtra: z.literal('true', 'must be true, or not there').optional(),
+  })
   .refine(...isOtherStation);
 
 module.exports = {

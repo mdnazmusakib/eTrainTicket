@@ -1,3 +1,4 @@
+import { getLineKey, getLineName } from '../search/classLines';
 import { formatFare } from './bookingText';
 
 function Choice({ isActive, onClick, children }) {
@@ -18,13 +19,14 @@ function Choice({ isActive, onClick, children }) {
 }
 
 /**
- * All classes of this train, with the price and the free seats.
+ * All classes of this train, with the price and the free seats. XTRA coaches of
+ * a class are their own choice.
  *
  * @param {object} props
- * @param {{ code: string, farePaisa: number, freeSeats: number }[]} props.classes
+ * @param {{ code: string, isExtra: boolean, farePaisa: number, freeSeats: number }[]} props.classes
  * @param {Record<string, string>} props.classNames - class code -> name
- * @param {string} props.value
- * @param {(code: string) => void} props.onChange
+ * @param {import('../search/classLines').ClassLine} props.value
+ * @param {(line: import('../search/classLines').ClassLine) => void} props.onChange
  */
 export function ClassPicker({ classes, classNames, value, onChange }) {
   return (
@@ -32,12 +34,17 @@ export function ClassPicker({ classes, classNames, value, onChange }) {
       aria-label="Class"
       className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"
     >
-      {classes.map(({ code, farePaisa, freeSeats }) => (
-        <li key={code}>
-          <Choice isActive={code === value} onClick={() => onChange(code)}>
-            <span className="block font-medium">{classNames[code]}</span>
-            <span className="block">{formatFare(farePaisa)}</span>
-            <span className="block">{freeSeats} free</span>
+      {classes.map((line) => (
+        <li key={getLineKey(line)}>
+          <Choice
+            isActive={getLineKey(line) === getLineKey(value)}
+            onClick={() => onChange(line)}
+          >
+            <span className="block font-medium">
+              {getLineName(classNames[line.code], line.isExtra)}
+            </span>
+            <span className="block">{formatFare(line.farePaisa)}</span>
+            <span className="block">{line.freeSeats} free</span>
           </Choice>
         </li>
       ))}

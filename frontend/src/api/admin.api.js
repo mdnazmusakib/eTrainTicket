@@ -26,16 +26,3 @@ export async function changeRole(userId, role) {
 
   return user;
 }
-
-/**
- * Cancels a whole trip. Nobody can undo it (R22.11).
- *
- * @param {number} tripId
- * @param {string} reason - The passengers read it.
- */
-export function cancelTrip(tripId, reason) {
-  return authorizedRequest(`/admin/trips/${tripId}/cancel`, {
-    method: 'POST',
-    body: { reason },
-  });
-}

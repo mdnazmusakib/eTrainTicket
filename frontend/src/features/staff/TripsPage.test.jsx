@@ -163,4 +163,28 @@ describe('Trips page of the admin (R22.11)', () => {
       screen.queryByRole('heading', { name: 'Trips' }),
     ).not.toBeInTheDocument();
   });
+
+  it('the organizer uses the own address', async () => {
+    const sent = [];
+    let trip = TRIP;
+    open('/organizer/trips?date=2026-12-20&train=703', {
+      ...asUser({ ...RAHIM, role: 'ORGANIZER' }),
+      'GET /organizer/trips': () => [200, { trip }],
+      'POST /organizer/trips/7/cancel': ({ body }) => {
+        sent.push(body);
+        trip = CANCELLED;
+        return [200, { trip }];
+      },
+    });
+    await found();
+
+    clickButton('Cancel this train');
+    fill({ Reason: 'Flood near Feni' });
+    clickButton('Yes, cancel this train');
+
+    expect(
+      await screen.findByText('This train is cancelled'),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ reason: 'Flood near Feni' }]);
+  });
 });

@@ -117,6 +117,8 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
           cancelReason: null,
         },
         class: 'SHOVAN',
+        isExtra: false,
+        isRefundable: true,
         from: 'CGP',
         to: 'DAC',
         // 15:00 in Dhaka

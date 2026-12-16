@@ -177,9 +177,9 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-37 | Scheduler (R3.4, R10.5, R11.2) | node-cron, with the check at booking time as the safety net. A timer for each hold tells open pages at once (2026-12-15). | Simple and readable. |
 | BR-38 | Refund slab boundaries (R22.1–R22.6) | An exact boundary belongs to the slab that is cheaper for the passenger (for example exactly 48 h = "more than 48 h" slab). Keep the document's minimums as written. The deduction never exceeds the base fare. | Passenger-friendly, predictable. |
 | BR-39 | Counter refunds (R22.8) | A simple counter refund flow for COUNTER_STAFF in P8, using the same refund policy. | Counter tickets need a refund path. |
-| BR-40 | Special occasions (R22.10, R25) | One `specialOccasion` flag on the trip, set by the organizer. It enables extra coaches and blocks refunds. | One flag, one meaning. |
+| BR-40 | Holiday trains and XTRA coaches (R22.10, R25) | **Changed by Sakib on 2026-12-16** (before: one mark on an existing trip). A **holiday train** is a new, separate train for a period. An **XTRA coach** is one more coach on a train for a period. Tickets for both cannot be cancelled by the passenger. Normal seats on normal trains can. See "Holiday trains and XTRA coaches" in section 4. | Nobody in a normal seat loses anything. |
 | BR-41 | Refund settlement (R22.12) | Fully simulated refund (status changes on a timer or admin button), behind an adapter so a real API can be plugged in later. | Sandbox refund APIs are limited. |
-| BR-43 | Extra-coach surcharge (R25) | +20% for SHOVAN and S_CHAIR; +30% for all other classes. The surcharge is part of the base fare for refunds. | Clear class mapping. |
+| BR-43 | Surcharge (R25) | +20% for SHOVAN and S_CHAIR; +30% for all other classes. For XTRA coaches, and also for all seats of a **holiday train** (Sakib, 2026-12-16). The surcharge is part of the base fare for refunds. | Clear class mapping. |
 | BR-44 | Green seats (R26) | Green = seats held by anyone else (HELD / PENDING_PAYMENT), as in the screenshots' legend. | Matches the screenshots. |
 | BR-46 | Coach and seat labels (R27) | Coach code in the screenshots' style + seat number (for example `KA-12`); berths use `LO` / `UP`. | Familiar to users. |
 | BR-47 | Hosting (R28.6) | Vercel (frontend) + Render (backend) + Supabase (DB) + Upstash (Redis), free tiers. | Free and well documented. |
@@ -532,6 +532,31 @@ Details, chosen by me and shown to Sakib in the report:
 | Money that arrives after the cancellation? | Goes back in full, with the reason "cancelled by the railway". | No ticket can be given any more. |
 | The limit of 4 tickets per day? | The tickets do not count any more. | The same as for every cancellation. |
 | How does the passenger hear about it? | Email and simulated SMS, with the reason. No "How was your journey?". | |
+
+### Holiday trains and XTRA coaches: BR-10, BR-40, BR-43 (2026-12-16, P8)
+
+Decided by Sakib on 2026-12-16. This replaces the old meaning of BR-40 (a holiday mark on a trip that already exists).
+
+| Question | Choice (Sakib, 2026-12-16) | Other options |
+|---|---|---|
+| What is a holiday train? | **A new train that is not in the data.** The organizer chooses the route, the classes, the number of coaches and the period. After the period, it is gone. | A mark on a normal train |
+| What is an XTRA coach? | **One more coach of one class on a train, for a day or a period**, when there are many passengers. | |
+| Which tickets cannot be cancelled by the passenger? | **Tickets for a holiday train, and tickets for a seat in an XTRA coach.** Normal seats on a normal train can be cancelled. | Only holiday trains; all new tickets of a train with an XTRA coach |
+| Does a holiday train cost more? | **Yes, also + 20% / + 30% (BR-43).** | The normal price |
+| How does the organizer set the route and the times of a holiday train? | **Copy an existing train**, change the start time and take out stations. The other times move by themselves. | Type everything by hand |
+| Who gives a holiday train its number? | **The system, from 901 to 999.** The organizer types only the name. | The organizer |
+| Can a holiday train be removed before the period ends? | **Yes, on every day without passengers.** On a day with passengers, the organizer must cancel it, and everybody gets 100% back. | Only cancel |
+| How many XTRA coaches? | **At most 5 for one train on one day**, all classes together. | No limit |
+| Can an XTRA coach be removed? | **Always, while nobody has booked or is holding a seat in it.** Days of the period with passengers keep the coach, the other days lose it. | |
+| What does the search show? | **XTRA coaches have their own line**, with their own price. | One line with "from ৳371" |
+| Which trains can an organizer change? | **All trains.** | Only some trains |
+
+Proposed by me and confirmed by Sakib on 2026-12-16:
+
+- One booking has normal seats or XTRA seats, never both, because they are separate lines.
+- The organizer can add and remove until the train leaves its first station.
+- More than 48 hours before departure, XTRA seats have their own station quotas (BR-18), separate from the normal seats of the class.
+- One period has at most 30 days.
 
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 

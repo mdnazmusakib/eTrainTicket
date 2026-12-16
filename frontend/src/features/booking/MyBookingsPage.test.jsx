@@ -204,7 +204,7 @@ describe('MyBookingsPage (R21.3)', () => {
 
     it.each([
       ['TOO_LATE', 'It is too late to cancel this ticket.'],
-      ['NO_REFUNDS', 'Tickets for this holiday train are not refundable.'],
+      ['NO_REFUNDS', 'This ticket is not refundable.'],
     ])('says why it is not possible: %s', async (phase, text) => {
       openList({ upcoming: [{ ...PAID, cancellation: { phase } }] });
 
