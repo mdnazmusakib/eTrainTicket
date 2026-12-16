@@ -248,4 +248,22 @@ describe('SearchPage', () => {
 
     expect(await heading('Feni to Dhaka')).toBeInTheDocument();
   });
+
+  it('shows a train that the railway has cancelled, without a way to its seats (R22.11)', async () => {
+    openSearch(
+      {},
+      {
+        'GET /trips': () => [
+          200,
+          { trips: [{ ...DAY_TRAIN, isCancelled: true }] },
+        ],
+      },
+    );
+
+    const card = await trainCard('Subarna Express (701)');
+
+    expect(card.getByText('Cancelled by the railway')).toBeInTheDocument();
+    expect(card.queryByText('Choose seats')).not.toBeInTheDocument();
+    expect(card.queryByText('No seats available')).not.toBeInTheDocument();
+  });
 });

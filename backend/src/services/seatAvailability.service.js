@@ -2,6 +2,7 @@ const { calculateQuotas } = require('../domain/quota');
 const { getSalesPhase } = require('../domain/salesWindow');
 const bookingRepository = require('../repositories/booking.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
+const tripRepository = require('../repositories/trip.repository');
 
 /**
  * @typedef {object} TripJourney
@@ -43,7 +44,7 @@ function createSeatAvailabilityService({ prisma, now }) {
   }
 
   /**
-   * Adds the free seats to every class of every journey. Two queries, also for
+   * Adds the free seats to every class of every journey. Three queries, also for
    * many journeys.
    *
    * @template {TripJourney} T
@@ -51,13 +52,12 @@ function createSeatAvailabilityService({ prisma, now }) {
    * @returns {Promise<(T & { phase: string, classes: { code: string, seatCount: number, freeSeats: number }[] })[]>}
    */
   async function addFreeSeats(journeys) {
-    const [takenRows, quotaRows] = await Promise.all([
+    const tripIds = journeys.map(({ tripId }) => tripId);
+    const [takenRows, quotaRows, cancelledIds] = await Promise.all([
       bookingRepository.countTakenSeats(prisma, journeys, now()),
-      ticketCounterRepository.findUsedQuotas(
-        prisma,
-        journeys.map(({ tripId }) => tripId),
-        now(),
-      ),
+      ticketCounterRepository.findUsedQuotas(prisma, tripIds, now()),
+      // Asked each time: the search may have the trips from the cache (BR-30).
+      tripRepository.findCancelledIds(prisma, tripIds),
     ]);
     const takenByClass = new Map(
       takenRows.map((row) => [`${row.tripId}:${row.classCode}`, row.taken]),
@@ -72,7 +72,11 @@ function createSeatAvailabilityService({ prisma, now }) {
     return journeys.map((journey) => {
       const { tripId, fromIndex, originDepartureAt, departureAt } = journey;
       const phase = getSalesPhase(
-        { departureAt: originDepartureAt, boardingAt: departureAt },
+        {
+          departureAt: originDepartureAt,
+          boardingAt: departureAt,
+          isCancelled: cancelledIds.has(tripId),
+        },
         now(),
       );
 

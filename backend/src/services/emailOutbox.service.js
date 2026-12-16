@@ -6,6 +6,7 @@ const {
   feedbackEmail,
   refundPaidEmail,
   ticketEmail,
+  tripCancelledEmail,
 } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
@@ -53,6 +54,16 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
         refund: getRefunds(booking).find(
           ({ reason }) => reason === 'CANCELLED_BY_USER',
         ),
+        bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
+      }),
+    TRIP_CANCELLED: (booking) =>
+      tripCancelledEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        refundPaisa: getRefunds(booking).find(
+          ({ reason }) => reason === 'CANCELLED_BY_RAILWAY',
+        ).amountPaisa,
+        reason: booking.trip.cancelReason,
         bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
       }),
     REFUND_PAID: (booking) =>

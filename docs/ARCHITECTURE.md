@@ -137,9 +137,10 @@ Database    commits all or nothing
 | send emails | every minute | `emailOutbox.sendDue()` (R11) |
 | expire upgrade offers | every minute | `upgradeService.expireOffers()` |
 | generate trips | daily 03:00 Asia/Dhaka, and at every server start | `generateTrips(prisma, now)` (BR-13) |
+| cancel the bookings of cancelled trips | every minute | `tripCancellationService.cancelBookings()` (R22.11) |
 | pay refunds back (simulated) | every minute | `refundService.payDue()` (BR-41) |
 
-  Built (`src/jobs/index.js`): expire holds and generate trips (P4), ask for open payments (P5), send emails (P6) and pay refunds back (P7). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
+  Built (`src/jobs/index.js`): expire holds and generate trips (P4), ask for open payments (P5), send emails (P6), cancel the bookings of cancelled trips and pay refunds back (P7). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
 - **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11). The room `user:<userId>` comes with the upgrade offers (P8).
 - **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
 
@@ -190,7 +191,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Reference | `Station` | `code` unique, `nameEn`, `nameBn` | 225 rows from `stations.json` |
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
 | | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
-| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. Built: the first 3 columns; the others follow (AD-20) |
+| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `specialOccasion`, `cancelledAt`, `cancelReason`, `cancelledById`, `currentStopIndex` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. CHECK: a reason exactly when cancelled. Built: all but `currentStopIndex` (AD-20) |
 | | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
@@ -561,7 +562,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
-| AD-20 | Tables and columns are added with the feature that uses them. `Trip.status`, `specialOccasion`, `currentStopIndex`, `cancelledByRailway`, `Coach.isExtra`, `QuotaAllocation` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14) | 7.1, 7.7 |
+| AD-20 | Tables and columns are added with the feature that uses them. `Trip.currentStopIndex`, `Coach.isExtra` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14; list updated 2026-12-16) | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
 | AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
@@ -611,6 +612,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-67 | The page sends the amount that the user has seen, and the server compares it with its own. When it is different, nothing is cancelled. The server never pays the amount from the page. Alternative: calculate only on the server; but then the user can get less than the page has said (2026-12-16) | 10 |
 | AD-68 | Payout: first `payBack` at the company, then PAID in our database. When the server stops in between, the next run asks again with the same refund number. Alternative: first PAID; but then the money can be lost without a trace (2026-12-16) | 10 |
 | AD-69 | `Payment.status` stays PAID after a cancellation. The payment did happen, and `Refund` says what went back. Alternative: REFUNDED; but this means a payment that never became a ticket (2026-12-16) | 7.1 |
+| AD-70 | The railway cancels a trip in two steps: first `Trip.cancelledAt` in one UPDATE, then every booking in its own transaction, and a job finishes what is left. A hold and a payment read the trip with `FOR SHARE`, so no ticket is sold during the first step; buyers do not wait for each other. Alternative: one big transaction; but it locks hundreds of rows, and one problem stops everybody (2026-12-16) | 10 |
+| AD-71 | If a trip is cancelled is never cached: the search asks the database each time, with one small query for all trains. Alternative: delete the cache entries; but one trip is in the searches of many pairs of stations (2026-12-16) | 10 |
 
 ## 18. Open points
 

@@ -8,10 +8,26 @@ const STATUS_TEXT = {
 };
 
 /**
- * @param {{ status: string, pnr: string | null }} booking
+ * @param {{ status: string, trip: { cancelReason: string | null }, refunds: { reason: string }[] }} booking
+ * @returns {boolean} false when the user had cancelled the ticket before (R22.11)
+ */
+export function isCancelledByRailway({ status, trip, refunds }) {
+  return (
+    status === 'CANCELLED' &&
+    Boolean(trip.cancelReason) &&
+    refunds.every(({ reason }) => reason !== 'CANCELLED_BY_USER')
+  );
+}
+
+/**
+ * @param {object} booking
  * @returns {string} a paid ticket (with a PNR) is cancelled, a hold is released
  */
-export function getStatusText({ status, pnr }) {
+export function getStatusText(booking) {
+  const { status, pnr } = booking;
+  if (isCancelledByRailway(booking)) {
+    return 'Cancelled by the railway';
+  }
   return status === 'CANCELLED' && pnr ? 'Cancelled' : STATUS_TEXT[status];
 }
 
@@ -40,6 +56,7 @@ export const FAILED_PAYMENT_TEXT = {
 
 /** Why money goes back (BR-15). */
 export const REFUND_TEXT = {
+  CANCELLED_BY_RAILWAY: 'The railway has cancelled this train.',
   CANCELLED_BY_USER: 'You have cancelled this ticket.',
   LATE_PAYMENT_NO_SEAT:
     'Your payment came after the end of your time, and your seats were not free any more.',
@@ -86,13 +103,16 @@ export function countSeats(count) {
 /**
  * Says why there are no seats, or which ones the user can buy (R7).
  *
- * @param {'NOT_OPEN' | 'QUOTA' | 'OPEN' | 'CLOSED'} phase
+ * @param {'NOT_OPEN' | 'QUOTA' | 'OPEN' | 'CLOSED' | 'CANCELLED'} phase
  * @param {number} freeSeats of the class
  * @returns {string | null}
  */
 export function getSaleNote(phase, freeSeats) {
   if (phase === 'NOT_OPEN') {
     return 'Tickets for this train are not on sale yet.';
+  }
+  if (phase === 'CANCELLED') {
+    return 'The railway has cancelled this train. Please choose another one.';
   }
   if (phase === 'CLOSED') {
     return 'Online sales for this train have ended.';

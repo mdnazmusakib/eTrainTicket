@@ -7,6 +7,9 @@ const { validate } = require('../middleware/validate');
 const {
   roleSchema,
   searchSchema,
+  tripCancelSchema,
+  tripIdSchema,
+  tripSearchSchema,
   userIdSchema,
 } = require('../validators/admin.validator');
 const { feedbackListSchema } = require('../validators/feedback.validator');
@@ -18,11 +21,21 @@ const { feedbackListSchema } = require('../validators/feedback.validator');
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/admin.service').createAdminService>} services.adminService
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
+ * @param {ReturnType<import('../services/tripCancellation.service').createTripCancellationService>} services.tripCancellationService
  * @returns {import('express').Router}
  */
-function createAdminRoutes({ authService, adminService, feedbackService }) {
+function createAdminRoutes({
+  authService,
+  adminService,
+  feedbackService,
+  tripCancellationService,
+}) {
   const router = express.Router();
-  const controller = createAdminController({ adminService, feedbackService });
+  const controller = createAdminController({
+    adminService,
+    feedbackService,
+    tripCancellationService,
+  });
 
   // WHY here and not on each route: a new admin route is then protected, even
   // when someone forgets to think about it.
@@ -34,6 +47,17 @@ function createAdminRoutes({ authService, adminService, feedbackService }) {
     validate(userIdSchema, 'params'),
     validate(roleSchema),
     controller.changeRole,
+  );
+  router.get(
+    '/trips',
+    validate(tripSearchSchema, 'query'),
+    controller.findTrip,
+  );
+  router.post(
+    '/trips/:id/cancel',
+    validate(tripIdSchema, 'params'),
+    validate(tripCancelSchema),
+    controller.cancelTrip,
   );
   router.get(
     '/feedback',

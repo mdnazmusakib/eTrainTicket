@@ -36,6 +36,7 @@ function createApp({
   seatMapService,
   ticketService,
   trainInfoService,
+  tripCancellationService,
   tripSearchService,
   verificationService,
 }) {
@@ -55,7 +56,12 @@ function createApp({
   );
   app.use(
     '/api/admin',
-    createAdminRoutes({ authService, adminService, feedbackService }),
+    createAdminRoutes({
+      authService,
+      adminService,
+      feedbackService,
+      tripCancellationService,
+    }),
   );
   app.use('/api', createProfileRoutes({ authService, profileService }));
   app.use(

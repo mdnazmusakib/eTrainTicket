@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 
-import { formatMoment } from '../../lib/dates';
-import { toSeatsUrl } from '../search/searchUrls';
+import { formatMoment, toDhakaDay } from '../../lib/dates';
+import { toSearchUrl, toSeatsUrl } from '../search/searchUrls';
 import {
   REFUND_TEXT,
   formatFare,
   getRefundNotes,
   getStatusText,
+  isCancelledByRailway,
 } from './bookingText';
 
 function Check() {
@@ -70,7 +71,8 @@ function RefundNotice({ reason, status, amountPaisa, deductionPaisa, paidAt }) {
 
 /** What has become of a booking that is not a hold any more. */
 export function BookingResult({ booking }) {
-  const { id, pnr, status, trip, totalPaisa, refunds } = booking;
+  const { id, pnr, status, trip, totalPaisa, refunds, departureAt } = booking;
+  const isByRailway = isCancelledByRailway(booking);
 
   return (
     <>
@@ -96,7 +98,14 @@ export function BookingResult({ booking }) {
             </div>
           </section>
         ) : (
-          <h2 className="mt-6 text-lg font-bold">{getStatusText(booking)}</h2>
+          <>
+            <h2 className="mt-6 text-lg font-bold">{getStatusText(booking)}</h2>
+            {isByRailway && (
+              <p className="mt-1 wrap-anywhere">
+                We are sorry. Reason: {trip.cancelReason}
+              </p>
+            )}
+          </>
         )}
         {refunds.map((refund, index) => (
           // Refunds never change their order.
@@ -105,10 +114,19 @@ export function BookingResult({ booking }) {
       </div>
       {['EXPIRED', 'CANCELLED'].includes(status) && (
         <Link
-          to={toSeatsUrl(trip.id, booking)}
+          to={
+            trip.cancelReason
+              ? toSearchUrl({
+                  from: booking.from,
+                  to: booking.to,
+                  class: booking.class,
+                  date: toDhakaDay(new Date(departureAt)),
+                })
+              : toSeatsUrl(trip.id, booking)
+          }
           className="mt-4 inline-block rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
         >
-          Choose seats again
+          {trip.cancelReason ? 'Find another train' : 'Choose seats again'}
         </Link>
       )}
     </>

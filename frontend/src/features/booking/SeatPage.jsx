@@ -191,7 +191,7 @@ function SeatChooser({ tripId, from, to, info }) {
 
   const day = toDhakaDay(new Date(trip.departureAt));
   const saleNote = getSaleNote(trip.phase, freeSeats);
-  return (
+  const top = (
     <>
       <Link
         to={toSearchUrl({
@@ -212,6 +212,23 @@ function SeatChooser({ tripId, from, to, info }) {
         className={classNames[classCode] ?? classCode}
         seats={free}
       />
+    </>
+  );
+
+  // Also when the railway cancels the train while this page is open (R22.11).
+  if (trip.phase === 'CANCELLED') {
+    return (
+      <>
+        {top}
+        <div role="alert">
+          <Note>{saleNote}</Note>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {top}
       <Note>
         Other people may be buying seats on this train right now. A green seat
         can become free again, for example when a payment fails.

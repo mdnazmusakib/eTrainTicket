@@ -100,7 +100,7 @@ function createTripSearchService({
 
   /** Adds the fares and the rating, and leaves out what only the backend needs. */
   function toSearchResult(journey, getRating) {
-    const { tripId, train, departureAt, arrivalAt, classes } = journey;
+    const { tripId, train, departureAt, arrivalAt, classes, phase } = journey;
     const { stopKms, fromIndex, toIndex } = journey;
 
     return {
@@ -108,6 +108,7 @@ function createTripSearchService({
       train: { ...train, rating: getRating(train.number) },
       departureAt,
       arrivalAt,
+      isCancelled: phase === 'CANCELLED',
       classes: classes.map(({ code, freeSeats }) => ({
         code,
         farePaisa: calculateFare({

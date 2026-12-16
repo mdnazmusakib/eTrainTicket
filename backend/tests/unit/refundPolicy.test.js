@@ -9,9 +9,10 @@ const createBooking = ({
   classCode = 'SHOVAN',
   fares = [35_100],
   specialOccasion = false,
+  cancelledAt = null,
 } = {}) => ({
   classCode,
-  trip: { departureAt: DEPARTURE, specialOccasion },
+  trip: { departureAt: DEPARTURE, specialOccasion, cancelledAt },
   seats: fares.map((basePaisa) => ({
     basePaisa,
     serviceChargePaisa: SERVICE_CHARGE,
@@ -130,5 +131,14 @@ describe('getCancellation (R22.1 to R22.7, BR-38)', () => {
 
     expect(result.phase).toBe('NO_REFUNDS');
     expect(result.refundPaisa).toBeUndefined();
+  });
+
+  it('offers no cancellation with a deduction when the railway has cancelled the trip (R22.11)', () => {
+    expect(
+      cancelBefore(48 * HOUR, {
+        cancelledAt: DEPARTURE,
+        specialOccasion: true,
+      }),
+    ).toEqual({ phase: 'TRIP_CANCELLED' });
   });
 });

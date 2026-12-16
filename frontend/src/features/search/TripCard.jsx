@@ -28,13 +28,15 @@ function Tag({ children }) {
  * @param {Record<string, string>} props.classNames - class code -> name
  */
 export default function TripCard({ trip, search, classNames }) {
-  const { train, departureAt, arrivalAt, classes } = trip;
+  const { train, departureAt, arrivalAt, classes, isCancelled } = trip;
   const { date: day, class: chosenClass } = search;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
   const hasClass = classes.some(({ code }) => code === chosenClass);
 
   return (
-    <li className="mt-4 rounded-md border border-slate-300 bg-white p-4">
+    <li
+      className={`mt-4 rounded-md border border-slate-300 p-4 ${isCancelled ? 'bg-slate-200 text-slate-700' : 'bg-white'}`}
+    >
       <h2 className="text-lg font-bold">
         <Link to={`/trains/${train.number}`} className="underline">
           {train.nameEn} ({train.number})
@@ -46,38 +48,45 @@ export default function TripCard({ trip, search, classNames }) {
         <span className="font-medium">{formatTime(arrivalAt, day)}</span>,{' '}
         {formatDuration(departureAt, arrivalAt)}
       </p>
-      <div className="flex flex-wrap gap-2">
-        {!hasSeats && <Tag>No seats available</Tag>}
-        {!hasClass && <Tag>This class is not on this train</Tag>}
-      </div>
-      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {classes.map(({ code, farePaisa, freeSeats }) => (
-          <li key={code}>
-            <Link
-              to={toSeatsUrl(trip.id, { ...search, class: code })}
-              className={`flex h-full w-full flex-col rounded-md border-2 p-2 text-left text-sm ${
-                code === chosenClass
-                  ? 'border-emerald-800 bg-emerald-50'
-                  : 'border-slate-300 hover:border-emerald-700'
-              }`}
-            >
-              <span className="block font-medium">{classNames[code]}</span>
-              {/* Fares are always whole taka (BR-24). */}
-              <span className="block">৳{farePaisa / 100}</span>
-              <span className="block text-slate-600">
-                {seatText(freeSeats)}
-              </span>
-              <span className="mt-1 block font-medium text-emerald-800 underline">
-                Choose seats
-              </span>
-              {/* WHY text too: some people cannot see the difference in colour. */}
-              {code === chosenClass && (
-                <span className="block font-medium">Your class</span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {isCancelled && (
+        <p className="mt-2 font-bold text-red-800">Cancelled by the railway</p>
+      )}
+      {!isCancelled && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {!hasSeats && <Tag>No seats available</Tag>}
+            {!hasClass && <Tag>This class is not on this train</Tag>}
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {classes.map(({ code, farePaisa, freeSeats }) => (
+              <li key={code}>
+                <Link
+                  to={toSeatsUrl(trip.id, { ...search, class: code })}
+                  className={`flex h-full w-full flex-col rounded-md border-2 p-2 text-left text-sm ${
+                    code === chosenClass
+                      ? 'border-emerald-800 bg-emerald-50'
+                      : 'border-slate-300 hover:border-emerald-700'
+                  }`}
+                >
+                  <span className="block font-medium">{classNames[code]}</span>
+                  {/* Fares are always whole taka (BR-24). */}
+                  <span className="block">৳{farePaisa / 100}</span>
+                  <span className="block text-slate-600">
+                    {seatText(freeSeats)}
+                  </span>
+                  <span className="mt-1 block font-medium text-emerald-800 underline">
+                    Choose seats
+                  </span>
+                  {/* WHY text too: some people cannot see the difference in colour. */}
+                  {code === chosenClass && (
+                    <span className="block font-medium">Your class</span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </li>
   );
 }

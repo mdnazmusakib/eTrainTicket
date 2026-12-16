@@ -2,13 +2,20 @@ import { Link } from 'react-router';
 
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
 import { countStars } from '../feedback/starText';
-import { formatFare, getRefundNotes, getStatusText } from './bookingText';
+import {
+  formatFare,
+  getRefundNotes,
+  getStatusText,
+  isCancelledByRailway,
+} from './bookingText';
 
 const LINK =
   'inline-flex min-h-11 items-center font-medium text-emerald-800 underline';
 
-/** Why there is no link to cancel (R22.5, R22.10). */
+/** Why there is no link to cancel (R22.5, R22.10, R22.11). */
 const NO_CANCEL = {
+  TRIP_CANCELLED:
+    'The railway has cancelled this train. You get all your money back.',
   TOO_LATE: 'It is too late to cancel this ticket.',
   NO_REFUNDS: 'Tickets for this holiday train are not refundable.',
 };
@@ -49,6 +56,11 @@ export default function BookingRow({ booking, names }) {
           '. ',
         )}
       </p>
+      {isCancelledByRailway(booking) && (
+        <p className="mt-1 text-sm wrap-anywhere text-slate-700">
+          Reason: {trip.cancelReason}
+        </p>
+      )}
       {isPaid && (
         <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
           <span>

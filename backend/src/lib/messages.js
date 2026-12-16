@@ -173,6 +173,42 @@ function cancelledEmail({ name, refund, bookingUrl, ...journey }) {
 }
 
 /**
+ * The SMS when the railway cancels a trip (R22.11).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { refundPaisa: number, reason: string }} input
+ */
+function tripCancelledSms({ train, departureAt, refundPaisa, reason }) {
+  return `eTrainTicket: The railway has cancelled ${train.nameEn} (${train.number}) on ${MOMENT_FORMAT.format(departureAt)}. Reason: ${reason}. You get all your money back: ${formatTaka(refundPaisa)}. You do not need to do anything.`;
+}
+
+/**
+ * The email when the railway cancels a trip (R22.11).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, refundPaisa: number, reason: string, bookingUrl: string }} input
+ */
+function tripCancelledEmail({
+  name,
+  refundPaisa,
+  reason,
+  bookingUrl,
+  ...journey
+}) {
+  const { train } = journey;
+
+  return {
+    subject: `Your train is cancelled: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `We are sorry. The railway has cancelled ${writeJourney(journey)}. Your ticket is not valid any more.`,
+      `Reason: ${reason}`,
+      `You get everything back, also the service charge: ${formatTaka(refundPaisa)}. You do not need to do anything.`,
+      `The money goes back the same way that you paid. In real life, this takes up to 8 working days. In this simulation, it takes about ${REFUND_PAYOUT_MINUTES} minutes. See your refund: ${bookingUrl}`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
  * The email after the money went back (R22.12).
  *
  * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, amountPaisa: number, bookingUrl: string }} input
@@ -198,4 +234,6 @@ module.exports = {
   feedbackEmail,
   refundPaidEmail,
   ticketEmail,
+  tripCancelledEmail,
+  tripCancelledSms,
 };

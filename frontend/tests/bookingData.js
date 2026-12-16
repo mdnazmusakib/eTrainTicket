@@ -12,7 +12,7 @@ export const BOOKING = {
   payment: null,
   paymentProvider: null,
   refunds: [],
-  trip: { id: 1, train: DAY_TRAIN.train },
+  trip: { id: 1, train: DAY_TRAIN.train, cancelReason: null },
   class: 'SNIGDHA',
   from: 'CGP',
   to: 'DAC',

@@ -17,10 +17,10 @@ const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
  *
  * @param {object} booking
  * @param {string} booking.classCode
- * @param {{ departureAt: Date, specialOccasion: boolean }} booking.trip departureAt is the time at the first station of the train (Sakib, 2026-12-16)
+ * @param {{ departureAt: Date, specialOccasion: boolean, cancelledAt?: Date | null }} booking.trip departureAt is the time at the first station of the train (Sakib, 2026-12-16)
  * @param {{ basePaisa: number, serviceChargePaisa: number }[]} booking.seats
  * @param {Date} now
- * @returns {{ phase: 'NO_REFUNDS' | 'TOO_LATE' } | {
+ * @returns {{ phase: 'TRIP_CANCELLED' | 'NO_REFUNDS' | 'TOO_LATE' } | {
  *   phase: 'OPEN',
  *   percent: number,
  *   deductionPaisa: number,
@@ -30,6 +30,10 @@ const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
  * }} serviceChargePaisa never goes back (R22.7). After validUntil, the refund is smaller.
  */
 function getCancellation({ classCode, trip, seats }, now) {
+  // First: these tickets get everything back, also for a holiday train.
+  if (trip.cancelledAt) {
+    return { phase: 'TRIP_CANCELLED' };
+  }
   if (trip.specialOccasion) {
     return { phase: 'NO_REFUNDS' };
   }

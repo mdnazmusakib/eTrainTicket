@@ -19,6 +19,9 @@ const ALLOWED_MOVES = Object.freeze({
 /** Seats that nobody has paid for yet. These bookings end by themselves. */
 const HOLD_STATUSES = Object.freeze(['HELD', 'PENDING_PAYMENT']);
 
+/** These bookings keep their seats. */
+const SEAT_STATUSES = Object.freeze([...HOLD_STATUSES, 'CONFIRMED']);
+
 /**
  * @param {BookingStatus} status
  * @returns {boolean} true while nobody has paid and the time still counts
@@ -32,7 +35,7 @@ function isHold(status) {
  * @returns {boolean} true while the booking keeps its seats and counts for the daily limit
  */
 function keepsSeats(status) {
-  return isHold(status) || status === 'CONFIRMED';
+  return SEAT_STATUSES.includes(status);
 }
 
 /**
@@ -47,4 +50,10 @@ function assertCanMove(from, to) {
   }
 }
 
-module.exports = { HOLD_STATUSES, assertCanMove, isHold, keepsSeats };
+module.exports = {
+  HOLD_STATUSES,
+  SEAT_STATUSES,
+  assertCanMove,
+  isHold,
+  keepsSeats,
+};

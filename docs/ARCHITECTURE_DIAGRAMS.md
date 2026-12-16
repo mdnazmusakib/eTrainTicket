@@ -187,6 +187,9 @@ erDiagram
     date serviceDate "unique with trainId"
     timestamptz departureAt
     bool specialOccasion
+    timestamptz cancelledAt "by the railway"
+    string cancelReason
+    int cancelledById FK
     int currentStopIndex
   }
   COACH {

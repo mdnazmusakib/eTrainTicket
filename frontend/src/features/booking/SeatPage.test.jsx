@@ -342,4 +342,21 @@ describe('SeatPage', () => {
     // The seats are still chosen.
     expect(screen.getByText('1 seat selected')).toBeInTheDocument();
   });
+
+  it('shows no seats any more when the railway cancels the train (R22.11)', async () => {
+    const backend = openSeats();
+    await choose('NEO-1');
+
+    backend.change = { phase: 'CANCELLED' };
+    act(() => openSocket().receive('seats.changed'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The railway has cancelled this train.',
+    );
+    expect(screen.queryByRole('button', { name: /NEO-1/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Continue/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to the trains' }),
+    ).toBeInTheDocument();
+  });
 });

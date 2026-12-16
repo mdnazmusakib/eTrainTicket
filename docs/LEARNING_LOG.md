@@ -335,3 +335,13 @@ Full explanation: [docs/learn/26-cancellation/explanation.md](learn/26-cancellat
 - **Idempotent payout:** the same refund number twice is one payment. So "try again" is safe
 - **Order with an outside service:** first the company, then our database. Decide which mistake is less bad
 - **Simulation behind an adapter:** a real refund API later changes one file
+
+## Task 27 (2026-12-16): the railway cancels a train (P7 part 2)
+
+Full explanation: [docs/learn/27-trip-cancellation/explanation.md](learn/27-trip-cancellation/explanation.md)
+
+- **Mark first, then work:** one small change stops the sale at once. The long work comes after it
+- **Job that finishes the work:** it looks for what is left, so a stopped server forgets nobody
+- **`FOR SHARE` and `FOR UPDATE`:** many readers can hold the first lock together, but a writer must wait for all of them
+- **Question inside the UPDATE (`WHERE cancelledAt IS NULL`):** of two clicks, only one changes something
+- **Do not cache what must be true now:** the list of trains may be 1 minute old, "cancelled" may not

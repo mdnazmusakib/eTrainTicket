@@ -20,6 +20,10 @@ const LINK =
 
 /** Why there is nothing to cancel. */
 const NO_CANCELLATION = {
+  TRIP_CANCELLED: {
+    title: 'The railway has cancelled this train',
+    text: 'You get all your money back. You do not need to do anything.',
+  },
   NO_REFUNDS: {
     title: 'This ticket cannot be cancelled',
     text: 'It is for a holiday train. These tickets are not refundable.',

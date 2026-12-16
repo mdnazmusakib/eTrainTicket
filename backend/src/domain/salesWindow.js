@@ -13,8 +13,9 @@ const HOUR_MS = 60 * MINUTE_MS;
  * - QUOTA: only journeys to the last station, and each station has its own seats
  * - OPEN: every journey, from all free seats
  * - CLOSED: the train leaves the boarding station in 30 minutes or less
+ * - CANCELLED: the railway has cancelled the trip (R22.11)
  *
- * @typedef {'NOT_OPEN' | 'QUOTA' | 'OPEN' | 'CLOSED'} SalesPhase
+ * @typedef {'NOT_OPEN' | 'QUOTA' | 'OPEN' | 'CLOSED' | 'CANCELLED'} SalesPhase
  */
 
 /**
@@ -28,10 +29,14 @@ const HOUR_MS = 60 * MINUTE_MS;
  * @param {object} trip
  * @param {Date} trip.departureAt when the train leaves its origin
  * @param {Date} trip.boardingAt when it leaves the passenger's station
+ * @param {boolean} trip.isCancelled
  * @param {Date} now
  * @returns {SalesPhase}
  */
-function getSalesPhase({ departureAt, boardingAt }, now) {
+function getSalesPhase({ departureAt, boardingAt, isCancelled }, now) {
+  if (isCancelled) {
+    return 'CANCELLED';
+  }
   if (boardingAt - now <= SALES_CLOSE_MINUTES * MINUTE_MS) {
     return 'CLOSED';
   }

@@ -27,6 +27,9 @@ const { createRefundService } = require('./services/refund.service');
 const { createSeatMapService } = require('./services/seatMap.service');
 const { createTicketService } = require('./services/ticket.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
+const {
+  createTripCancellationService,
+} = require('./services/tripCancellation.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
   createVerificationService,
@@ -148,6 +151,13 @@ function createServices({
     events,
     now,
   });
+  const tripCancellationService = createTripCancellationService({
+    prisma,
+    bookingLifecycle,
+    smsSender,
+    events,
+    now,
+  });
   const seatMapService = createSeatMapService({
     prisma,
     bookingLifecycle,
@@ -180,6 +190,7 @@ function createServices({
     seatMapService,
     ticketService,
     trainInfoService,
+    tripCancellationService,
     tripSearchService,
     verificationService,
   };

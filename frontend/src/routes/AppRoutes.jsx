@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router';
 import Layout from '../components/Layout';
 import AdminPage from '../features/admin/AdminPage';
 import FeedbackListPage from '../features/admin/FeedbackListPage';
+import TripsPage from '../features/admin/TripsPage';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
@@ -28,6 +29,7 @@ import { ROLE_PAGES } from './rolePages';
 /** The pages of one role that are ready. */
 const READY_PAGES = {
   '/admin': <AdminPage />,
+  '/admin/trips': <TripsPage />,
   '/admin/feedback': <FeedbackListPage />,
 };
 

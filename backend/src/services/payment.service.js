@@ -20,6 +20,7 @@ const {
 const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const refundRepository = require('../repositories/refund.repository');
+const tripRepository = require('../repositories/trip.repository');
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -38,11 +39,15 @@ const hasMoney = ({ status }) => ['PAID', 'REFUNDED'].includes(status);
  * Why a booking cannot take money any more, or undefined.
  *
  * @param {LockedBooking} booking
+ * @param {boolean} isTripCancelled
  */
-function getRefundReason({ status, pnr }) {
+function getRefundReason({ status, pnr }, isTripCancelled) {
   // It was paid before, also when the ticket is cancelled now.
   if (pnr) {
     return 'SECOND_PAYMENT';
+  }
+  if (isTripCancelled) {
+    return 'CANCELLED_BY_RAILWAY';
   }
   return status === 'CANCELLED' ? 'RELEASED' : undefined;
 }
@@ -381,7 +386,11 @@ function createPaymentService({
       if (hasMoney(fresh)) {
         return;
       }
-      const reason = getRefundReason(booking) ?? refundReason;
+      const isTripCancelled = await tripRepository.lockAndCheckCancelled(
+        tx,
+        booking.tripId,
+      );
+      const reason = getRefundReason(booking, isTripCancelled) ?? refundReason;
       const finishedAt = now();
 
       if (!reason) {

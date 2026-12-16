@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 
-import { BOOKING, PNR, createRefund } from '../../../tests/bookingData';
+import { BOOKING, PAID, PNR, createRefund } from '../../../tests/bookingData';
 import { wait } from '../../../tests/clock';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
@@ -468,5 +468,27 @@ describe('a booking that cannot be shown', () => {
     clickButton('Try again');
     expect(await heading('The time is over')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says why the railway has cancelled the train, and shows other trains (R22.11)', async () => {
+    openBooking({
+      ...PAID,
+      status: 'CANCELLED',
+      cancellation: null,
+      trip: { ...PAID.trip, cancelReason: 'Flood near Feni' },
+      refunds: [createRefund({ reason: 'CANCELLED_BY_RAILWAY' })],
+    });
+
+    expect(await heading('Cancelled by the railway')).toBeInTheDocument();
+    expect(screen.getByText(/Reason: Flood near Feni/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/You get the full amount back/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Find another train' }),
+    ).toHaveAttribute(
+      'href',
+      '/search?from=CGP&to=DAC&class=SNIGDHA&date=2026-12-20',
+    );
   });
 });

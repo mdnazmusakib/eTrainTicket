@@ -323,4 +323,39 @@ describe('MyBookingsPage (R21.3)', () => {
       expect(countCalls('/bookings/past?after=9')).toBe(2);
     });
   });
+
+  it('says why the railway has cancelled a train (R22.11)', async () => {
+    const cancelled = {
+      ...PAID,
+      status: 'CANCELLED',
+      cancellation: null,
+      trip: { ...PAID.trip, cancelReason: 'Flood near Feni' },
+    };
+    const byRailway = createRefund({ reason: 'CANCELLED_BY_RAILWAY' });
+    // This user was faster than the railway, and has paid the deduction.
+    const byUser = createRefund({
+      reason: 'CANCELLED_BY_USER',
+      amountPaisa: 150_300,
+    });
+    openList({
+      past: [
+        { ...cancelled, refunds: [byRailway] },
+        { ...cancelled, id: 10, refunds: [byUser] },
+      ],
+    });
+    await heading('My bookings');
+
+    const [first, second] = (
+      await screen.findAllByText(/Your refund is on its way/)
+    ).map((text) => text.closest('li'));
+
+    expect(first).toHaveTextContent(
+      'Cancelled by the railway. Your refund is on its way: ৳1,710',
+    );
+    expect(first).toHaveTextContent('Reason: Flood near Feni');
+    expect(second).toHaveTextContent(
+      'Cancelled. Your refund is on its way: ৳1,503',
+    );
+    expect(second).not.toHaveTextContent('Reason');
+  });
 });

@@ -18,6 +18,8 @@ const MINUTE_MS = 60_000;
 const MAX_PAYOUTS_PER_RUN = 50;
 
 const REFUSED = {
+  TRIP_CANCELLED:
+    'The railway has cancelled this train. You get all your money back by itself.',
   NO_REFUNDS: 'Tickets for this holiday train cannot be cancelled.',
   TOO_LATE:
     'Tickets can be cancelled until 6 hours before the train leaves its first station.',

@@ -512,6 +512,27 @@ Details, chosen by me and shown to Sakib in the report:
 
 For P8: the purchase page must say "not refundable" **before** somebody buys a ticket for a holiday train (R22.10), and counter tickets get their own refund at the counter (R22.8).
 
+### The railway cancels a whole train: R22.11 (2026-12-16, P7 part 2)
+
+| Question | Options | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|---|
+| Does the service charge of 20 taka go back too? | A) yes, everything. B) only the fare | **A.** 371 of 371 taka | It is not the fault of the passenger. (When the passenger cancels, the service charge stays: R22.7.) |
+| Who can cancel a train? | A) the admin now, the organizer later with the same code. B) wait for P8 | **A** | It works now, and P8 adds only a page. |
+| Until when? | A) until the train leaves its first station. B) also later | **A** | After that, some people have already travelled. |
+| Can the admin undo it? | A) no, the page warns first. B) yes | **A** | The money is already on its way, and the seats are free. |
+| What does the search show? | A) the train in grey with "Cancelled by the railway". B) the train is gone | **A** | Passengers see what has happened, and do not search again and again. |
+
+Details, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| Holiday trains (BR-40)? | Also 100% back. | "Not refundable" is only for passengers who change their mind. |
+| A ticket that the passenger had cancelled before, with a deduction? | Stays as it is. | That refund is finished. |
+| Unpaid holds? | They end. The user can book another train at once. | BR-32 (waiting) is only for people who do not pay. |
+| Money that arrives after the cancellation? | Goes back in full, with the reason "cancelled by the railway". | No ticket can be given any more. |
+| The limit of 4 tickets per day? | The tickets do not count any more. | The same as for every cancellation. |
+| How does the passenger hear about it? | Email and simulated SMS, with the reason. No "How was your journey?". | |
+
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
 Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.
