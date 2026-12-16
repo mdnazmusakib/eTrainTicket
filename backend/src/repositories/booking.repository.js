@@ -15,6 +15,13 @@ const { TRIP_WITH_STOPS } = require('./trip.repository');
 /** Everything that describeBooking and the page of a booking need. */
 const DETAILS = {
   id: true,
+  channel: true,
+  customerName: true,
+  customerNid: true,
+  customerPhone: true,
+  soldById: true,
+  purchaseDate: true,
+  createdAt: true,
   status: true,
   classCode: true,
   isExtra: true,
@@ -256,7 +263,7 @@ function updateBooking(tx, id, data) {
  *
  * @param {Db} db
  * @param {Date} now
- * @param {{ tripId?: number, userId?: number }} [only] of this trip or of this user; without it, all
+ * @param {{ tripId?: number, userId?: number }} [only] of this trip or of this user; without it, all. Also { user: { nid } }
  * @returns {Promise<number[]>} ids, the oldest first
  */
 async function findOverdueIds(db, now, only) {
@@ -267,7 +274,9 @@ async function findOverdueIds(db, now, only) {
       // One condition for each given value. WHY not { tripId, userId } directly:
       // for Prisma, "undefined" means "no condition".
       ...(only && {
-        OR: Object.entries(only).map(([column, id]) => ({ [column]: id })),
+        OR: Object.entries(only).map(([column, value]) => ({
+          [column]: value,
+        })),
       }),
     },
     orderBy: { expiresAt: 'asc' },
@@ -287,6 +296,33 @@ async function findOverdueIds(db, now, only) {
  */
 function findBooking(db, userId, id) {
   return db.booking.findFirst({ where: { id, userId }, select: DETAILS });
+}
+
+/**
+ * A ticket that this staff member has sold at the counter.
+ *
+ * @param {Db} db
+ * @param {number} soldById
+ * @param {number} id
+ */
+function findSale(db, soldById, id) {
+  return db.booking.findFirst({ where: { id, soldById }, select: DETAILS });
+}
+
+/**
+ * What this staff member has sold on one day, the newest first. Cancelled tickets
+ * too: the cash came in on this day.
+ *
+ * @param {Db} db
+ * @param {number} soldById
+ * @param {Date} purchaseDate
+ */
+function findSales(db, soldById, purchaseDate) {
+  return db.booking.findMany({
+    where: { soldById, purchaseDate },
+    orderBy: { id: 'desc' },
+    select: DETAILS,
+  });
 }
 
 /** Only for our own work, for example an email. A page must use findBooking. */
@@ -503,6 +539,8 @@ module.exports = {
   findOverdueIds,
   findPastBookings,
   findReservations,
+  findSale,
+  findSales,
   findSeatsAndTrip,
   findTakenSeats,
   findTripId,

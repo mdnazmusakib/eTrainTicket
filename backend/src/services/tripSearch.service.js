@@ -101,7 +101,7 @@ function createTripSearchService({
   }
 
   /** Adds the fares and the rating, and leaves out what only the backend needs. */
-  function toSearchResult(journey, getRating) {
+  function toSearchResult(journey, getRating, channel) {
     const { tripId, train, departureAt, arrivalAt, classes, phase } = journey;
     const { stopKms, fromIndex, toIndex, isHoliday } = journey;
 
@@ -121,6 +121,7 @@ function createTripSearchService({
           classCode: code,
           isExtra,
           isHoliday,
+          channel,
         }).totalPaisa,
         freeSeats,
       })),
@@ -133,9 +134,10 @@ function createTripSearchService({
    * that it does not run. Only trains that have left are hidden.
    *
    * @param {{ from: string, to: string, date: string }} input station codes, and for example "2026-12-20"
+   * @param {import('../domain/fare').BookingChannel} [channel] the counter has other prices, and sells longer
    * @throws {ValidationError}
    */
-  async function search({ from, to, date: dateText }) {
+  async function search({ from, to, date: dateText }, channel) {
     const date = new Date(`${dateText}T00:00:00Z`);
     await checkSearch({ from, to, date });
 
@@ -156,13 +158,18 @@ function createTripSearchService({
         departureAt: new Date(journey.departureAt),
       }))
       .filter(({ departureAt }) => departureAt > now());
-    const withFreeSeats = await seatAvailabilityService.addFreeSeats(upcoming);
+    const withFreeSeats = await seatAvailabilityService.addFreeSeats(
+      upcoming,
+      channel,
+    );
 
     const getRating = await feedbackService.getRatings(
       upcoming.map(({ train }) => train.number),
     );
 
-    return withFreeSeats.map((journey) => toSearchResult(journey, getRating));
+    return withFreeSeats.map((journey) =>
+      toSearchResult(journey, getRating, channel),
+    );
   }
 
   return { search };

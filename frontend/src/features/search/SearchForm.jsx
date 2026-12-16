@@ -8,6 +8,7 @@ import { getSaleDays, isOnSale } from '../../lib/dates';
 import ClassField from './ClassField';
 import { saveRecentSearch } from './savedSearches';
 import { toSearchUrl, toTripsPath } from './searchUrls';
+import { useSalesArea } from './useSalesArea';
 
 const EMPTY = { from: '', to: '', date: '', class: '' };
 
@@ -29,6 +30,7 @@ function findStation(stations, text) {
  */
 export default function SearchForm({ info, initial = EMPTY }) {
   const navigate = useNavigate();
+  const area = useSalesArea();
   const listId = useId();
   const { stations, coachClasses } = info;
   const nameOf = (code) =>
@@ -54,7 +56,7 @@ export default function SearchForm({ info, initial = EMPTY }) {
     Boolean(from && to) && !isSameStation && isOnSale(values.date);
   const { data, error } = useApi(
     isReady
-      ? toTripsPath({ from: from.code, to: to.code, date: values.date })
+      ? toTripsPath({ from: from.code, to: to.code, date: values.date }, area)
       : null,
     authorizedRequest,
   );
@@ -77,8 +79,11 @@ export default function SearchForm({ info, initial = EMPTY }) {
     }
 
     const search = { ...values, from: from.code, to: to.code };
-    saveRecentSearch(search);
-    navigate(toSearchUrl(search));
+    // The journeys of customers are not the journeys of the staff member.
+    if (!area) {
+      saveRecentSearch(search);
+    }
+    navigate(toSearchUrl(search, area));
   }
 
   return (

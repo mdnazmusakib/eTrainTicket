@@ -5,6 +5,7 @@ const {
   keepsSeats,
 } = require('../domain/bookingStateMachine');
 const { describeJourney, getSegments } = require('../domain/journey');
+const { getPassenger } = require('../domain/bookingDetails');
 const {
   ConflictError,
   NotFoundError,
@@ -36,15 +37,14 @@ function createBookingLifecycle({ prisma, events, now }) {
 
   /** Gives back everything that the booking has taken. */
   async function giveBack(tx, booking) {
-    const { tripId, classCode, isExtra, fromStopIndex, purchaseDate, user } =
-      booking;
+    const { tripId, classCode, isExtra, fromStopIndex, purchaseDate } = booking;
     const seatCount = booking._count.seats;
 
     // The same order as in the hold: ticket count, quota, seats. So a hold and a
     // release can never wait for each other.
     await ticketCounterRepository.removeTickets(
       tx,
-      { nid: user.nid, purchaseDate },
+      { nid: getPassenger(booking).nid, purchaseDate },
       seatCount,
     );
     if (booking.usesQuota) {

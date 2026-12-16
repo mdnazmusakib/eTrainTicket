@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { cancelBooking, requestCancelCode } from '../../api/booking.api';
 import { authorizedRequest } from '../../api/session';
+import AmountList from '../../components/AmountList';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
@@ -54,18 +55,10 @@ function Amounts({ totalPaisa, cancellation }) {
   return (
     <section className={CARD}>
       <h2 className="font-bold">Your refund</h2>
-      <dl className="mt-2">
-        {rows.map(([name, amount]) => (
-          <div key={name} className="flex justify-between gap-4 py-1">
-            <dt className="text-slate-600">{name}</dt>
-            <dd className="tabular-nums">{amount}</dd>
-          </div>
-        ))}
-        <div className="mt-1 flex justify-between gap-4 border-t border-slate-200 pt-2 text-lg font-bold">
-          <dt>You get back</dt>
-          <dd className="tabular-nums">{formatFare(refundPaisa)}</dd>
-        </div>
-      </dl>
+      <AmountList
+        rows={rows}
+        total={['You get back', formatFare(refundPaisa)]}
+      />
     </section>
   );
 }

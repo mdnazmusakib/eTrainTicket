@@ -2,7 +2,7 @@ const NEWEST_ONLY = 20;
 
 /**
  * @param {import('@prisma/client').PrismaClient} db
- * @param {{ userId: number, phone: string, text: string, createdAt: Date }} data
+ * @param {{ userId: number | null, phone: string, text: string, createdAt: Date }} data
  */
 function insertSms(db, data) {
   return db.smsLog.create({ data });

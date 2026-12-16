@@ -1,4 +1,3 @@
-const { PaymentProvider } = require('@prisma/client');
 const { z } = require('zod');
 
 const { MAX_TICKETS_PER_DAY } = require('../config/business');
@@ -13,24 +12,25 @@ const {
 
 const seat = z.strictObject({ coachId: id, seatNumber: id });
 
-const holdSchema = z
-  .strictObject({
-    tripId: id,
-    from: stationCode,
-    to: stationCode,
-    class: coachClass,
-    seats: z
-      .array(seat, 'must be a list of seats')
-      .min(1, 'choose at least 1 seat')
-      .max(MAX_TICKETS_PER_DAY, `at most ${MAX_TICKETS_PER_DAY} seats`)
-      .refine(
-        (seats) =>
-          new Set(seats.map((s) => `${s.coachId}-${s.seatNumber}`)).size ===
-          seats.length,
-        'has the same seat twice',
-      ),
-  })
-  .refine(...isOtherStation);
+/** Which seats, and on which journey. For the website and for the counter. */
+const seatChoice = {
+  tripId: id,
+  from: stationCode,
+  to: stationCode,
+  class: coachClass,
+  seats: z
+    .array(seat, 'must be a list of seats')
+    .min(1, 'choose at least 1 seat')
+    .max(MAX_TICKETS_PER_DAY, `at most ${MAX_TICKETS_PER_DAY} seats`)
+    .refine(
+      (seats) =>
+        new Set(seats.map((s) => `${s.coachId}-${s.seatNumber}`)).size ===
+        seats.length,
+      'has the same seat twice',
+    ),
+};
+
+const holdSchema = z.strictObject(seatChoice).refine(...isOtherStation);
 
 /** refundPaisa = the amount that the user has seen on the page. */
 const cancelSchema = codeSchema.extend({
@@ -51,7 +51,11 @@ const idempotencyKeySchema = z.object({
 });
 
 const paymentSchema = z.strictObject({
-  provider: z.enum(PaymentProvider, 'is not a payment company'),
+  // Not CASH: only the counter takes it.
+  provider: z.enum(
+    ['TEST', 'SSLCOMMERZ', 'SHURJOPAY'],
+    'is not a payment company',
+  ),
 });
 
 const testPaymentSchema = z.strictObject({
@@ -77,6 +81,7 @@ module.exports = {
   idempotencyKeySchema,
   pastSchema,
   paymentSchema,
+  seatChoice,
   seatMapSchema,
   testPaymentSchema,
   tripIdSchema,

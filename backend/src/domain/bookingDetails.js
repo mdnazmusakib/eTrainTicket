@@ -36,9 +36,25 @@ function describeBooking({
   };
 }
 
+/**
+ * Who travels: the owner of the account, or the customer of the counter, who has
+ * no account (BR-06, BR-14).
+ *
+ * @param {object} booking
+ * @returns {{ name: string, nid: string, phone: string }}
+ */
+function getPassenger({ user, customerName, customerNid, customerPhone }) {
+  return user ?? { name: customerName, nid: customerNid, phone: customerPhone };
+}
+
 /** @example maskNumber('1234567890') // '******7890' */
 function maskNumber(number) {
   return number.slice(-4).padStart(number.length, '*');
+}
+
+/** @example maskEmail('rahim@example.com') // 'r***@example.com' */
+function maskEmail(email) {
+  return `${email[0]}***${email.slice(email.lastIndexOf('@'))}`;
 }
 
 /**
@@ -51,4 +67,10 @@ function describePassenger({ name, nid, phone }) {
   return { name, nid: maskNumber(nid), phone: maskNumber(phone) };
 }
 
-module.exports = { describeBooking, describePassenger };
+module.exports = {
+  describeBooking,
+  describePassenger,
+  getPassenger,
+  maskEmail,
+  maskNumber,
+};

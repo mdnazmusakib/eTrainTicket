@@ -57,9 +57,10 @@ function createSeatAvailabilityService({ prisma, now }) {
    *
    * @template {TripJourney} T
    * @param {T[]} journeys
+   * @param {import('../domain/fare').BookingChannel} [channel]
    * @returns {Promise<(T & { phase: string, classes: { code: string, isExtra: boolean, seatCount: number, freeSeats: number }[] })[]>}
    */
-  async function addFreeSeats(journeys) {
+  async function addFreeSeats(journeys, channel) {
     const tripIds = journeys.map(({ tripId }) => tripId);
     const [takenRows, quotaRows, cancelledIds] = await Promise.all([
       bookingRepository.countTakenSeats(prisma, journeys, now()),
@@ -89,6 +90,7 @@ function createSeatAvailabilityService({ prisma, now }) {
           isCancelled: cancelledIds.has(tripId),
         },
         now(),
+        channel,
       );
 
       return {

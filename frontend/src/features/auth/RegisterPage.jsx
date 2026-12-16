@@ -5,6 +5,7 @@ import FormPage from '../../components/FormPage';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { useSubmit } from '../../hooks/useSubmit';
+import { NID_INPUT } from './nidInput';
 import { PHONE_INPUT } from './phoneInput';
 
 /** Creates an account and logs in. Then GuestRoute opens the page for the code. */
@@ -62,15 +63,7 @@ export default function RegisterPage() {
         error={errors.email}
       />
       <TextField {...PHONE_INPUT} error={errors.phone} />
-      <TextField
-        label="NID number"
-        name="nid"
-        inputMode="numeric"
-        pattern="[0-9]{10}|[0-9]{13}|[0-9]{17}"
-        title="10, 13 or 17 digits"
-        hint="10, 13 or 17 digits"
-        error={errors.nid}
-      />
+      <TextField {...NID_INPUT} error={errors.nid} />
       <TextField
         label="Password"
         name="password"

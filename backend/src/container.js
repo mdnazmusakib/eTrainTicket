@@ -8,6 +8,10 @@ const { createSeatLock } = require('./lib/seatLock');
 const { createSmsSender } = require('./lib/smsSender');
 const { createAdminService } = require('./services/admin.service');
 const { createAuthService } = require('./services/auth.service');
+const {
+  createCounterRefundService,
+} = require('./services/counterRefund.service');
+const { createCounterService } = require('./services/counter.service');
 const { createBookingService } = require('./services/booking.service');
 const {
   createBookingLifecycle,
@@ -28,6 +32,7 @@ const {
   createSeatAvailabilityService,
 } = require('./services/seatAvailability.service');
 const { createRefundService } = require('./services/refund.service');
+const { createSeatSale } = require('./services/seatSale.service');
 const { createSeatMapService } = require('./services/seatMap.service');
 const { createTicketService } = require('./services/ticket.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
@@ -132,9 +137,14 @@ function createServices({
   });
 
   const bookingLifecycle = createBookingLifecycle({ prisma, events, now });
-  const bookingService = createBookingService({
+  const seatSale = createSeatSale({
     prisma,
     seatLock: createSeatLock({ store: lockStore }),
+    now,
+  });
+  const bookingService = createBookingService({
+    prisma,
+    seatSale,
     bookingLifecycle,
     events,
     now,
@@ -182,6 +192,19 @@ function createServices({
     now,
   });
 
+  const counterService = createCounterService({
+    prisma,
+    seatSale,
+    bookingLifecycle,
+    events,
+    now,
+  });
+  const counterRefundService = createCounterRefundService({
+    prisma,
+    bookingLifecycle,
+    events,
+    now,
+  });
   const ticketService = createTicketService({ prisma, now });
   const emailOutboxService = createEmailOutboxService({
     prisma,
@@ -195,6 +218,8 @@ function createServices({
     authService,
     bookingLifecycle,
     bookingService,
+    counterService,
+    counterRefundService,
     emailOutboxService,
     events,
     extraCoachService,

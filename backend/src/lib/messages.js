@@ -175,10 +175,19 @@ function cancelledEmail({ name, refund, bookingUrl, ...journey }) {
 /**
  * The SMS when the railway cancels a trip (R22.11).
  *
- * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { refundPaisa: number, reason: string }} input
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { refundPaisa: number, reason: string, isCounter: boolean }} input isCounter = the customer paid in cash and has no account
  */
-function tripCancelledSms({ train, departureAt, refundPaisa, reason }) {
-  return `eTrainTicket: The railway has cancelled ${train.nameEn} (${train.number}) on ${MOMENT_FORMAT.format(departureAt)}. Reason: ${reason}. You get all your money back: ${formatTaka(refundPaisa)}. You do not need to do anything.`;
+function tripCancelledSms({
+  train,
+  departureAt,
+  refundPaisa,
+  reason,
+  isCounter,
+}) {
+  const nextStep = isCounter
+    ? 'Please bring your ticket and your NID card to a ticket counter.'
+    : 'You do not need to do anything.';
+  return `eTrainTicket: The railway has cancelled ${train.nameEn} (${train.number}) on ${MOMENT_FORMAT.format(departureAt)}. Reason: ${reason}. You get all your money back: ${formatTaka(refundPaisa)}. ${nextStep}`;
 }
 
 /**

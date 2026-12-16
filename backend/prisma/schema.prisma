@@ -233,6 +233,9 @@ model User {
   bookings       Booking[]
   /// Only for an admin.
   cancelledTrips Trip[]
+  /// Only for counter staff: what they sold, and the cash they paid back.
+  soldBookings   Booking[]      @relation("SoldBookings")
+  paidRefunds    Refund[]
 }
 
 /// Every refresh adds a new row. The rows of one login share the sessionId.
@@ -289,13 +292,14 @@ model OtpCode {
 /// A simulated SMS (BR-01). Nothing is sent: the user reads it in the app.
 model SmsLog {
   id        Int      @id @default(autoincrement())
-  /// Who caused the message. Only this user may read it.
-  userId    Int
+  /// Who caused the message. Only this user may read it. Empty for a customer of
+  /// the counter, who has no account.
+  userId    Int?
   phone     String
   text      String
   createdAt DateTime @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // "The newest messages of this user"
   @@index([userId, id])
@@ -338,6 +342,13 @@ model RecentSearch {
 }
 
 /// The life of a booking (BR-11). src/domain/bookingStateMachine.js says which changes are allowed.
+/// Where a ticket was sold (BR-06).
+enum BookingChannel {
+  ONLINE
+  /// By counter staff, for a customer without an account. Paid in cash.
+  COUNTER
+}
+
 enum BookingStatus {
   HELD
   PENDING_PAYMENT
@@ -348,36 +359,45 @@ enum BookingStatus {
 
 /// Seats of one class in one trip, for one user (BR-25).
 model Booking {
-  id               Int           @id @default(autoincrement())
-  userId           Int
+  id               Int            @id @default(autoincrement())
+  channel          BookingChannel @default(ONLINE)
+  /// Only online.
+  userId           Int?
+  /// Only at the counter: the customer, and the staff member who sold the ticket.
+  /// The migration also has: a booking has an account, or a customer and a seller.
+  customerName     String?
+  customerPhone    String?
+  customerNid      String?
+  soldById         Int?
   tripId           Int
   classCode        CoachClass
   /// true = the seats are in XTRA coaches: another price, and no refund (BR-40).
-  isExtra          Boolean       @default(false)
+  isExtra          Boolean        @default(false)
   /// Where the passengers get on and off, as positions on the route.
   fromStopIndex    Int
   toStopIndex      Int
   status           BookingStatus
   /// The day in Bangladesh of the first hold. It never changes (BR-08).
-  purchaseDate     DateTime      @db.Date
+  purchaseDate     DateTime       @db.Date
   /// true = these seats came from the quota of the boarding station (BR-18).
   usesQuota        Boolean
   /// The hold or the payment ends at this moment (BR-09).
-  expiresAt        DateTime      @db.Timestamptz(3)
+  expiresAt        DateTime       @db.Timestamptz(3)
   /// The first start of the payment. Only this one gives new time (BR-09).
-  paymentStartedAt DateTime?     @db.Timestamptz(3)
-  createdAt        DateTime      @db.Timestamptz(3)
+  paymentStartedAt DateTime?      @db.Timestamptz(3)
+  createdAt        DateTime       @db.Timestamptz(3)
   /// When an unpaid booking ended: released, or its time was over. The waiting
   /// time for the next hold counts from here (BR-32).
-  endedAt          DateTime?     @db.Timestamptz(3)
+  endedAt          DateTime?      @db.Timestamptz(3)
   /// When the passengers get off. Saved, so the database can split the list into
   /// "upcoming" and "past", and read it page by page.
-  arrivalAt        DateTime      @db.Timestamptz(3)
+  arrivalAt        DateTime       @db.Timestamptz(3)
   /// The secret number on the ticket (BR-26). Only paid bookings have one.
-  pnr              String?       @unique
+  pnr              String?        @unique
 
   // Restrict: a user or a trip with bookings cannot be deleted.
-  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user     User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  soldBy   User?         @relation("SoldBookings", fields: [soldById], references: [id], onDelete: Restrict)
   trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
   seats    BookingSeat[]
   payments Payment[]
@@ -387,6 +407,8 @@ model Booking {
 
   // "The past journeys of this user, the newest first"
   @@index([userId, arrivalAt, id])
+  // "What this staff member has sold today"
+  @@index([soldById, purchaseDate])
   // "All holds that are over", asked every minute
   @@index([status, expiresAt])
   // "The bookings of this trip"
@@ -474,6 +496,8 @@ enum PaymentProvider {
   TEST
   SSLCOMMERZ
   SHURJOPAY
+  /// At the counter. Nobody can choose it online.
+  CASH
 }
 
 /// One try to pay for a booking (R10).
@@ -612,10 +636,15 @@ model Refund {
   status         RefundStatus @default(PENDING)
   createdAt      DateTime     @db.Timestamptz(3)
   paidAt         DateTime?    @db.Timestamptz(3)
+  /// Who has paid it in cash at the counter. Empty for online tickets.
+  paidById       Int?
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  paidBy  User?   @relation(fields: [paidById], references: [id], onDelete: Restrict)
   // The migration also has: PAID exactly when there is a paidAt.
 
   // "Which refunds must be paid out now?", asked every minute
   @@index([status, createdAt])
+  // "What this staff member has paid out today"
+  @@index([paidById, paidAt])
 }

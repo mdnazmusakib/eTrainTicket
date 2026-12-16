@@ -5,6 +5,7 @@ const { createSeatLock } = require('../../src/lib/seatLock');
 const bookingRepository = require('../../src/repositories/booking.repository');
 const ticketCounterRepository = require('../../src/repositories/ticketCounter.repository');
 const { createBookingService } = require('../../src/services/booking.service');
+const { createSeatSale } = require('../../src/services/seatSale.service');
 const {
   createBookingLifecycle,
 } = require('../../src/services/bookingLifecycle.service');
@@ -45,7 +46,11 @@ describe('rules of the booking tables', () => {
     });
     const bookingService = createBookingService({
       prisma: client,
-      seatLock: createSeatLock({ store: createMemoryLockStore() }),
+      seatSale: createSeatSale({
+        prisma: client,
+        seatLock: createSeatLock({ store: createMemoryLockStore() }),
+        now,
+      }),
       bookingLifecycle,
       events,
       now,

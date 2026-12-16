@@ -1,6 +1,7 @@
 const {
   describeBooking,
   describePassenger,
+  getPassenger,
 } = require('../domain/bookingDetails');
 const bookingRepository = require('../repositories/booking.repository');
 
@@ -27,7 +28,7 @@ function createTicketService({ prisma, now }) {
       departureAt,
       arrivalAt,
       seats: seats.map(({ label }) => ({ type: 'SEAT', label })),
-      passenger: describePassenger(booking.user),
+      passenger: describePassenger(getPassenger(booking)),
     };
   }
 

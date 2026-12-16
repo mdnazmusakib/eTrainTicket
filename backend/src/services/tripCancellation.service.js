@@ -1,4 +1,4 @@
-const { describeBooking } = require('../domain/bookingDetails');
+const { describeBooking, getPassenger } = require('../domain/bookingDetails');
 const { keepsSeats } = require('../domain/bookingStateMachine');
 const { ConflictError, NotFoundError } = require('../lib/errors');
 const { tripCancelledSms } = require('../lib/messages');
@@ -79,21 +79,22 @@ function createTripCancellationService({
   }
 
   async function sendSms(booking, refundPaisa) {
-    const { id, phone } = booking.user;
     await smsSender.send({
-      userId: id,
-      phone,
+      userId: booking.user?.id ?? null,
+      phone: getPassenger(booking).phone,
       text: tripCancelledSms({
         ...describeBooking(booking),
         refundPaisa,
         reason: booking.trip.cancelReason,
+        isCounter: booking.channel === 'COUNTER',
       }),
     });
   }
 
   /**
    * Cancels one booking. Paid ones get all money back, also the service charge
-   * (Sakib, 2026-12-16).
+   * (Sakib, 2026-12-16). The refund of a counter ticket waits until staff pays it
+   * in cash.
    *
    * @param {number} id
    */
@@ -117,14 +118,17 @@ function createTripCancellationService({
         amountPaisa: payment.amountPaisa,
         createdAt: now(),
       });
-      await emailOutboxRepository.insertEmails(tx, [
-        {
-          bookingId: id,
-          type: 'TRIP_CANCELLED',
-          toEmail: booking.user.email,
-          sendAfter: now(),
-        },
-      ]);
+      // A customer of the counter has no email address.
+      if (booking.user) {
+        await emailOutboxRepository.insertEmails(tx, [
+          {
+            bookingId: id,
+            type: 'TRIP_CANCELLED',
+            toEmail: booking.user.email,
+            sendAfter: now(),
+          },
+        ]);
+      }
       return payment.amountPaisa;
     });
 

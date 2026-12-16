@@ -3,7 +3,11 @@ const {
   ForbiddenError,
   NotFoundError,
 } = require('../lib/errors');
+const { maskEmail } = require('../domain/bookingDetails');
 const userRepository = require('../repositories/user.repository');
+
+/** The first letter is enough to see that it is the right person (DB5). */
+const hideEmail = (user) => ({ ...user, email: maskEmail(user.email) });
 
 /**
  * Creates the service for the admin (R1.6).
@@ -21,7 +25,7 @@ function createAdminService({ prisma }) {
       throw new NotFoundError('No user has this phone number.');
     }
 
-    return user;
+    return hideEmail(user);
   }
 
   /**
@@ -50,7 +54,7 @@ function createAdminService({ prisma }) {
       );
     }
 
-    return userRepository.updateUser(prisma, userId, { role });
+    return hideEmail(await userRepository.updateUser(prisma, userId, { role }));
   }
 
   return { changeRole, findUserByPhone };
