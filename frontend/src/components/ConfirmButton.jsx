@@ -11,15 +11,8 @@ import SubmitForm from './SubmitForm';
  * @param {string} props.question - what will happen
  * @param {string} props.yes
  * @param {() => Promise<void>} props.onConfirm - its error is shown here
- * @param {boolean} [props.isDisabled]
  */
-export default function ConfirmButton({
-  button,
-  question,
-  yes,
-  onConfirm,
-  isDisabled = false,
-}) {
+export default function ConfirmButton({ button, question, yes, onConfirm }) {
   const [isAsking, setIsAsking] = useState(false);
   const questionRef = useRef(null);
   const form = useSubmit(onConfirm);
@@ -35,9 +28,8 @@ export default function ConfirmButton({
     return (
       <button
         type="button"
-        disabled={isDisabled}
         onClick={() => setIsAsking(true)}
-        className="mt-3 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-500"
+        className="mt-3 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900"
       >
         {button}
       </button>

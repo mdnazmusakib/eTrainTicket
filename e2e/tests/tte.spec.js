@@ -10,8 +10,8 @@ const {
   startTrain,
 } = require('../helpers');
 
-// R1.10 to R1.12, R8.5, R8.6: the TTE presses "left", a message goes out, one
-// passenger pays online, and the other one pays the TTE.
+// R1.10 to R1.12, R8.5, R8.6: the timetable says where the train is. One standing
+// passenger pays online, and the other one shows the NID and pays the TTE.
 test('two standing passengers get a seat on the train: one online, one in cash', async ({
   page,
   request,
@@ -49,14 +49,9 @@ test('two standing passengers get a seat on the train: one online, one in cash',
   await page.setViewportSize(phone.viewport);
   const online = await buyStanding(page);
   const cash = await buyStanding(await openPhone());
-  const tripId = await startTrain(request, [online, cash]);
+  await startTrain(request, [online, cash]);
 
   const tte = await openPhone();
-  const giveSeatTo = ({ nid }) =>
-    tte
-      .getByRole('listitem')
-      .filter({ hasText: `******${nid.slice(-4)}` })
-      .getByRole('button', { name: /^Give seat .* for ৳50$/ });
   await test.step('somebody works as a TTE', async () => {
     const person = await registerAndVerify(tte, request);
     const admin = await openPhone();
@@ -77,22 +72,21 @@ test('two standing passengers get a seat on the train: one online, one in cash',
     await photo(tte, 'tte-1-trains');
   });
 
-  await test.step('the train leaves, after a question', async () => {
-    await tte.goto(`/tte/trips/${tripId}`);
-    await tte
-      .getByRole('button', { name: 'The train has left Chattogram' })
-      .click();
-    await photo(tte, 'tte-2-question');
-    await tte.getByRole('button', { name: 'Yes, it has left' }).click();
-    await expect(tte.getByText('Last station: Chattogram')).toBeVisible();
-    await expect(giveSeatTo(online)).toBeVisible();
-    await expect(giveSeatTo(cash)).toBeVisible();
-    await photo(tte, 'tte-3-standing');
+  await test.step('the TTE sees where the train is, without a button', async () => {
+    await tte.getByRole('link', { name: /Running Express/ }).click();
+    await expect(
+      tte.getByText('Current stop: Chattogram. Next stop: Feni'),
+    ).toBeVisible();
+    await expect(
+      tte.getByRole('button', { name: 'Find a free seat' }),
+    ).toHaveCount(2);
+    await photo(tte, 'tte-2-train');
   });
 
-  await test.step('the first passenger follows the link and pays online', async () => {
-    const { text } = await readLastMail(request, online.email);
-    await page.goto(new URL(text.match(/http\S+upgrade/)[0]).pathname);
+  await test.step('the first passenger looks in "My bookings" and pays online', async () => {
+    await page.goto('/bookings');
+    await page.getByRole('link', { name: 'Look for a free seat' }).click();
+    await expect(page.getByText(/^From Feni to Dhaka, for ৳50/)).toBeVisible();
     await photo(page, 'online-1-offer');
     await page.getByRole('button', { name: 'Take this seat for ৳50' }).click();
     await expect(page.getByRole('timer')).toBeVisible();
@@ -100,36 +94,42 @@ test('two standing passengers get a seat on the train: one online, one in cash',
     await page.getByRole('button', { name: 'Proceed to payment' }).click();
     await page.getByRole('button', { name: /^Pay ৳50/ }).click();
     await expect(
-      page.getByRole('heading', { name: /^You have a seat now: / }),
+      page.getByRole('heading', { name: 'You have a seat now: KA-1' }),
     ).toBeVisible();
     await photo(page, 'online-3-done');
+    const { subject } = await readLastMail(request, online.email);
+    expect(subject).toBe('You have a seat now: Running Express (899)');
     await page.getByRole('link', { name: 'View ticket' }).click();
     await expect(page.getByText('৳190')).toBeVisible();
     await photo(page, 'online-4-ticket');
   });
 
-  await test.step('the second one pays the TTE', async () => {
-    await tte.reload();
-    await expect(giveSeatTo(cash)).toBeVisible();
-    await expect(giveSeatTo(online)).toHaveCount(0);
-    await giveSeatTo(cash).click();
-    await tte.getByRole('button', { name: 'Yes, I have ৳50' }).click();
-    await expect(tte.getByText(/You took ৳50\.$/)).toBeVisible();
-    await expect(giveSeatTo(cash)).toHaveCount(0);
-    // The passenger has got seat 1 in their own coach, for example KHA-1.
-    const coach = (await tte.getByText(/You took ৳50\.$/).textContent()).match(
-      /seat (\w+)-/,
-    )[1];
-    await tte.getByLabel('Coach').selectOption({ label: `${coach}, Shovan` });
+  await test.step('the second one shows the NID, and pays the TTE', async () => {
+    await tte.getByLabel('PNR or NID number').fill(cash.nid);
+    await tte.getByRole('button', { name: 'Find ticket' }).click();
+    const found = tte.getByRole('status').filter({ hasText: 'Valid on the' });
+    await found.getByRole('button', { name: 'Find a free seat' }).click();
+    // Seat 1 is gone.
+    await found.getByLabel('Free seat').selectOption('KA-3');
+    await photo(tte, 'tte-3-seat');
+    await found.getByRole('button', { name: 'Give seat KA-3 for ৳50' }).click();
+    await found.getByRole('button', { name: 'Yes, I have ৳50' }).click();
+    await expect(
+      tte.getByText('Rahim Uddin has seat KA-3 now. You took ৳50.'),
+    ).toBeVisible();
+    await expect(
+      tte.getByText('Nobody is standing on the train right now.'),
+    ).toBeVisible();
+    await tte.getByLabel('Coach').selectOption({ label: 'KA, Shovan' });
     await expect(
       tte
-        .getByRole('list', { name: `Seats of coach ${coach}` })
-        .getByText(`NID ******${cash.nid.slice(-4)}`),
-    ).toBeVisible();
+        .getByRole('list', { name: 'Seats of coach KA' })
+        .getByText('Free from Feni'),
+    ).not.toHaveCount(0);
     await photo(tte, 'tte-4-coach');
 
     await tte.getByRole('link', { name: "Today's cash" }).click();
-    await expect(tte.getByText(/^Seat /)).toHaveCount(1);
+    await expect(tte.getByText('Seat KA-3')).toBeVisible();
     await photo(tte, 'tte-5-cash');
   });
 });

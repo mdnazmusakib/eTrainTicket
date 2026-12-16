@@ -7,7 +7,7 @@ const {
   REFUND_PAYOUT_MINUTES,
 } = require('../../src/config/business');
 const { loadEnv } = require('../../src/config/loadEnv');
-const { addDays, toServiceDate } = require('../../src/domain/serviceDate');
+const { toMoment, toServiceDate } = require('../../src/domain/serviceDate');
 const { createServices } = require('../../src/container');
 const { startHoldTimers } = require('../../src/realtime/holdTimers');
 const { startSeatUpdates } = require('../../src/realtime/seatUpdates');
@@ -35,6 +35,10 @@ const ADMIN = {
   nid: '1000000000',
   password: 'only-for-browser-tests',
 };
+
+const DAY_MINUTES = 24 * 60;
+/** No real train has this number. */
+const RUNNING_TRAIN = 899;
 
 /**
  * No limits here: all browser tests come from one IP address, so they would
@@ -79,9 +83,9 @@ async function startE2eServer() {
     res.sendStatus(204);
   });
   /**
-   * A browser test cannot wait until tomorrow, so these standing passengers change to
-   * the same train some days ago. By its timetable, it can be at every station now.
-   * The trip of tomorrow stays for the other tests.
+   * A browser test cannot wait until tomorrow. So there is a new train with the same
+   * route that left half an hour ago, and these standing passengers change to it. The
+   * trains of the other tests stay as they are.
    */
   app.post('/test/start-train', async (req, res) => {
     const bookings = await prisma.booking.findMany({
@@ -89,17 +93,75 @@ async function startE2eServer() {
         user: { email: { in: req.query.emails.split(',') } },
         status: 'CONFIRMED',
       },
-      include: { trip: true, seats: { include: { coach: true } } },
+      include: {
+        trip: {
+          include: { train: { include: { stops: true } }, coaches: true },
+        },
+      },
     });
-    const day = addDays(toServiceDate(new Date()), -5);
-    await generateTrips(prisma, day, 1);
-    const trip = await prisma.trip.findFirstOrThrow({
-      where: { trainId: bookings[0].trip.trainId, serviceDate: day },
+    const { train, coaches } = bookings[0].trip;
+    const left = new Date(Date.now() - 30 * 60_000);
+    const serviceDate = toServiceDate(left);
+    const startMin = Math.floor((left - toMoment(serviceDate, 0)) / 60_000);
+    const firstMin = train.stops.find(
+      ({ stopIndex }) => stopIndex === 0,
+    ).departMin;
+    /** The same time after the start, as minutes of a day and a day offset. */
+    const shift = (minutes, dayOffset) => {
+      if (minutes === null) {
+        return [null, null];
+      }
+      const moved = minutes + dayOffset * DAY_MINUTES - firstMin + startMin;
+      return [moved % DAY_MINUTES, Math.floor(moved / DAY_MINUTES)];
+    };
+    const { id: trainId } = await prisma.train.create({
+      data: {
+        number: RUNNING_TRAIN,
+        nameEn: 'Running Express',
+        nameBn: train.nameBn,
+        isNightComputed: false,
+        stops: {
+          create: train.stops.map(({ stopIndex, stationId, km, ...times }) => {
+            const [arriveMin, arriveDayOffset] = shift(
+              times.arriveMin,
+              times.arriveDayOffset,
+            );
+            const [departMin, departDayOffset] = shift(
+              times.departMin,
+              times.departDayOffset,
+            );
+            return {
+              stopIndex,
+              stationId,
+              km,
+              arriveMin,
+              arriveDayOffset,
+              departMin,
+              departDayOffset,
+            };
+          }),
+        },
+      },
+    });
+    const trip = await prisma.trip.create({
+      data: {
+        trainId,
+        serviceDate,
+        departureAt: toMoment(serviceDate, startMin),
+        coaches: {
+          create: coaches.map(({ classCode, code, position, seatCount }) => ({
+            classCode,
+            code,
+            position,
+            seatCount,
+          })),
+        },
+      },
       include: { coaches: true },
     });
-    for (const { id, seats, fromStopIndex, toStopIndex } of bookings) {
+    for (const { id, fromStopIndex, toStopIndex } of bookings) {
       const { id: coachId } = trip.coaches.find(
-        ({ code }) => code === seats[0].coach.code,
+        ({ classCode }) => classCode === 'SHOVAN',
       );
       await prisma.booking.update({
         where: { id },
@@ -116,7 +178,7 @@ async function startE2eServer() {
         });
       }
     }
-    res.json({ tripId: trip.id });
+    res.sendStatus(204);
   });
   /** No test waits 10 minutes: the refunds of this user are paid back now. */
   app.post('/test/pay-refunds', async (req, res) => {

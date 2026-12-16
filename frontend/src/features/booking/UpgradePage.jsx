@@ -24,9 +24,13 @@ const NOTES = {
     title: 'You are not on the train yet',
     text: 'You can change to a seat when the train has left your station.',
   },
+  LAST_PART: {
+    title: 'You get off at the next stop',
+    text: 'On the last part of your journey, you cannot change to a seat.',
+  },
   NO_SEAT: {
     title: 'No seat is free right now',
-    text: 'When a seat gets free up to your last station, you see it here. This page looks again by itself.',
+    text: 'A seat must be free from the next stop to your last station. This page looks again by itself.',
   },
   OVER: {
     title: 'This journey is over',

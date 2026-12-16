@@ -404,7 +404,9 @@ Full explanation: [docs/learn/32-password-eye/explanation.md](learn/32-password-
 
 Full explanation: [docs/learn/33-tte-and-upgrades/explanation.md](learn/33-tte-and-upgrades/explanation.md)
 
-- **Say what you have seen:** the click sends "stop 1", not "one further". So two clicks at the same moment never skip a station
+- **Calculate, do not save:** the timetable and the clock already say where a train is. A saved position must be moved by somebody, and can be wrong
+- **Day offset:** a stop at 00:30 on the next day is "30 minutes, day 1". Forget the day, and the night trains are wrong
+- **Say what you have chosen:** the TTE sends the seat, and the server checks it again after the lock
 - **Look again after the lock:** the second person waits, and then asks again which seat is free
 - **Locks always in the same order:** otherwise two requests can wait for each other forever (deadlock)
 - **Strategy pattern:** one difficult way (the money) and small steps that can be changed (ticket or 50 taka)

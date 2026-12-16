@@ -128,6 +128,7 @@ describe('from standing to a seat (R8.5, R8.6)', () => {
 
   it.each([
     [{ state: 'NOT_STARTED' }, 'You are not on the train yet'],
+    [{ state: 'LAST_PART' }, 'You get off at the next stop'],
     [{ state: 'OVER' }, 'This journey is over'],
     [
       { state: 'CHECKING', payment: 'PENDING' },

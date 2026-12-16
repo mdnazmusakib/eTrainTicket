@@ -225,39 +225,18 @@ function tripCancelledEmail({
 }
 
 /**
- * The SMS when a seat is free for a standing passenger (R8.5, BR-22).
+ * The SMS after the change to a seat (BR-22).
  *
- * @param {{ train: { nameEn: string, number: number }, seat: string, pricePaisa: number, upgradeUrl: string | null }} input upgradeUrl = null: a customer of the counter, who has no account
+ * @param {{ train: { nameEn: string, number: number }, to: object, seats: { label: string }[], seatFrom: object }} input
  */
-function upgradeSms({ train, seat, pricePaisa, upgradeUrl }) {
-  const nextStep = upgradeUrl
-    ? `The first one who takes it gets it: ${upgradeUrl} You can also pay the TTE.`
-    : 'Ask the TTE on the train. The first one who takes it gets it.';
-  return `eTrainTicket: A seat is free for you on ${train.nameEn} (${train.number}), now ${seat}, for ${formatTaka(pricePaisa)}. ${nextStep}`;
-}
-
-/**
- * The email when a seat is free for a standing passenger (R8.5, R8.6).
- *
- * @param {{ name: string, train: object, to: object, seat: string, pricePaisa: number, upgradeUrl: string }} input
- */
-function upgradeOfferEmail({ name, train, to, seat, pricePaisa, upgradeUrl }) {
-  return {
-    subject: `A seat is free for you: ${train.nameEn} (${train.number})`,
-    text: [
-      `Hello ${name},`,
-      `You have a standing ticket for ${train.nameEn} (${train.number}). Now a seat is free up to ${to.nameEn}. At the moment, it is ${seat}.`,
-      `The change costs ${formatTaka(pricePaisa)}. Take the seat and pay online: ${upgradeUrl}`,
-      'You can also pay the TTE on the train. The first one who takes the seat gets it. Your standing ticket stays valid.',
-      FOOTER,
-    ].join('\n\n'),
-  };
+function upgradeDoneSms({ train, to, seats, seatFrom }) {
+  return `eTrainTicket: You have seat ${seats[0].label} on ${train.nameEn} (${train.number}) now, from ${seatFrom.nameEn} to ${to.nameEn}. Your PNR is the same.`;
 }
 
 /**
  * The email after the change to a seat.
  *
- * @param {{ name: string, pnr: string, train: object, to: object, seats: { label: string }[], upgradePaisa: number, ticketUrl: string }} input
+ * @param {{ name: string, pnr: string, train: object, to: object, seats: { label: string }[], seatFrom: object, upgradePaisa: number, ticketUrl: string }} input
  */
 function upgradeDoneEmail({
   name,
@@ -265,6 +244,7 @@ function upgradeDoneEmail({
   train,
   to,
   seats,
+  seatFrom,
   upgradePaisa,
   ticketUrl,
 }) {
@@ -272,7 +252,7 @@ function upgradeDoneEmail({
     subject: `You have a seat now: ${train.nameEn} (${train.number})`,
     text: [
       `Hello ${name},`,
-      `Your standing ticket is now a ticket with a seat, up to ${to.nameEn}.`,
+      `Your standing ticket is now a ticket with a seat, from ${seatFrom.nameEn} to ${to.nameEn}.`,
       [
         `PNR: ${pnr} (the same as before)`,
         `Seat: ${seats[0].label}`,
@@ -313,6 +293,5 @@ module.exports = {
   tripCancelledEmail,
   tripCancelledSms,
   upgradeDoneEmail,
-  upgradeOfferEmail,
-  upgradeSms,
+  upgradeDoneSms,
 };

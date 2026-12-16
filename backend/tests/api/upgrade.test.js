@@ -30,14 +30,17 @@ const SALMA = {
 
 /** A time in Bangladesh, on the day of the train. */
 const at = (time) => new Date(`${TOMORROW}T${time}:00+06:00`);
-/** The stops of train 703: it leaves CGP at 15:00 and is in FNN at 16:20. */
-const START = { stopIndex: 0, time: '15:00' };
-const FENI = { stopIndex: 1, time: '16:20' };
-const GUNABATI = { stopIndex: 2, time: '16:36' };
+/**
+ * Train 703 by its timetable: it leaves CGP at 15:00, is in FNN at 16:20, in GNB at
+ * 16:36, and in DAC at 20:45.
+ */
+const BEFORE_START = '14:59';
+const ON_THE_WAY_TO_FENI = '16:00';
+const ON_THE_WAY_TO_GUNABATI = '16:30';
 
 /**
  * The train of these tests has one SHOVAN coach with only 2 seats. Nila sits on
- * seat 1 up to FNN. Omar sits on seat 2 up to the end. So at FNN one seat gets free.
+ * seat 1 up to FNN. Omar sits on seat 2 up to the end. So one seat is free from FNN on.
  */
 describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)', () => {
   let prisma;
@@ -125,26 +128,40 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
       )
     ).booking.id;
 
-  const arrive = ({ stopIndex }, user = tte) =>
-    call('post', `/tte/trips/${trip.tripId}/arrival`, user).send({ stopIndex });
-  /** The train drives by the timetable up to this stop. */
-  async function driveTo(lastStop) {
-    for (const stop of [START, FENI, GUNABATI].slice(
-      0,
-      lastStop.stopIndex + 1,
-    )) {
-      currentTime = at(stop.time);
-      await expectOk(arrive(stop));
-    }
-  }
+  /** Only the clock moves the train. */
+  const setTime = (time) => {
+    currentTime = at(time);
+  };
   const take = (id, user = rahim) =>
     call('post', `/bookings/${id}/upgrade`, user);
   const readOffer = async (id, user = rahim) =>
     (await expectOk(call('get', `/bookings/${id}/upgrade`, user))).upgrade;
   const readBooking = async (id, user = rahim) =>
     (await expectOk(call('get', `/bookings/${id}`, user))).booking;
-  const sellOnBoard = (bookingId) =>
-    call('post', `/tte/trips/${trip.tripId}/upgrades`, tte).send({ bookingId });
+  const sellOnBoard = (bookingId, seatNumber = 1) =>
+    call('post', `/tte/trips/${trip.tripId}/upgrades`, tte).send({
+      bookingId,
+      coachId: trip.coaches[0].id,
+      seatNumber,
+    });
+  const find = (search, tripId = trip.tripId) =>
+    call('post', `/tte/trips/${tripId}/tickets/find`, tte).send(search);
+  const listFreeSeats = (bookingId, tripId = trip.tripId) =>
+    call('get', `/tte/trips/${tripId}/standing/${bookingId}/seats`, tte);
+  const readCoach = async () =>
+    (
+      await expectOk(
+        call(
+          'get',
+          `/tte/trips/${trip.tripId}/coaches/${trip.coaches[0].id}`,
+          tte,
+        ),
+      )
+    ).coach;
+  const isListed = async () =>
+    (await expectOk(call('get', '/tte/trips', tte))).trips.some(
+      ({ id }) => id === trip.tripId,
+    );
   const readTrip = async () =>
     (await expectOk(call('get', `/tte/trips/${trip.tripId}`, tte))).trip;
   const passMinutes = (minutes) => {
@@ -193,7 +210,6 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     currentTime = NOON;
     await clearBookings(prisma);
     await prisma.smsLog.deleteMany();
-    await prisma.trip.updateMany({ data: { currentStopIndex: null } });
     ({ app, services, mails } = createTestApp({
       prisma,
       now: () => currentTime,
@@ -214,7 +230,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
       ['get', '/tte/cash'],
       ['get', '/tte/trips/1'],
       ['get', '/tte/trips/1/coaches/1'],
-      ['post', '/tte/trips/1/arrival'],
+      ['get', '/tte/trips/1/standing/1/seats'],
       ['post', '/tte/trips/1/tickets/find'],
       ['post', '/tte/trips/1/upgrades'],
     ])('%s %s is only for a TTE', async (method, path) => {
@@ -226,86 +242,39 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     });
   });
 
-  describe('the button "Arrived"', () => {
-    it('works only from the time in the timetable on, one station after the other', async () => {
-      currentTime = at('14:59');
-      await expectRefused(arrive(START), 'TOO_EARLY');
-      currentTime = at('15:00');
-      await expectRefused(arrive(FENI), 'ALREADY_MOVED');
+  describe('where the train is', () => {
+    it.each([
+      ['14:59', false],
+      ['15:00', true],
+      ['20:44', true],
+      ['20:45', false],
+    ])('the list has only running trains: %s is %s', async (time, listed) => {
+      setTime(time);
 
-      const { trip: started } = await expectOk(arrive(START));
+      expect(await isListed()).toBe(listed);
+    });
 
-      expect(started).toMatchObject({
-        position: 'CGP',
-        next: { stopIndex: 1, code: 'FNN', isOpen: false },
+    it('comes from the timetable alone, also while the page is open', async () => {
+      setTime(ON_THE_WAY_TO_FENI);
+      expect((await readTrip()).position).toEqual({
+        phase: 'RUNNING',
+        current: 'CGP',
+        next: 'FNN',
+        isAtStop: false,
+        changesAt: at('16:20').toISOString(),
+        seatsFrom: 'FNN',
       });
-      await expectRefused(arrive(START), 'ALREADY_MOVED');
-      await expectRefused(arrive(FENI), 'TOO_EARLY');
-    });
 
-    it('two TTEs at the same moment move the train only one station', async () => {
-      await buyStanding(rahim);
-      await driveTo(START);
-      currentTime = at(FENI.time);
-
-      const answers = await Promise.all([
-        arrive(FENI),
-        arrive(FENI, secondTte),
-      ]);
-
-      expect(codesOf(answers)).toEqual(['ALREADY_MOVED', 'OK']);
-      expect((await readTrip()).position).toBe('FNN');
-      expect(await prisma.smsLog.count()).toBe(1);
-    });
-
-    it('ends at the last station, and the train leaves the list', async () => {
-      currentTime = at('15:00');
-      const listed = async () =>
-        (await expectOk(call('get', '/tte/trips', tte))).trips.some(
-          ({ id }) => id === trip.tripId,
-        );
-      expect(await listed()).toBe(true);
-
-      await prisma.trip.update({
-        where: { id: trip.tripId },
-        data: { currentStopIndex: 8 },
+      setTime(ON_THE_WAY_TO_GUNABATI);
+      expect((await readTrip()).position).toMatchObject({
+        current: 'FNN',
+        next: 'GNB',
+        seatsFrom: 'GNB',
       });
-      currentTime = at('20:45');
-      const { trip: ended } = await expectOk(arrive({ stopIndex: 9 }));
-
-      expect(ended).toMatchObject({ isAtEnd: true, next: null, standing: [] });
-      expect(await listed()).toBe(false);
     });
 
-    it('shows the timetable, but the time alone never moves the train or offers a seat', async () => {
-      const bookingId = await buyStanding(rahim);
-      currentTime = at('16:00');
-
-      const { trips } = await expectOk(call('get', '/tte/trips', tte));
-
-      expect(trips.find(({ id }) => id === trip.tripId)).toMatchObject({
-        position: null,
-        timetable: {
-          phase: 'BETWEEN',
-          station: 'CGP',
-          next: 'FNN',
-          time: at('16:20').toISOString(),
-        },
-      });
-      await expectRefused(take(bookingId), 'NOT_ON_TRAIN');
-      expect(await prisma.smsLog.count()).toBe(0);
-    });
-
-    it('3 hours after the planned end, the train is not in the list any more', async () => {
-      currentTime = at('23:45');
-
-      const { trips } = await expectOk(call('get', '/tte/trips', tte));
-
-      expect(trips.map(({ id }) => id)).not.toContain(trip.tripId);
-    });
-
-    it('a cancelled train cannot move', async () => {
-      currentTime = at('15:00');
+    it('a cancelled train is not there', async () => {
+      setTime('15:00');
       const change = (cancelledAt, cancelReason) =>
         prisma.trip.update({
           where: { id: trip.tripId },
@@ -313,85 +282,25 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
         });
       await change(NOON, 'Flood');
 
-      const answer = await arrive(START);
+      const listed = await isListed();
+      const answer = await call('get', `/tte/trips/${trip.tripId}`, tte);
       await change(null, null);
 
+      expect(listed).toBe(false);
       expect(answer.status).toBe(404);
     });
   });
-
-  describe('the message about a free seat', () => {
-    it('comes only when a seat is free up to the destination, once for each station', async () => {
-      const id = await buyStanding(rahim);
-      await sellStanding();
-      await driveTo(START);
-      await services.emailOutboxService.sendDue();
-      expect(await prisma.smsLog.count()).toBe(0);
-
-      await driveNext(FENI);
-      mails.length = 0;
-      await services.emailOutboxService.sendDue();
-      await services.emailOutboxService.sendDue();
-
-      const offers = mails.filter(({ subject }) =>
-        /seat is free/.test(subject),
-      );
-      expect(offers).toHaveLength(1);
-      expect(offers[0].text).toContain('KA-1');
-      expect(offers[0].text).toContain(`/bookings/${id}/upgrade`);
-      // Salma has no account: only the SMS, without a link.
-      const sms = await prisma.smsLog.findMany({ orderBy: { id: 'asc' } });
-      expect(sms.map(({ phone }) => phone)).toEqual([rahim.phone, SALMA.phone]);
-      expect(sms[0].text).toContain(`/bookings/${id}/upgrade`);
-      expect(sms[1].text).toContain('Ask the TTE');
-      expect(sms[1].text).not.toContain('http');
-
-      // The seat is still free at the next station, so there is one more.
-      await driveNext(GUNABATI);
-      await services.emailOutboxService.sendDue();
-      expect(
-        mails.filter(({ subject }) => /seat is free/.test(subject)),
-      ).toHaveLength(2);
-    });
-
-    it('is not sent when the seat is gone before the email goes out', async () => {
-      await buyStanding(rahim);
-      const other = await buyStanding(karim);
-      await driveTo(FENI);
-      await expectOk(sellOnBoard(other), 201);
-      await services.emailOutboxService.sendDue();
-
-      expect(
-        mails.filter(
-          ({ to, subject }) =>
-            to === rahim.email && /seat is free/.test(subject),
-        ),
-      ).toEqual([]);
-    });
-
-    it('does not go to people who are not on the train yet, or not any more', async () => {
-      await buyStanding(rahim, { from: 'LKS' });
-      await buyStanding(karim, { to: 'FNN' });
-      await driveTo(FENI);
-
-      expect(await prisma.smsLog.count()).toBe(0);
-    });
-  });
-
-  async function driveNext(stop) {
-    currentTime = at(stop.time);
-    await expectOk(arrive(stop));
-  }
 
   describe('paying online', () => {
     it('changes the same ticket: seat, price, PNR and standing place', async () => {
       const id = await buyStanding(rahim);
       const before = await readBooking(id);
-      expect(before.canUpgrade).toBe(false);
+      setTime(BEFORE_START);
+      expect((await readBooking(id)).canUpgrade).toBe(false);
       expect(await readOffer(id)).toMatchObject({ state: 'NOT_STARTED' });
-      await driveTo(START);
-      expect(await readOffer(id)).toMatchObject({ state: 'NO_SEAT' });
-      await driveNext(FENI);
+      await expectRefused(take(id), 'NOT_ON_TRAIN');
+      // Nila still sits on seat 1, but she gets off at the next stop.
+      setTime(ON_THE_WAY_TO_FENI);
       expect((await readBooking(id)).canUpgrade).toBe(true);
       expect(await readOffer(id)).toMatchObject({
         state: 'OPEN',
@@ -399,6 +308,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
         seatFrom: 'FNN',
         pricePaisa: UPGRADE_PRICE,
       });
+      expect(await prisma.smsLog.count()).toBe(0);
 
       await expectOk(take(id), 201);
       expect(await readOffer(id)).toMatchObject({
@@ -432,33 +342,59 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
       expect(mails.at(-1)).toMatchObject({
         to: rahim.email,
         subject: expect.stringMatching(/You have a seat now/),
+        text: expect.stringMatching(/from Feni to Dhaka/),
       });
+      const sms = await prisma.smsLog.findMany();
+      expect(sms).toEqual([
+        expect.objectContaining({
+          userId: rahim.id,
+          phone: rahim.phone,
+          text: expect.stringMatching(/seat KA-1 on .* from Feni to Dhaka/),
+        }),
+      ]);
+    });
+
+    it('two equal messages of the payment company send one SMS', async () => {
+      const id = await buyStanding(rahim);
+      setTime(ON_THE_WAY_TO_FENI);
+      await expectOk(take(id), 201);
+      const tranId = await startPayment(`/bookings/${id}/upgrade`, rahim);
+
+      // At the same moment, so both see a payment that is still open.
+      await Promise.all([click(tranId), click(tranId), click(tranId)]);
+
+      expect(await prisma.smsLog.count()).toBe(1);
+    });
+
+    it('is not possible on the last part of the journey', async () => {
+      const id = await buyStanding(rahim, { to: 'FNN' });
+      setTime(ON_THE_WAY_TO_FENI);
+
+      expect(await readOffer(id)).toMatchObject({ state: 'LAST_PART' });
+      await expectRefused(take(id), 'NOT_ON_TRAIN');
+      expect(await expectOk(listFreeSeats(id))).toEqual({ seats: [] });
+      setTime('16:20');
+      expect(await readOffer(id)).toMatchObject({ state: 'OVER' });
     });
 
     it('a seat that somebody has from a later station on is only for short journeys', async () => {
       await buySeat(asha, 1, { from: 'GNB' });
       const long = await buyStanding(rahim);
       const short = await buyStanding(karim, { to: 'GNB' });
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
 
-      const { coach } = await expectOk(
-        call(
-          'get',
-          `/tte/trips/${trip.tripId}/coaches/${trip.coaches[0].id}`,
-          tte,
-        ),
-      );
-      expect(coach.seats[0]).toMatchObject({ state: 'FREE', freeUntil: 'GNB' });
-      // Only Karim gets a message.
-      const sms = await prisma.smsLog.findMany();
-      expect(sms.map(({ phone }) => phone)).toEqual([karim.phone]);
+      expect((await readCoach()).seats[0].free).toEqual({
+        from: 'FNN',
+        until: 'GNB',
+      });
+      expect(await readOffer(long)).toMatchObject({ state: 'NO_SEAT' });
       await expectRefused(take(long), 'NO_FREE_SEAT');
       await expectOk(take(short, karim), 201);
     });
 
     it('two people and one seat: only one of them gets it', async () => {
       const ids = [await buyStanding(rahim), await buyStanding(karim)];
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
 
       const answers = await Promise.all([
         take(ids[0], rahim),
@@ -471,7 +407,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('two clicks of one person hold only one seat', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
 
       const answers = await Promise.all([take(id), take(id)]);
 
@@ -481,21 +417,15 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('the seat of a hold is also closed for normal buyers', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
-      const { coach } = await expectOk(
-        call(
-          'get',
-          `/tte/trips/${trip.tripId}/coaches/${trip.coaches[0].id}`,
-          tte,
-        ),
-      );
-
-      expect(coach.seats[0]).toEqual({
-        seatNumber: 1,
-        label: 'KA-1',
-        state: 'IN_PROGRESS',
+      // Nila still sits there, so the TTE sees her, and that it is not free later.
+      expect((await readCoach()).seats[0]).toMatchObject({
+        state: 'TAKEN',
+        free: null,
       });
+      setTime('16:20');
+      expect((await readCoach()).seats[0].state).toBe('IN_PROGRESS');
       expect(
         await prisma.seatReservation.count({
           where: { coachId: trip.coaches[0].id, seatNumber: 1 },
@@ -506,7 +436,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     it('without a payment, the seat is free for others after 5 minutes', async () => {
       const id = await buyStanding(rahim);
       const other = await buyStanding(karim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
       passMinutes(4);
       await expectRefused(take(other, karim), 'NO_FREE_SEAT');
@@ -525,7 +455,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     it('the passenger can give the seat back', async () => {
       const id = await buyStanding(rahim);
       const other = await buyStanding(karim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
 
       await expectOk(call('post', `/bookings/${id}/upgrade/release`));
@@ -539,7 +469,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('late money gets the same seat when it is still free', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
       const tranId = await startPayment(`/bookings/${id}/upgrade`, rahim);
       passMinutes(6);
@@ -553,7 +483,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
     it('late money goes back when somebody else has the seat', async () => {
       const id = await buyStanding(rahim);
       const other = await buyStanding(karim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
       const tranId = await startPayment(`/bookings/${id}/upgrade`, rahim);
       passMinutes(6);
@@ -597,7 +527,7 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('only the owner can see and take it, and only with a standing ticket', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       const { id: seatTicket } = await prisma.booking.findFirstOrThrow({
         where: { userId: omar.id },
       });
@@ -630,12 +560,12 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
           planId: plan.id,
         },
       });
-      await driveTo(START);
-      const offer = await readOffer(id);
+      setTime(ON_THE_WAY_TO_FENI);
+      const { seats } = await expectOk(listFreeSeats(id));
       await prisma.coach.delete({ where: { id: xtra.id } });
       await prisma.extraCoachPlan.delete({ where: { id: plan.id } });
 
-      expect(offer.state).toBe('NO_SEAT');
+      expect(seats.map(({ label }) => label)).toEqual(['KA-1']);
     });
   });
 
@@ -658,22 +588,27 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
   describe('paying the TTE', () => {
     it('gives the seat, and counts the cash of this TTE today', async () => {
       const id = await sellStanding();
-      await driveTo(FENI);
-      expect((await readTrip()).standing).toEqual([
-        {
-          bookingId: id,
-          passenger: {
-            name: SALMA.name,
-            nid: '*********5555',
-            phone: '*******5678',
-          },
-          place: 'Standing, coach KA',
-          from: 'CGP',
-          to: 'DAC',
-          isPaying: false,
-          freeSeat: 'KA-1',
+      setTime(ON_THE_WAY_TO_FENI);
+      const [found] = (await expectOk(find({ nid: SALMA.nid }))).tickets;
+      expect(found).toEqual({
+        bookingId: id,
+        passenger: {
+          name: SALMA.name,
+          nid: '*********5555',
+          phone: '*******5678',
         },
-      ]);
+        places: ['Standing, coach KA'],
+        from: 'CGP',
+        to: 'DAC',
+        isValid: true,
+        isOnTrain: true,
+        canGetSeat: true,
+        isPaying: false,
+      });
+      expect((await readTrip()).standing).toEqual([found]);
+      expect(await expectOk(listFreeSeats(id))).toEqual({
+        seats: [{ coachId: trip.coaches[0].id, seatNumber: 1, label: 'KA-1' }],
+      });
 
       const { upgrade } = await expectOk(sellOnBoard(id), 201);
 
@@ -684,25 +619,74 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
       expect(await readCash(tte)).toBe(UPGRADE_PRICE);
       expect(await readCash(secondTte)).toBe(0);
       await expectRefused(sellOnBoard(id), 'HAS_SEAT');
+      // Salma has no account, so she gets only the SMS.
+      expect(await prisma.smsLog.findMany()).toEqual([
+        expect.objectContaining({
+          userId: null,
+          phone: SALMA.phone,
+          text: expect.stringContaining('seat KA-1'),
+        }),
+      ]);
+      expect(await prisma.emailOutbox.count({ where: { bookingId: id } })).toBe(
+        0,
+      );
       // The refund page of the counter still knows the price of the ticket only.
       expect(await prisma.payment.count({ where: { status: 'PAID' } })).toBe(4);
     });
 
+    it('keeps the seat when the SMS does not work', async () => {
+      const id = await sellStanding();
+      setTime(ON_THE_WAY_TO_FENI);
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const sms = jest
+        .spyOn(prisma.smsLog, 'create')
+        .mockRejectedValue(new Error('no signal'));
+
+      const answer = await sellOnBoard(id);
+      const tried = sms.mock.calls.length;
+      sms.mockRestore();
+      log.mockRestore();
+
+      expect(answer.status).toBe(201);
+      expect(tried).toBe(1);
+    });
+
+    it('gives the seat that the TTE has chosen, or says that it is taken', async () => {
+      const id = await buyStanding(rahim);
+      setTime(ON_THE_WAY_TO_FENI);
+
+      // Omar has seat 2, and a seat 3 does not exist.
+      await expectRefused(sellOnBoard(id, 2), 'NO_FREE_SEAT');
+      await expectRefused(sellOnBoard(id, 3), 'NO_FREE_SEAT');
+      await prisma.coach.update({
+        where: { id: trip.coaches[0].id },
+        data: { seatCount: 3 },
+      });
+      const { seats } = await expectOk(listFreeSeats(id));
+      const { upgrade } = await expectOk(sellOnBoard(id, 3), 201);
+      await prisma.coach.update({
+        where: { id: trip.coaches[0].id },
+        data: { seatCount: 2 },
+      });
+
+      expect(seats.map(({ label }) => label)).toEqual(['KA-1', 'KA-3']);
+      expect(upgrade.seat).toBe('KA-3');
+    });
+
     it('is refused while the passenger pays online', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       await expectOk(take(id), 201);
 
       expect((await readTrip()).standing[0]).toMatchObject({
         isPaying: true,
-        freeSeat: null,
       });
       await expectRefused(sellOnBoard(id), 'PAYING_ONLINE');
     });
 
     it('online and cash at the same moment: only one way works', async () => {
       const id = await buyStanding(rahim);
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
 
       const answers = await Promise.all([take(id), sellOnBoard(id)]);
 
@@ -715,9 +699,9 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('two passengers pay at the same moment for the last seat: one gets it', async () => {
       const ids = [await buyStanding(rahim), await sellStanding()];
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
 
-      const answers = await Promise.all(ids.map(sellOnBoard));
+      const answers = await Promise.all(ids.map((id) => sellOnBoard(id)));
 
       expect(codesOf(answers)).toEqual(['NO_FREE_SEAT', 'OK']);
       expect((await readPayments()).length).toBe(1);
@@ -725,28 +709,28 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
 
     it('only for a passenger who is on this train now', async () => {
       const id = await buyStanding(rahim, { from: 'LKS' });
-      await driveTo(FENI);
+      setTime(ON_THE_WAY_TO_FENI);
       const other = await findCoaches(prisma, 701, TOMORROW, 'SHOVAN');
 
       await expectRefused(sellOnBoard(id), 'NOT_ON_TRAIN');
       await expectRefused(
         call('post', `/tte/trips/${other.tripId}/upgrades`, tte).send({
           bookingId: id,
+          coachId: trip.coaches[0].id,
+          seatNumber: 1,
         }),
         'NOT_FOUND',
         404,
       );
+      await expectRefused(listFreeSeats(id, other.tripId), 'NOT_FOUND', 404);
     });
   });
 
   describe('the passengers', () => {
     it('are shown seat by seat, with hidden NID and phone', async () => {
-      const path = `/tte/trips/${trip.tripId}/coaches/${trip.coaches[0].id}`;
-      await driveTo(START);
+      setTime(ON_THE_WAY_TO_FENI);
 
-      const { coach } = await expectOk(call('get', path, tte));
-
-      expect(coach.seats).toEqual([
+      expect((await readCoach()).seats).toEqual([
         {
           seatNumber: 1,
           label: 'KA-1',
@@ -758,39 +742,67 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
           },
           from: 'CGP',
           to: 'FNN',
+          // Nila gets off at the next stop.
+          free: { from: 'FNN', until: null },
         },
-        expect.objectContaining({ label: 'KA-2', state: 'TAKEN', to: 'DAC' }),
+        expect.objectContaining({
+          label: 'KA-2',
+          state: 'TAKEN',
+          to: 'DAC',
+          free: null,
+        }),
       ]);
 
-      await driveNext(FENI);
-      const { coach: later } = await expectOk(call('get', path, tte));
-      expect(later.seats[0]).toEqual({
+      setTime(ON_THE_WAY_TO_GUNABATI);
+      expect((await readCoach()).seats[0]).toEqual({
         seatNumber: 1,
         label: 'KA-1',
-        state: 'FREE',
-        freeUntil: null,
+        state: 'EMPTY',
+        free: { from: 'GNB', until: null },
       });
     });
 
     it('are found by PNR, only on this train', async () => {
       const id = await buyStanding(rahim);
       const { pnr } = await readBooking(id);
-      await driveTo(START);
-      const find = (tripId) =>
-        call('post', `/tte/trips/${tripId}/tickets/find`, tte).send({ pnr });
+      setTime('15:00');
 
-      const { ticket } = await expectOk(find(trip.tripId));
+      const { tickets } = await expectOk(find({ pnr }));
 
-      expect(ticket).toMatchObject({
-        pnr,
-        isValid: true,
-        isOnTrain: true,
-        isStanding: true,
-        places: ['Standing, coach KA'],
-      });
-      expect(JSON.stringify(ticket)).not.toContain(rahim.nid);
+      expect(tickets).toEqual([
+        expect.objectContaining({
+          bookingId: id,
+          isOnTrain: true,
+          places: ['Standing, coach KA'],
+        }),
+      ]);
+      expect(JSON.stringify(tickets)).not.toContain(rahim.nid);
       const other = await findCoaches(prisma, 701, TOMORROW, 'SHOVAN');
-      await expectRefused(find(other.tripId), 'NOT_FOUND', 404);
+      await expectRefused(find({ pnr }, other.tripId), 'NOT_FOUND', 404);
     });
+
+    it('are found by NID, with and without the year of birth', async () => {
+      await sellStanding();
+      setTime('15:00');
+
+      const { tickets } = await expectOk(find({ nid: `1990${SALMA.nid}` }));
+
+      expect(tickets.map(({ passenger }) => passenger.name)).toEqual([
+        SALMA.name,
+      ]);
+      // The last 10 digits alone are the number of another person.
+      await expectRefused(
+        find({ nid: SALMA.nid.slice(-10) }),
+        'NOT_FOUND',
+        404,
+      );
+    });
+
+    it.each([[{}], [{ nid: '123' }], [{ pnr: 'K7M2XW9QTB', nid: SALMA.nid }]])(
+      'a wrong search is refused: %j',
+      async (search) => {
+        expect((await find(search)).status).toBe(400);
+      },
+    );
   });
 });

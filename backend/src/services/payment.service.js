@@ -113,12 +113,15 @@ function createPaymentService({
    * first one.
    *
    * @param {Payment} payment
-   * @param {(tx: Tx, item: object, fresh: Payment) => Promise<void>} work item = what the payment is for
+   * @template T
+   * @param {(tx: Tx, item: object, fresh: Payment) => Promise<T>} work item = what the payment is for
+   * @returns {Promise<T>}
    */
   function withLock(payment, work) {
     return prisma.$transaction(async (tx) => {
       const item = await payables.of(payment).lock(tx, payment);
-      await work(tx, item, await paymentRepository.findById(tx, payment.id));
+
+      return work(tx, item, await paymentRepository.findById(tx, payment.id));
     });
   }
 
@@ -347,11 +350,12 @@ function createPaymentService({
    * @param {Payment} payment
    * @param {string} valId
    * @param {import('@prisma/client').RefundReason} [refundReason] when we already know that it cannot pay for it
+   * @returns {Promise<boolean>} true only for the one message that has paid for it
    */
   function takeMoney(payment, valId, refundReason) {
     return withLock(payment, async (tx, item, fresh) => {
       if (hasMoney(fresh)) {
-        return;
+        return false;
       }
       const payable = payables.of(payment);
       const trip = await tripRepository.lockTrip(tx, item.booking.tripId);
@@ -359,7 +363,7 @@ function createPaymentService({
       const finishedAt = now();
 
       if (!reason) {
-        await payable.confirm(tx, item, trip);
+        await payable.confirm(tx, item);
       }
       await paymentRepository.updatePayment(tx, payment.id, {
         status: reason ? 'REFUNDED' : 'PAID',
@@ -375,6 +379,8 @@ function createPaymentService({
         });
         await payable.letTryAgain(tx, item);
       }
+
+      return !reason;
     });
   }
 
@@ -383,8 +389,13 @@ function createPaymentService({
    * @param {{ valId: string, isRisky?: boolean }} result
    */
   async function takeMoneyOrRefund(payment, { valId, isRisky }) {
+    let isPaid = false;
     try {
-      await takeMoney(payment, valId, isRisky ? 'RISKY_PAYMENT' : undefined);
+      isPaid = await takeMoney(
+        payment,
+        valId,
+        isRisky ? 'RISKY_PAYMENT' : undefined,
+      );
     } catch (error) {
       if (!(error instanceof SeatsGoneError)) {
         throw error;
@@ -397,6 +408,9 @@ function createPaymentService({
       payment.bookingId,
     );
     events.emit('seats.changed', { tripId });
+    if (isPaid) {
+      await payables.of(payment).afterPaid(payment.bookingId);
+    }
   }
 
   /**

@@ -12,6 +12,10 @@ const {
   ConflictError,
   NotFoundError,
 } = require("../../../../backend/src/lib/errors");
+const {
+  canGetSeat,
+  getTrainPosition,
+} = require("../../../../backend/src/domain/trainPosition");
 const upgradeRepository = require("../../../../backend/src/repositories/upgrade.repository");
 
 const MINUTE_MS = 60_000;
@@ -21,7 +25,15 @@ function createBeginnerSeatUpgrade({ prisma, now }) {
   async function findStandingBooking(where) {
     const booking = await prisma.booking.findFirst({
       where: { ...where, status: "CONFIRMED" },
-      include: { trip: true, seats: true, user: true },
+      include: {
+        trip: {
+          include: {
+            train: { include: { stops: { orderBy: { stopIndex: "asc" } } } },
+          },
+        },
+        seats: true,
+        user: true,
+      },
     });
     if (!booking) {
       throw new NotFoundError("There is no such standing ticket.");
@@ -29,12 +41,7 @@ function createBeginnerSeatUpgrade({ prisma, now }) {
     if (!booking.isStanding) {
       throw new ConflictError("HAS_SEAT", "This ticket already has a seat.");
     }
-    const position = booking.trip.currentStopIndex;
-    if (
-      position === null ||
-      position < booking.fromStopIndex ||
-      position >= booking.toStopIndex
-    ) {
+    if (!canGetSeat(booking, getTrainPosition(booking.trip, now()))) {
       throw new ConflictError(
         "NOT_ON_TRAIN",
         "The passenger is not on it now.",
@@ -45,15 +52,21 @@ function createBeginnerSeatUpgrade({ prisma, now }) {
   }
 
   /** Step 1: look. Step 2: take. In between, somebody else can be faster. */
-  async function takeSeat(booking) {
-    const position = booking.trip.currentStopIndex;
+  async function takeSeat(booking, wanted) {
+    const position = getTrainPosition(booking.trip, now()).seatsFrom;
     const ticket = booking.seats[0];
-    const seat = await upgradeRepository.findFreeSeat(prisma, {
+    const free = await upgradeRepository.findFreeSeats(prisma, {
       tripId: booking.tripId,
       fromIndex: position,
       toIndex: booking.toStopIndex,
       ownCoachId: ticket.coachId,
     });
+    const seat = wanted
+      ? free.find(
+          ({ coachId, seatNumber }) =>
+            coachId === wanted.coachId && seatNumber === wanted.seatNumber,
+        )
+      : free[0];
     if (!seat) {
       throw new ConflictError("NO_FREE_SEAT", "No seat is free right now.");
     }
@@ -116,13 +129,13 @@ function createBeginnerSeatUpgrade({ prisma, now }) {
   }
 
   /** The passenger pays the TTE. */
-  async function sellOnBoard({ tripId, bookingId, staffId }, saveCash) {
+  async function sellOnBoard({ tripId, bookingId, staffId, seat }, saveCash) {
     const booking = await findStandingBooking({ id: bookingId, tripId });
     if (await findHold(bookingId)) {
       throw new ConflictError("PAYING_ONLINE", "They are paying online.");
     }
     const oldCoachId = booking.seats[0].coachId;
-    const upgrade = await takeSeat(booking);
+    const upgrade = await takeSeat(booking, seat);
     await saveCash(prisma, upgrade);
 
     // The standing place is free again for the rest of the route.

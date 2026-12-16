@@ -50,7 +50,10 @@ async function payRefunds(request, email) {
   });
 }
 
-/** The train of these standing passengers can leave now, and not tomorrow. */
+/**
+ * These standing passengers are on the train 899 now. It left Chattogram half an hour
+ * ago, and the next stop is Feni.
+ */
 async function startTrain(request, people) {
   const emails = people.map(({ email }) => email).join(',');
   const response = await request.post(
@@ -58,7 +61,7 @@ async function startTrain(request, people) {
     { params: { emails } },
   );
 
-  return (await response.json()).tripId;
+  expect(response.status()).toBe(204);
 }
 
 async function readCode(request, email) {

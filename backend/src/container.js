@@ -151,7 +151,12 @@ function createServices({
     events,
     now,
   });
-  const seatUpgradeService = createSeatUpgradeService({ prisma, events, now });
+  const seatUpgradeService = createSeatUpgradeService({
+    prisma,
+    events,
+    smsSender,
+    now,
+  });
   const paymentService = createPaymentService({
     prisma,
     bookingLifecycle,
@@ -213,15 +218,12 @@ function createServices({
   const emailOutboxService = createEmailOutboxService({
     prisma,
     emailSender,
-    seatUpgradeService,
     websiteUrl,
     now,
   });
   const tteService = createTteService({
     prisma,
     seatUpgradeService,
-    smsSender,
-    websiteUrl,
     now,
   });
 

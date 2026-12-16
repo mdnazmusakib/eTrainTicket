@@ -1,8 +1,5 @@
-const { EMAIL_RETRY_MINUTES, UPGRADE } = require('../config/business');
-const {
-  describeBooking,
-  formatPlaceLabel,
-} = require('../domain/bookingDetails');
+const { EMAIL_RETRY_MINUTES } = require('../config/business');
+const { describeBooking } = require('../domain/bookingDetails');
 const { getFeedbackPhase } = require('../domain/feedback');
 const {
   cancelledEmail,
@@ -11,7 +8,6 @@ const {
   ticketEmail,
   tripCancelledEmail,
   upgradeDoneEmail,
-  upgradeOfferEmail,
 } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
@@ -37,17 +33,10 @@ const getAllRefunds = ({ payments, upgrades }) =>
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../lib/emailSender').createEmailSender>} needs.emailSender
- * @param {ReturnType<import('./seatUpgrade.service').createSeatUpgradeService>} needs.seatUpgradeService
  * @param {string} needs.websiteUrl for the links in the emails
  * @param {() => Date} needs.now
  */
-function createEmailOutboxService({
-  prisma,
-  emailSender,
-  seatUpgradeService,
-  websiteUrl,
-  now,
-}) {
+function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
   /** Email type -> subject and text. */
   const WRITERS = {
     PURCHASE_CONFIRMATION: (booking) =>
@@ -92,17 +81,6 @@ function createEmailOutboxService({
           .reduce((total, { amountPaisa }) => total + amountPaisa, 0),
         bookingUrl: `${websiteUrl}/bookings/${booking.id}`,
       }),
-    UPGRADE_OFFER: (booking, seat) =>
-      upgradeOfferEmail({
-        ...describeBooking(booking),
-        name: booking.user.name,
-        seat: formatPlaceLabel(
-          { ...seat, coach: { code: seat.coachCode } },
-          booking.classCode,
-        ),
-        pricePaisa: UPGRADE.PRICE_PAISA,
-        upgradeUrl: `${websiteUrl}/bookings/${booking.id}/upgrade`,
-      }),
     UPGRADE_DONE: (booking) =>
       upgradeDoneEmail({
         ...describeBooking(booking),
@@ -116,10 +94,7 @@ function createEmailOutboxService({
    * WHY only now: an email can wait for days, or for a mail server. The ticket can
    * be cancelled in between, or the passenger has already rated the journey.
    */
-  function isStillNeeded(type, booking, seat) {
-    if (type === 'UPGRADE_OFFER') {
-      return seat !== null;
-    }
+  function isStillNeeded(type, booking) {
     if (type === 'PURCHASE_CONFIRMATION') {
       return booking.status === 'CONFIRMED';
     }
@@ -141,12 +116,7 @@ function createEmailOutboxService({
     const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
     try {
       const booking = await bookingRepository.findById(prisma, bookingId);
-      // The seat that is free now. It may be another one than a minute ago.
-      const seat =
-        type === 'UPGRADE_OFFER' && booking.isStanding
-          ? await seatUpgradeService.findSeatFor(booking)
-          : null;
-      if (!isStillNeeded(type, booking, seat)) {
+      if (!isStillNeeded(type, booking)) {
         await emailOutboxRepository.updateEmail(prisma, id, {
           status: 'CANCELLED',
         });
@@ -155,7 +125,7 @@ function createEmailOutboxService({
       await emailSender.send({
         userId: booking.user.id,
         to: toEmail,
-        ...WRITERS[type](booking, seat),
+        ...WRITERS[type](booking),
         willRetry: !isLastTry,
       });
     } catch (error) {

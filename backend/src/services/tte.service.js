@@ -8,27 +8,24 @@ const {
   getPassenger,
 } = require('../domain/bookingDetails');
 const { isHold } = require('../domain/bookingStateMachine');
+const { toPersonKey } = require('../domain/nid');
 const { formatSeatLabel } = require('../domain/seatLayouts');
 const { addDays, toMoment, toServiceDate } = require('../domain/serviceDate');
 const {
-  getNextStop,
-  getPlannedTime,
-  getTimetablePosition,
+  canGetSeat,
+  getTrainPosition,
   isOnTrain,
-} = require('../domain/upgrade');
-const { ConflictError, NotFoundError } = require('../lib/errors');
-const { upgradeSms } = require('../lib/messages');
+} = require('../domain/trainPosition');
+const { NotFoundError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
-const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const tripRepository = require('../repositories/trip.repository');
 const upgradeRepository = require('../repositories/upgrade.repository');
-const { TRANSACTION_OPTIONS } = require('./seatSale.service');
 
 const HOUR_MS = 60 * 60_000;
 
-/** Which trains the list shows: they leave soon, or are not at the end yet. */
-const LIST = { hoursBefore: 2, longestHours: 24, hoursAfterEnd: 3 };
+/** No train is longer on its way. Older ones do not have to be read. */
+const LONGEST_HOURS = 24;
 
 /**
  * Creates the service for the pages of the TTE, the person who checks the tickets on
@@ -37,74 +34,45 @@ const LIST = { hoursBefore: 2, longestHours: 24, hoursAfterEnd: 3 };
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('./seatUpgrade.service').createSeatUpgradeService>} needs.seatUpgradeService
- * @param {ReturnType<import('../lib/smsSender').createSmsSender>} needs.smsSender
- * @param {string} needs.websiteUrl for the links in the SMS
  * @param {() => Date} needs.now
  */
-function createTteService({
-  prisma,
-  seatUpgradeService,
-  smsSender,
-  websiteUrl,
-  now,
-}) {
-  const getLastStop = ({ train }) => train.stops.length - 1;
-
-  /** The rules of domain/upgrade.js need the stops and the day side by side. */
-  const toRoute = ({ serviceDate, currentStopIndex, train }) => ({
-    serviceDate,
-    currentStopIndex,
-    stops: train.stops,
-  });
-
-  /** Where the train should be, next to where a TTE has really seen it. */
-  function describeTimetable(trip) {
-    const { phase, stopIndex, time } = getTimetablePosition(
-      toRoute(trip),
-      now(),
-    );
-    const { stops } = trip.train;
-
-    return {
-      phase,
-      station: stops[stopIndex].station.code,
-      next: stops[stopIndex + 1]?.station.code ?? null,
-      time,
-    };
-  }
+function createTteService({ prisma, seatUpgradeService, now }) {
+  const getPosition = (trip) => getTrainPosition(trip, now());
 
   function describeTrain(trip) {
-    const { id, train, departureAt, currentStopIndex } = trip;
+    const { id, train, departureAt } = trip;
     const { stops, ...names } = train;
+    const { phase, current, next, isAtStop, changesAt, seatsFrom } =
+      getPosition(trip);
+    const codeOf = (index) => stops[index]?.station.code ?? null;
 
     return {
       id,
       train: names,
       departureAt,
-      timetable: describeTimetable(trip),
-      from: stops[0].station.code,
-      to: stops.at(-1).station.code,
-      // Where the train is, or null before the start.
-      position: stops[currentStopIndex]?.station.code ?? null,
-      isAtEnd: currentStopIndex === stops.length - 1,
+      from: codeOf(0),
+      to: codeOf(stops.length - 1),
+      position: {
+        phase,
+        current: codeOf(current),
+        next: codeOf(next),
+        isAtStop,
+        changesAt,
+        seatsFrom: codeOf(seatsFrom),
+      },
     };
   }
 
-  /** The trains that a TTE may be working on now. */
+  /** The trains that run now, by the timetable. */
   async function listTrips() {
-    const time = now().getTime();
+    const time = now();
     const trips = await tripRepository.findTripsByDeparture(prisma, {
-      from: new Date(time - LIST.longestHours * HOUR_MS),
-      until: new Date(time + LIST.hoursBefore * HOUR_MS),
+      from: new Date(time.getTime() - LONGEST_HOURS * HOUR_MS),
+      until: time,
     });
 
     return trips
-      .filter(
-        (trip) =>
-          trip.currentStopIndex !== getLastStop(trip) &&
-          getPlannedTime(toRoute(trip), getLastStop(trip)).getTime() >
-            time - LIST.hoursAfterEnd * HOUR_MS,
-      )
+      .filter((trip) => getPosition(trip).phase === 'RUNNING')
       .map(describeTrain);
   }
 
@@ -118,28 +86,27 @@ function createTteService({
     return trip;
   }
 
-  /** What the TTE can do for a standing passenger now. */
-  async function describeStanding(booking) {
-    const { from, to, seats } = describeBooking(booking);
+  /** A ticket for the TTE. NID and phone are hidden, like everywhere (DB5). */
+  function describeTicket(booking) {
+    const { from, to, seats, isStanding } = describeBooking(booking);
     const newest = booking.upgrades.at(-1);
-    const isPaying = newest?.status === 'HELD' && newest.expiresAt > now();
-    const seat = isPaying
-      ? null
-      : await seatUpgradeService.findSeatFor(booking);
+    const position = getPosition(booking.trip);
+    const isValid = booking.status === 'CONFIRMED';
 
     return {
       bookingId: booking.id,
       passenger: describePassenger(getPassenger(booking)),
-      place: seats[0].label,
+      places: seats.map(({ label }) => label),
       from: from.code,
       to: to.code,
-      isPaying,
-      freeSeat: seat && labelSeat(seat, booking.classCode),
+      isValid,
+      // The ticket is real, but maybe for another part of the route.
+      isOnTrain: isOnTrain(booking, position),
+      canGetSeat: isValid && isStanding && canGetSeat(booking, position),
+      // Then the TTE must not take money.
+      isPaying: newest?.status === 'HELD' && newest.expiresAt > now(),
     };
   }
-
-  const labelSeat = ({ coachCode, seatNumber }, classCode) =>
-    formatPlaceLabel({ coach: { code: coachCode }, seatNumber }, classCode);
 
   /**
    * One train: where it is, its coaches, and who stands.
@@ -149,45 +116,28 @@ function createTteService({
    */
   async function getTrip(tripId) {
     const trip = await findTrip(tripId);
-    const { currentStopIndex } = trip;
-    const route = toRoute(trip);
-    const next = getNextStop(route);
+    const { phase, current } = getPosition(trip);
     const standing =
-      currentStopIndex === null
-        ? []
-        : await bookingRepository.findStandingTickets(
-            prisma,
-            tripId,
-            currentStopIndex,
-          );
+      phase === 'RUNNING'
+        ? await bookingRepository.findStandingTickets(prisma, tripId, current)
+        : [];
 
     return {
       ...describeTrain(trip),
-      stops: route.stops.map(({ station }, index) => ({
-        code: station.code,
-        plannedAt: getPlannedTime(route, index),
-        isReached: currentStopIndex !== null && index <= currentStopIndex,
-      })),
-      // The button "Arrived". null at the last station.
-      next: next && {
-        ...next,
-        code: route.stops[next.stopIndex].station.code,
-        isOpen: next.plannedAt <= now(),
-      },
       coaches: trip.coaches.map(({ id, code, classCode, isExtra }) => ({
         id,
         code,
         class: classCode,
         isExtra,
       })),
-      standing: await Promise.all(standing.map(describeStanding)),
+      standing: standing.map(describeTicket),
       upgradePaisa: UPGRADE.PRICE_PAISA,
     };
   }
 
   /**
-   * The seats of one coach from the current station on, with their passengers
-   * (R1.10). NID and phone are hidden, like everywhere (DB5).
+   * The seats of one coach: who sits there now, and which ones are free from the next
+   * stop on (R1.10).
    *
    * @param {number} tripId
    * @param {number} coachId
@@ -200,44 +150,60 @@ function createTteService({
       throw new NotFoundError('This train has no such coach.');
     }
     const { stops } = trip.train;
-    const position = trip.currentStopIndex ?? 0;
-    const reservations = await bookingRepository.findNextReservations(
-      prisma,
-      coachId,
-      position,
-    );
-    const bySeat = new Map(
-      reservations.map((reservation) => [reservation.seatNumber, reservation]),
-    );
+    const codeOf = (index) => stops[index].station.code;
+    const { current, seatsFrom } = getPosition(trip);
+    const findFrom = async (stopIndex) =>
+      new Map(
+        (
+          await bookingRepository.findNextReservations(
+            prisma,
+            coachId,
+            stopIndex,
+          )
+        ).map((reservation) => [reservation.seatNumber, reservation]),
+      );
+    const position = current ?? 0;
+    const nowBySeat = await findFrom(position);
+    const laterBySeat = await findFrom(seatsFrom);
+
+    /** From where to where the TTE can give this seat to somebody, or null. */
+    function getFreePart(later) {
+      const isFree = later?.segmentIndex !== seatsFrom;
+
+      return isFree && seatsFrom < stops.length - 1
+        ? {
+            from: codeOf(seatsFrom),
+            until: later ? codeOf(later.segmentIndex) : null,
+          }
+        : null;
+    }
 
     function describeSeat(seatNumber) {
-      const label = formatSeatLabel(coach.code, coach.classCode, seatNumber);
-      const reservation = bySeat.get(seatNumber);
-      if (!reservation) {
-        return { seatNumber, label, state: 'FREE', freeUntil: null };
-      }
-      const { segmentIndex, bookingSeat } = reservation;
-      if (segmentIndex > position) {
-        return {
-          seatNumber,
-          label,
-          state: 'FREE',
-          freeUntil: stops[segmentIndex].station.code,
-        };
-      }
-      const { booking } = bookingSeat;
+      const atNow = nowBySeat.get(seatNumber);
+      const sitting = atNow?.segmentIndex === position ? atNow : null;
+      const later = laterBySeat.get(seatNumber);
+      const taken = sitting ?? (later?.segmentIndex === seatsFrom && later);
+      const booking = taken ? taken.bookingSeat.booking : null;
+      const seat = {
+        seatNumber,
+        label: formatSeatLabel(coach.code, coach.classCode, seatNumber),
+        state: 'EMPTY',
+        free: getFreePart(later),
+      };
       // Also the seat that a standing passenger is paying for at this moment.
-      if (isHold(booking.status) || booking.isStanding) {
-        return { seatNumber, label, state: 'IN_PROGRESS' };
+      if (booking && (isHold(booking.status) || booking.isStanding)) {
+        return { ...seat, state: 'IN_PROGRESS' };
+      }
+      if (!sitting) {
+        return seat;
       }
 
       return {
-        seatNumber,
-        label,
+        ...seat,
         state: 'TAKEN',
         passenger: describePassenger(getPassenger(booking)),
-        from: stops[booking.fromStopIndex].station.code,
-        to: stops[booking.toStopIndex].station.code,
+        from: codeOf(booking.fromStopIndex),
+        to: codeOf(booking.toStopIndex),
       };
     }
 
@@ -252,131 +218,62 @@ function createTteService({
   }
 
   /**
-   * "Arrived": the train has reached its next station (R8.5). All standing
-   * passengers for whom a seat is free now get one message.
+   * Looks for the tickets of a passenger on this train (R1.11): by the PNR of the
+   * ticket, or by the NID of the ID card.
    *
    * @param {number} tripId
-   * @param {number} stopIndex the one that the TTE has seen on the page. So a second click, or a second TTE, never skips a station.
-   * @throws {NotFoundError | ConflictError}
+   * @param {{ pnr: string } | { nid: string }} search
+   * @returns {Promise<object[]>} with an NID, maybe more than one
+   * @throws {NotFoundError}
    */
-  async function arrive(tripId, stopIndex) {
-    const trip = await findTrip(tripId);
-    const next = getNextStop(toRoute(trip));
-    if (next?.stopIndex !== stopIndex) {
-      throw alreadyMoved();
-    }
-    if (next.plannedAt > now()) {
-      throw new ConflictError(
-        'TOO_EARLY',
-        'It is too early. You can press this from the time in the timetable on.',
+  async function findTickets(tripId, { pnr, nid }) {
+    await findTrip(tripId);
+    let found;
+    if (pnr) {
+      const booking = await bookingRepository.findByPnr(prisma, pnr);
+      found = booking?.trip.id === tripId ? [booking] : [];
+    } else {
+      found = await bookingRepository.findTicketsByNid(
+        prisma,
+        tripId,
+        toPersonKey(nid),
+      );
+      // A 13-digit number can also end with the 10 digits of another person.
+      found = found.filter(
+        (booking) =>
+          toPersonKey(getPassenger(booking).nid) === toPersonKey(nid),
       );
     }
-
-    // Seats that nobody has paid for in time are free for the others now.
-    await seatUpgradeService.expireOverdue(tripId);
-    const offers = await prisma.$transaction(
-      (tx) => moveAndOffer(tx, trip, stopIndex),
-      TRANSACTION_OPTIONS,
-    );
-    // After the transaction: a problem with one SMS must not stop the train.
-    for (const { booking, seat } of offers) {
-      await sendSms(booking, seat);
-    }
-  }
-
-  const alreadyMoved = () =>
-    new ConflictError(
-      'ALREADY_MOVED',
-      'Somebody has already pressed this. Please look at the page again.',
-    );
-
-  /** @returns {Promise<{ booking: object, seat: object }[]>} who gets a message */
-  async function moveAndOffer(tx, { id, currentStopIndex }, stopIndex) {
-    const lockedIds = await upgradeRepository.lockStandingBookings(tx, id);
-    const hasMoved = await tripRepository.moveToStop(tx, id, {
-      from: currentStopIndex,
-      to: stopIndex,
-    });
-    if (!hasMoved) {
-      throw alreadyMoved();
+    if (found.length === 0) {
+      throw new NotFoundError('This train has no ticket for this number.');
     }
 
-    const offers = [];
-    for (const booking of await bookingRepository.findStandingTickets(
-      tx,
-      id,
-      stopIndex,
-    )) {
-      const isPaying = booking.upgrades.at(-1)?.status === 'HELD';
-      const seat =
-        lockedIds.includes(booking.id) && !isPaying
-          ? await seatUpgradeService.findSeatFor(booking, tx)
-          : null;
-      if (seat) {
-        offers.push({ booking, seat });
-      }
-    }
-    await emailOutboxRepository.insertEmails(
-      tx,
-      offers
-        .filter(({ booking }) => booking.user)
-        .map(({ booking }) => ({
-          bookingId: booking.id,
-          type: 'UPGRADE_OFFER',
-          stopIndex,
-          toEmail: booking.user.email,
-          sendAfter: now(),
-        })),
-    );
-
-    return offers;
-  }
-
-  async function sendSms(booking, seat) {
-    const { id, user, classCode } = booking;
-    try {
-      await smsSender.send({
-        userId: user?.id ?? null,
-        phone: getPassenger(booking).phone,
-        text: upgradeSms({
-          ...describeBooking(booking),
-          seat: labelSeat(seat, classCode),
-          pricePaisa: UPGRADE.PRICE_PAISA,
-          upgradeUrl: user && `${websiteUrl}/bookings/${id}/upgrade`,
-        }),
-      });
-    } catch (error) {
-      console.error(`SMS for booking ${id} was not sent:`, error.message);
-    }
+    return found.map(describeTicket);
   }
 
   /**
-   * Looks for the ticket of a passenger on this train (R1.10).
+   * The seats that the TTE can give to this standing passenger now (R1.12).
    *
    * @param {number} tripId
-   * @param {string} pnr
+   * @param {number} bookingId
+   * @returns {Promise<{ coachId: number, seatNumber: number, label: string }[]>} own coach first
    * @throws {NotFoundError}
    */
-  async function findTicket(tripId, pnr) {
-    const trip = await findTrip(tripId);
-    const booking = await bookingRepository.findByPnr(prisma, pnr);
-    if (booking?.trip.id !== tripId) {
-      throw new NotFoundError('This train has no ticket with this PNR.');
+  async function listFreeSeats(tripId, bookingId) {
+    const booking = await bookingRepository.findById(prisma, bookingId);
+    if (booking?.trip.id !== tripId || !booking.isStanding) {
+      throw new NotFoundError('There is no such standing ticket.');
     }
-    const { from, to, seats, isStanding } = describeBooking(booking);
+    const seats = await seatUpgradeService.findSeatsFor(booking);
 
-    return {
-      pnr,
-      isValid: booking.status === 'CONFIRMED',
-      // The ticket is real, but maybe for another part of the route.
-      isOnTrain: isOnTrain(booking, trip.currentStopIndex),
-      isStanding,
-      class: booking.classCode,
-      passenger: describePassenger(getPassenger(booking)),
-      places: seats.map(({ label }) => label),
-      from: from.code,
-      to: to.code,
-    };
+    return seats.map(({ coachId, coachCode, seatNumber }) => ({
+      coachId,
+      seatNumber,
+      label: formatPlaceLabel(
+        { coach: { code: coachCode }, seatNumber },
+        booking.classCode,
+      ),
+    }));
   }
 
   /**
@@ -384,13 +281,13 @@ function createTteService({
    *
    * @param {number} staffId
    * @param {number} tripId
-   * @param {number} bookingId
+   * @param {{ bookingId: number, coachId: number, seatNumber: number }} sale
    * @returns {Promise<{ seat: string, pricePaisa: number }>}
    * @throws {NotFoundError | ConflictError}
    */
-  async function sellUpgrade(staffId, tripId, bookingId) {
+  async function sellUpgrade(staffId, tripId, { bookingId, ...seat }) {
     await seatUpgradeService.sellOnBoard(
-      { tripId, bookingId, staffId },
+      { tripId, bookingId, staffId, seat },
       (tx, upgrade) => {
         // Our own number. No payment company knows it.
         const receipt = randomUUID();
@@ -444,11 +341,11 @@ function createTteService({
   }
 
   return {
-    arrive,
-    findTicket,
+    findTickets,
     getCoach,
     getTrip,
     listCash,
+    listFreeSeats,
     listTrips,
     sellUpgrade,
   };

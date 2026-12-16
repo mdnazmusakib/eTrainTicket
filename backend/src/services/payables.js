@@ -132,6 +132,9 @@ function createPayables({ prisma, bookingLifecycle, seatUpgradeService, now }) {
         'CONFIRMED',
       );
     },
+
+    /** The emails are saved in the transaction, and there is no SMS. */
+    async afterPaid() {},
   };
 
   const upgrade = {
@@ -168,6 +171,8 @@ function createPayables({ prisma, bookingLifecycle, seatUpgradeService, now }) {
       ({ DONE: 'SECOND_PAYMENT', RELEASED: 'RELEASED' })[item.upgrade.status],
 
     confirm: seatUpgradeService.confirm,
+
+    afterPaid: seatUpgradeService.sendDoneSms,
   };
 
   return {

@@ -1,4 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import {
   RAHIM,
@@ -24,34 +30,34 @@ const SALMA = {
 const STANDING = {
   bookingId: 9,
   passenger: SALMA,
-  place: 'Standing, coach KA',
+  places: ['Standing, coach KA'],
   from: 'CGP',
   to: 'DAC',
+  isValid: true,
+  isOnTrain: true,
+  canGetSeat: true,
   isPaying: false,
-  freeSeat: 'KA-12',
+};
+const SEATS = [
+  { coachId: 11, seatNumber: 12, label: 'KA-12' },
+  { coachId: 12, seatNumber: 3, label: 'KHA-3' },
+];
+const POSITION = {
+  phase: 'RUNNING',
+  current: 'CGP',
+  next: 'DAC',
+  isAtStop: false,
+  changesAt: DAY_TRAIN.arrivalAt,
+  seatsFrom: 'DAC',
 };
 /** One train, as the server sends it: it has left its first station. */
 const TRIP = {
   id: 1,
   train: DAY_TRAIN.train,
   departureAt: DAY_TRAIN.departureAt,
-  timetable: {
-    phase: 'BETWEEN',
-    station: 'CGP',
-    next: 'DAC',
-    time: DAY_TRAIN.arrivalAt,
-  },
   from: 'CGP',
   to: 'DAC',
-  position: 'CGP',
-  isAtEnd: false,
-  stops: [],
-  next: {
-    stopIndex: 1,
-    code: 'DAC',
-    plannedAt: DAY_TRAIN.arrivalAt,
-    isOpen: true,
-  },
+  position: POSITION,
   coaches: [{ id: 11, code: 'KA', class: 'SHOVAN', isExtra: false }],
   standing: [STANDING],
   upgradePaisa: 5_000,
@@ -64,6 +70,7 @@ async function openTrain(change, routes) {
   open('/tte/trips/1', {
     ...asUser(TTE),
     'GET /tte/trips/1': () => [200, { trip: server.trip }],
+    'GET /tte/trips/1/standing/9/seats': () => [200, { seats: SEATS }],
     ...routes,
   });
   await heading(NAME);
@@ -71,6 +78,7 @@ async function openTrain(change, routes) {
 }
 
 afterEach(() => {
+  jest.useRealTimers();
   global.fetch = realFetch;
 });
 
@@ -80,7 +88,6 @@ describe('the trains of the TTE (R1.10)', () => {
       ...TRIP,
       id: 2,
       train: { ...TRIP.train, number: 999, nameEn: 'Night Star' },
-      position: null,
     };
     open('/tte', {
       ...asUser(TTE),
@@ -88,9 +95,7 @@ describe('the trains of the TTE (R1.10)', () => {
       'GET /tte/trips/2': () => [200, { trip: other }],
     });
 
-    expect(
-      await screen.findByText(/Last station: Chattogram/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(NAME)).toBeInTheDocument();
     fill({ 'Find a train': '999' });
     expect(screen.queryByText(NAME)).not.toBeInTheDocument();
     clickLink(/Night Star/);
@@ -98,31 +103,41 @@ describe('the trains of the TTE (R1.10)', () => {
     expect(await heading('Night Star (999)')).toBeInTheDocument();
   });
 
-  const NOT_MARKED = 'No TTE has marked this train yet.';
   it.each([
-    ['BEFORE', 'The train has not left yet.', /: leaves Chattogram on /],
-    ['AT', NOT_MARKED, /: at Chattogram, leaves on /],
-    ['BETWEEN', NOT_MARKED, /: between Chattogram and Dhaka, arrives on /],
-    ['OVER', NOT_MARKED, /: arrived at Chattogram on /],
-  ])(
-    'nobody has pressed the button, and the timetable says %s',
-    async (phase, status, text) => {
-      const timetable = { ...TRIP.timetable, phase };
-      const trip = { ...TRIP, position: null, timetable };
-      open('/tte', {
-        ...asUser(TTE),
-        'GET /tte/trips': () => [200, { trips: [trip] }],
-        'GET /tte/trips/1': () => [200, { trip }],
-      });
+    [
+      {},
+      /^Current stop: Chattogram. Next stop: Dhaka$/,
+      /^Arrives at Dhaka on /,
+    ],
+    [
+      { isAtStop: true },
+      /^Current stop: Chattogram. Next stop: Dhaka$/,
+      /^Leaves Chattogram on /,
+    ],
+    [{ phase: 'BEFORE' }, /has not left yet/, /^Leaves on /],
+    [{ phase: 'OVER', next: null }, /journey is over/, /^Arrived on /],
+  ])('says where the train is: %j', async (change, stops, time) => {
+    await openTrain({ position: { ...POSITION, ...change } });
 
-      expect(await screen.findByText(status)).toBeInTheDocument();
-      expect(screen.getByText(text)).toBeInTheDocument();
-      clickLink(new RegExp(TRIP.train.nameEn));
-      await heading(NAME);
-      expect(screen.getByText(status)).toBeInTheDocument();
-      expect(screen.getByText(text)).toBeInTheDocument();
-    },
-  );
+    expect(screen.getByText(stops)).toBeInTheDocument();
+    expect(screen.getByText(time)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /arrived|left/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('moves the train without a click: the page asks again', async () => {
+    jest.useFakeTimers();
+    const server = await openTrain();
+    server.trip = {
+      ...TRIP,
+      position: { ...POSITION, phase: 'OVER', current: 'DAC', next: null },
+    };
+
+    await act(() => jest.advanceTimersByTimeAsync(20_000));
+
+    expect(screen.getByText('The journey is over.')).toBeInTheDocument();
+  });
 
   it('a normal user cannot open them', async () => {
     open('/tte/trips/1', asUser(RAHIM));
@@ -138,58 +153,8 @@ describe('the trains of the TTE (R1.10)', () => {
   });
 });
 
-describe('the button "Arrived" (R8.5)', () => {
-  it('asks first, and then sends the station that the page shows', async () => {
-    const sent = jest.fn();
-    const server = await openTrain(
-      {},
-      {
-        'POST /tte/trips/1/arrival': ({ body }) => {
-          sent(body);
-          server.trip = { ...TRIP, position: 'DAC', next: null, standing: [] };
-          return [200, { trip: server.trip }];
-        },
-      },
-    );
-
-    clickButton('Arrived at Dhaka');
-    expect(sent).not.toHaveBeenCalled();
-    clickButton('No, go back');
-    clickButton('Arrived at Dhaka');
-    clickButton('Yes, arrived');
-
-    expect(
-      await screen.findByText(/This is the last station/),
-    ).toBeInTheDocument();
-    expect(sent.mock.calls).toEqual([[{ stopIndex: 1 }]]);
-  });
-
-  it('is closed before the time in the timetable', async () => {
-    await openTrain({ next: { ...TRIP.next, isOpen: false } });
-
-    expect(
-      screen.getByRole('button', { name: 'Arrived at Dhaka' }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/from the time in the timetable on/),
-    ).toBeInTheDocument();
-  });
-
-  it('says "has left" for the first station', async () => {
-    await openTrain({
-      position: null,
-      next: { ...TRIP.next, stopIndex: 0, code: 'CGP' },
-      standing: [],
-    });
-
-    expect(
-      screen.getByRole('button', { name: 'The train has left Chattogram' }),
-    ).toBeEnabled();
-  });
-});
-
 describe('passengers without a seat (R1.12)', () => {
-  it('gives a seat only after the TTE says that the cash is there', async () => {
+  it('gives the chosen seat, only after the TTE says that the cash is there', async () => {
     const sold = jest.fn();
     const server = await openTrain(
       {},
@@ -197,12 +162,16 @@ describe('passengers without a seat (R1.12)', () => {
         'POST /tte/trips/1/upgrades': ({ body }) => {
           sold(body);
           server.trip = { ...TRIP, standing: [] };
-          return [201, { upgrade: { seat: 'KA-12', pricePaisa: 5_000 } }];
+          return [201, { upgrade: { seat: 'KHA-3', pricePaisa: 5_000 } }];
         },
       },
     );
 
-    clickButton('Give seat KA-12 for ৳50');
+    clickButton('Find a free seat');
+    // The first one is in the coach of the passenger.
+    expect(await screen.findByLabelText('Free seat')).toHaveValue('KA-12');
+    fill({ 'Free seat': 'KHA-3' });
+    clickButton('Give seat KHA-3 for ৳50');
     expect(
       screen.getByText('Have you taken ৳50 in cash from Salma Khatun?'),
     ).toBeInTheDocument();
@@ -210,9 +179,11 @@ describe('passengers without a seat (R1.12)', () => {
     clickButton('Yes, I have ৳50');
 
     expect(
-      await screen.findByText('Salma Khatun has seat KA-12 now. You took ৳50.'),
+      await screen.findByText('Salma Khatun has seat KHA-3 now. You took ৳50.'),
     ).toBeInTheDocument();
-    expect(sold.mock.calls).toEqual([[{ bookingId: 9 }]]);
+    expect(sold.mock.calls).toEqual([
+      [{ bookingId: 9, coachId: 12, seatNumber: 3 }],
+    ]);
     expect(
       await screen.findByText(/Nobody is standing on the train/),
     ).toBeInTheDocument();
@@ -223,101 +194,129 @@ describe('passengers without a seat (R1.12)', () => {
       {},
       {
         'POST /tte/trips/1/upgrades': () =>
-          error(409, 'No seat is free right now.'),
+          error(409, 'This seat is not free any more.'),
       },
     );
 
+    clickButton('Find a free seat');
+    await screen.findByLabelText('Free seat');
     clickButton('Give seat KA-12 for ৳50');
     clickButton('Yes, I have ৳50');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No seat is free right now.',
+      'This seat is not free any more.',
     );
   });
 
-  it('has no button while the passenger pays online, or without a free seat', async () => {
+  it('says when no seat is free', async () => {
+    await openTrain(
+      {},
+      { 'GET /tte/trips/1/standing/9/seats': () => [200, { seats: [] }] },
+    );
+
+    clickButton('Find a free seat');
+
+    expect(
+      await screen.findByText('No seat is free up to Dhaka right now.'),
+    ).toBeInTheDocument();
+  });
+
+  it('has no button while the passenger pays online, or gets off soon', async () => {
     await openTrain({
       standing: [
-        { ...STANDING, isPaying: true, freeSeat: null },
-        { ...STANDING, bookingId: 10, freeSeat: null },
+        { ...STANDING, isPaying: true },
+        { ...STANDING, bookingId: 10, canGetSeat: false },
       ],
     });
 
     expect(screen.getByText(/Please do not take money/)).toBeInTheDocument();
+    expect(screen.getByText(/Gets off at the next stop/)).toBeInTheDocument();
     expect(
-      screen.getByText('No seat is free up to Dhaka right now.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Give seat/ }),
+      screen.queryByRole('button', { name: 'Find a free seat' }),
     ).not.toBeInTheDocument();
   });
 });
 
-describe('tickets and seats (R1.10)', () => {
+describe('tickets and seats (R1.10, R1.11)', () => {
+  const SEATED = { ...STANDING, canGetSeat: false, places: ['KA-3'] };
+  const FIND = 'POST /tte/trips/1/tickets/find';
+
   it.each([
-    [{ isValid: true, isOnTrain: true }, 'Valid on the train now'],
-    [{ isValid: true, isOnTrain: false }, /not for this part of the route/],
-    [{ isValid: false, isOnTrain: true }, /Not valid/],
+    [{}, 'Valid on the train now'],
+    [{ isOnTrain: false }, /not for this part of the route/],
+    [{ isValid: false }, /Not valid/],
   ])('finds a ticket by its PNR: %j', async (state, text) => {
     await openTrain(
       { standing: [] },
       {
-        'POST /tte/trips/1/tickets/find': ({ body }) =>
+        [FIND]: ({ body }) =>
           body.pnr === PNR
-            ? [
-                200,
-                {
-                  ticket: {
-                    ...state,
-                    pnr: PNR,
-                    passenger: SALMA,
-                    places: ['KA-3'],
-                    from: 'CGP',
-                    to: 'DAC',
-                  },
-                },
-              ]
+            ? [200, { tickets: [{ ...SEATED, ...state }] }]
             : error(400, 'wrong'),
       },
     );
 
-    fill({ PNR: ' k7m2xw9qtb ' });
+    fill({ 'PNR or NID number': ' k7m2xw9qtb ' });
     clickButton('Find ticket');
 
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByText('KA-3. Chattogram to Dhaka')).toBeInTheDocument();
   });
 
-  it('lists the passengers of a coach, seat by seat', async () => {
+  it('finds a standing passenger by the NID, and gives a seat there', async () => {
+    const searched = jest.fn();
+    await openTrain(
+      { standing: [] },
+      {
+        [FIND]: ({ body }) => {
+          searched(body);
+          return [200, { tickets: [STANDING] }];
+        },
+        'POST /tte/trips/1/upgrades': () => [
+          201,
+          { upgrade: { seat: 'KA-12', pricePaisa: 5_000 } },
+        ],
+      },
+    );
+
+    fill({ 'PNR or NID number': '5555555555555' });
+    clickButton('Find ticket');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Find a free seat' }),
+    );
+    await screen.findByLabelText('Free seat');
+    clickButton('Give seat KA-12 for ৳50');
+    clickButton('Yes, I have ৳50');
+
+    expect(await screen.findByText(/has seat KA-12 now/)).toBeInTheDocument();
+    expect(searched.mock.calls).toEqual([[{ nid: '5555555555555' }]]);
+    // The old answer still says "standing", so it is gone.
+    expect(
+      screen.queryByText('Valid on the train now'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lists a coach seat by seat, with what is free from the next stop on', async () => {
+    const seats = [
+      {
+        label: 'KA-1',
+        state: 'TAKEN',
+        passenger: SALMA,
+        from: 'CGP',
+        to: 'DAC',
+        free: null,
+      },
+      { label: 'KA-2', state: 'EMPTY', free: { from: 'CGP', until: null } },
+      { label: 'KA-3', state: 'EMPTY', free: { from: 'CGP', until: 'DAC' } },
+      { label: 'KA-4', state: 'IN_PROGRESS', free: null },
+      { label: 'KA-5', state: 'EMPTY', free: null },
+    ].map((seat, index) => ({ ...seat, seatNumber: index + 1 }));
     await openTrain(
       { standing: [] },
       {
         'GET /tte/trips/1/coaches/11': () => [
           200,
-          {
-            coach: {
-              id: 11,
-              code: 'KA',
-              class: 'SHOVAN',
-              seats: [
-                {
-                  seatNumber: 1,
-                  label: 'KA-1',
-                  state: 'TAKEN',
-                  passenger: SALMA,
-                  from: 'CGP',
-                  to: 'DAC',
-                },
-                {
-                  seatNumber: 2,
-                  label: 'KA-2',
-                  state: 'FREE',
-                  freeUntil: 'DAC',
-                },
-                { seatNumber: 3, label: 'KA-3', state: 'IN_PROGRESS' },
-              ],
-            },
-          },
+          { coach: { id: 11, code: 'KA', class: 'SHOVAN', seats } },
         ],
       },
     );
@@ -331,8 +330,10 @@ describe('tickets and seats (R1.10)', () => {
 
     expect(rows).toEqual([
       'KA-1Salma KhatunNID *********5555, phone *******5678Chattogram to Dhaka',
-      'KA-2Free until Dhaka',
-      'KA-3Somebody is paying for it now',
+      'KA-2Free from Chattogram',
+      'KA-3Free from Chattogram to Dhaka',
+      'KA-4Somebody is paying for it now',
+      'KA-5Empty now, but taken soon',
     ]);
   });
 });

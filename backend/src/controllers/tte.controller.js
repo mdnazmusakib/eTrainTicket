@@ -22,22 +22,24 @@ function createTteController({ tteService }) {
       res.status(200).json({ coach });
     },
 
-    async arrive(req, res) {
-      const tripId = getTripId(req);
-      await tteService.arrive(tripId, req.body.stopIndex);
-      res.status(200).json({ trip: await tteService.getTrip(tripId) });
+    async listFreeSeats(req, res) {
+      const seats = await tteService.listFreeSeats(
+        getTripId(req),
+        Number(req.params.bookingId),
+      );
+      res.status(200).json({ seats });
     },
 
-    async findTicket(req, res) {
-      const ticket = await tteService.findTicket(getTripId(req), req.body.pnr);
-      res.status(200).json({ ticket });
+    async findTickets(req, res) {
+      const tickets = await tteService.findTickets(getTripId(req), req.body);
+      res.status(200).json({ tickets });
     },
 
     async sellUpgrade(req, res) {
       const upgrade = await tteService.sellUpgrade(
         req.user.id,
         getTripId(req),
-        req.body.bookingId,
+        req.body,
       );
       res.status(201).json({ upgrade });
     },

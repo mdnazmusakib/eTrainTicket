@@ -29,17 +29,17 @@ async function findCoachIds(db, tripId) {
 }
 
 /**
- * Finds a seat that nobody has on this part of the route (R8.5): it was never
- * booked, or its passenger has left the train.
+ * Finds the seats that nobody has on this part of the route (R8.5): they were never
+ * booked, or their passenger has left the train.
  *
  * WHY the own coach first: the passenger does not have to walk through the train.
  *
  * @param {Db} db
  * @param {{ tripId: number, fromIndex: number, toIndex: number, ownCoachId: number }} search
- * @returns {Promise<{ coachId: number, coachCode: string, seatNumber: number } | null>}
+ * @returns {Promise<{ coachId: number, coachCode: string, seatNumber: number }[]>}
  */
-async function findFreeSeat(db, { tripId, fromIndex, toIndex, ownCoachId }) {
-  const [seat] = await db.$queryRaw`
+function findFreeSeats(db, { tripId, fromIndex, toIndex, ownCoachId }) {
+  return db.$queryRaw`
     SELECT coach.id AS "coachId", coach.code AS "coachCode",
            seat AS "seatNumber"
     FROM "Coach" coach
@@ -53,31 +53,7 @@ async function findFreeSeat(db, { tripId, fromIndex, toIndex, ownCoachId }) {
           AND taken."segmentIndex" >= ${fromIndex}
           AND taken."segmentIndex" < ${toIndex}
       )
-    ORDER BY coach.id <> ${ownCoachId}, coach.position, seat
-    LIMIT 1`;
-
-  return seat ?? null;
-}
-
-/**
- * Finds the paid standing tickets of a trip, and keeps the bookings until the end
- * of the transaction.
- *
- * WHY the lock: the emails point to these bookings, so the database would lock them
- * later, after the trip. Everybody else locks the booking first. With two different
- * orders, both could wait forever.
- *
- * @param {Tx} tx
- * @param {number} tripId
- * @returns {Promise<number[]>}
- */
-async function lockStandingBookings(tx, tripId) {
-  const bookings = await tx.$queryRaw`
-    SELECT id FROM "Booking"
-    WHERE "tripId" = ${tripId} AND "isStanding" AND status = 'CONFIRMED'
-    ORDER BY id FOR KEY SHARE`;
-
-  return bookings.map(({ id }) => id);
+    ORDER BY coach.id <> ${ownCoachId}, coach.position, seat`;
 }
 
 /** @param {Tx} tx @param {Omit<SeatUpgrade, 'id' | 'endedAt' | 'doneById'>} data */
@@ -168,11 +144,10 @@ module.exports = {
   findById,
   findCoachIds,
   findDoneBy,
-  findFreeSeat,
+  findFreeSeats,
   findNewest,
   findOverdue,
   giveSeat,
   insertUpgrade,
-  lockStandingBookings,
   updateUpgrade,
 };

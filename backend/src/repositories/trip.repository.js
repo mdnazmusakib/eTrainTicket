@@ -6,7 +6,6 @@ const TRIP_WITH_STOPS = {
   specialOccasion: true,
   cancelledAt: true,
   cancelReason: true,
-  currentStopIndex: true,
   train: {
     select: {
       number: true,
@@ -166,7 +165,7 @@ async function countSeatsByClass(db, tripIds) {
 }
 
 /**
- * Says if the trip is cancelled or removed, and where the train is, and makes sure that the answer stays
+ * Says if the trip is cancelled or removed, and makes sure that the answer stays
  * true until the end of the transaction.
  *
  * WHY "FOR SHARE": many buyers may hold this lock together, so they do not wait
@@ -175,17 +174,16 @@ async function countSeatsByClass(db, tripIds) {
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {number} id
- * @returns {Promise<{ isCancelled: boolean, isRemoved: boolean, currentStopIndex: number | null }>}
+ * @returns {Promise<{ isCancelled: boolean, isRemoved: boolean }>}
  */
 async function lockTrip(tx, id) {
   const [trip] = await tx.$queryRaw`
-    SELECT "cancelledAt", "removedAt", "currentStopIndex"
+    SELECT "cancelledAt", "removedAt"
     FROM "Trip" WHERE id = ${id} FOR SHARE`;
 
   return {
     isCancelled: trip.cancelledAt !== null,
     isRemoved: trip.removedAt !== null,
-    currentStopIndex: trip.currentStopIndex,
   };
 }
 
@@ -221,24 +219,6 @@ async function markCancelled(db, id, data) {
       departureAt: { gt: data.cancelledAt },
     },
     data,
-  });
-
-  return count === 1;
-}
-
-/**
- * The train has reached its next stop. The question and the change are one step, so
- * of two TTEs only one changes something.
- *
- * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {number} id
- * @param {{ from: number | null, to: number }} stops
- * @returns {Promise<boolean>} false when somebody else was faster
- */
-async function moveToStop(tx, id, { from, to }) {
-  const { count } = await tx.trip.updateMany({
-    where: { id, currentStopIndex: from, cancelledAt: null, removedAt: null },
-    data: { currentStopIndex: to },
   });
 
   return count === 1;
@@ -303,5 +283,4 @@ module.exports = {
   insertNewTrips,
   lockTrip,
   markCancelled,
-  moveToStop,
 };

@@ -124,10 +124,9 @@ describe('feedback after the journey (R11.2 to R11.6)', () => {
     const getRow = (bookingId) =>
       prisma.emailOutbox.findUnique({
         where: {
-          bookingId_type_stopIndex: {
+          bookingId_type: {
             bookingId,
             type: 'FEEDBACK_REQUEST',
-            stopIndex: 0,
           },
         },
       });
@@ -233,8 +232,7 @@ describe('feedback after the journey (R11.2 to R11.6)', () => {
       // The email that was sent before keeps its address.
       const sent = await prisma.emailOutbox.findUnique({
         where: {
-          bookingId_type_stopIndex: {
-            stopIndex: 0,
+          bookingId_type: {
             bookingId: booking.id,
             type: 'PURCHASE_CONFIRMATION',
           },

@@ -13,7 +13,7 @@ const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { getCancellation, isRefundable } = require('../domain/refundPolicy');
 const { toServiceDate } = require('../domain/serviceDate');
-const { isOnTrain } = require('../domain/upgrade');
+const { getTrainPosition, isOnTrain } = require('../domain/trainPosition');
 const { ConflictError, NotFoundError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
@@ -93,7 +93,7 @@ function createBookingService({
       canUpgrade:
         isStanding &&
         status === 'CONFIRMED' &&
-        isOnTrain(booking, trip.currentStopIndex),
+        isOnTrain(booking, getTrainPosition(trip, now())),
       // Only after the payment.
       pnr,
       passenger: describePassenger(user),

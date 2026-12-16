@@ -170,15 +170,6 @@ describe('rules of the booking tables', () => {
       await expect(insert(3)).rejects.toMatchObject({ code: 'P2002' });
     });
 
-    it('a train before its first station (R8.5)', async () => {
-      await expect(
-        prisma.trip.update({
-          where: { id: trip.tripId },
-          data: { currentStopIndex: -1 },
-        }),
-      ).rejects.toThrow('Trip_currentStopIndex_check');
-    });
-
     it('more seats than the quota of a station (R7.8)', async () => {
       await expect(
         prisma.quotaAllocation.create({

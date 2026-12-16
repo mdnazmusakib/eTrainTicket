@@ -1,37 +1,29 @@
 import { formatMoment } from '../../lib/dates';
 
 /**
- * Where a train really is: only what a TTE has pressed. We have no GPS.
+ * Where a train is, in words. The server calculates it from the timetable.
  *
- * @param {{ position: string | null, timetable: { phase: string } }} trip
+ * @param {{ phase: 'BEFORE' | 'RUNNING' | 'OVER', current: string | null, next: string | null, isAtStop: boolean, changesAt: string }} position
  * @param {(code: string) => string} nameOf the name of a station
- * @returns {string}
+ * @returns {{ stops: string, time: string }}
  */
-export function describePosition({ position, timetable }, nameOf) {
-  if (position) {
-    return `Last station: ${nameOf(position)}`;
+export function describePosition(position, nameOf) {
+  const { phase, current, next, isAtStop, changesAt } = position;
+  const moment = formatMoment(changesAt);
+  if (phase === 'BEFORE') {
+    return {
+      stops: 'The train has not left yet.',
+      time: `Leaves on ${moment}`,
+    };
+  }
+  if (phase === 'OVER') {
+    return { stops: 'The journey is over.', time: `Arrived on ${moment}` };
   }
 
-  return timetable.phase === 'BEFORE'
-    ? 'The train has not left yet.'
-    : 'No TTE has marked this train yet.';
-}
-
-/**
- * Where the train should be now. It is only information: it frees no seat, and
- * sends no message.
- *
- * @param {{ phase: 'BEFORE' | 'AT' | 'BETWEEN' | 'OVER', station: string, next: string | null, time: string }} timetable
- * @param {(code: string) => string} nameOf
- * @returns {string}
- */
-export function describeTimetable({ phase, station, next, time }, nameOf) {
-  const moment = formatMoment(time);
-
   return {
-    BEFORE: `By the timetable: leaves ${nameOf(station)} on ${moment}`,
-    AT: `By the timetable: at ${nameOf(station)}, leaves on ${moment}`,
-    BETWEEN: `By the timetable: between ${nameOf(station)} and ${nameOf(next)}, arrives on ${moment}`,
-    OVER: `By the timetable: arrived at ${nameOf(station)} on ${moment}`,
-  }[phase];
+    stops: `Current stop: ${nameOf(current)}. Next stop: ${nameOf(next)}`,
+    time: isAtStop
+      ? `Leaves ${nameOf(current)} on ${moment}`
+      : `Arrives at ${nameOf(next)} on ${moment}`,
+  };
 }

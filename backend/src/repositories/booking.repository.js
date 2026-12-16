@@ -364,11 +364,29 @@ function findStandingTickets(db, tripId, stopIndex) {
       toStopIndex: { gt: stopIndex },
     },
     orderBy: { id: 'asc' },
-    // The address is for the message about a free seat. It is on no page.
-    select: {
-      ...DETAILS,
-      user: { select: { ...DETAILS.user.select, email: true } },
+    select: DETAILS,
+  });
+}
+
+/**
+ * The paid tickets of a person for one train. The last 13 digits are the same for
+ * an old NID with and without the year of birth.
+ *
+ * @param {Db} db
+ * @param {number} tripId
+ * @param {string} personKey see domain/nid.js
+ */
+function findTicketsByNid(db, tripId, personKey) {
+  const nid = { endsWith: personKey };
+
+  return db.booking.findMany({
+    where: {
+      tripId,
+      status: 'CONFIRMED',
+      OR: [{ user: { nid } }, { customerNid: nid }],
     },
+    orderBy: { id: 'asc' },
+    select: DETAILS,
   });
 }
 
@@ -630,6 +648,7 @@ module.exports = {
   findSeatsAndTrip,
   findStandingTickets,
   findTakenSeats,
+  findTicketsByNid,
   findTripId,
   findUpcomingBookings,
   hasHoldOnOtherTrip,

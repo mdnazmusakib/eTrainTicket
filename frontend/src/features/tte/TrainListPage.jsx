@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { authorizedRequest } from '../../api/session';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import TextField from '../../components/TextField';
-import { useApi } from '../../hooks/useApi';
 import { formatMoment } from '../../lib/dates';
 import { useNames } from '../search/useNames';
-import { describePosition, describeTimetable } from './trainStatus';
+import { describePosition } from './trainStatus';
+import { useLiveApi } from './useLiveApi';
 
 function TrainCard({ trip, names }) {
   const { id, train, departureAt } = trip;
   const { from, to } = names(trip);
   const nameOf = (code) => names({ ...trip, from: code }).from;
+  const status = describePosition(trip.position, nameOf);
 
   return (
     <li>
@@ -28,19 +28,17 @@ function TrainCard({ trip, names }) {
           {from} to {to}, {formatMoment(departureAt)}
         </span>
         <span className="mt-1 block text-sm font-medium text-slate-700">
-          {describePosition(trip, nameOf)}
+          {status.stops}
         </span>
-        <span className="mt-1 block text-sm text-slate-700">
-          {describeTimetable(trip.timetable, nameOf)}
-        </span>
+        <span className="mt-1 block text-sm text-slate-700">{status.time}</span>
       </Link>
     </li>
   );
 }
 
-/** The trains that run now or start soon. Every TTE can open every train (BR-22). */
+/** The trains that are running now. Every TTE can open every train (BR-22). */
 export default function TrainListPage() {
-  const { data, error, reload } = useApi('/tte/trips', authorizedRequest);
+  const { data, error, reload } = useLiveApi('/tte/trips');
   const { names, error: namesError } = useNames();
   const [search, setSearch] = useState('');
 
@@ -54,13 +52,13 @@ export default function TrainListPage() {
     <div className="mx-auto max-w-xl">
       <PageHeading>TTE portal</PageHeading>
       <p className="mt-2">
-        For the person who checks the tickets on the train. Open your train and
-        press a button at each station. Then the system knows where the train
-        is, and offers free seats to passengers who stand.
+        For the person who checks the tickets on the train. Open your train to
+        check tickets, to see free seats, and to give a seat to a passenger who
+        stands.
       </p>
       <p className="mt-2 text-sm text-slate-700">
-        The list has the trains that leave in the next 2 hours, that are on the
-        way, or that should have arrived in the last 3 hours.
+        You see all trains that are running now. The timetable says where they
+        are, and the page updates by itself.
       </p>
       {data && names ? (
         <>
@@ -75,7 +73,9 @@ export default function TrainListPage() {
           />
           {found.length === 0 ? (
             <p role="status" className="mt-4">
-              There is no such train right now.
+              {search
+                ? 'No running train has this name or number.'
+                : 'No train is running right now.'}
             </p>
           ) : (
             <ul>

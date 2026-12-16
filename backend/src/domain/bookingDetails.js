@@ -27,6 +27,8 @@ function describeBooking({
   upgrades = [],
 }) {
   const { stops, ...train } = trip.train;
+  // The change from standing to a seat, on the train (BR-22).
+  const upgrade = upgrades.find(({ status }) => status === 'DONE');
   const { departureAt, arrivalAt } = describeJourney(
     { serviceDate: trip.serviceDate, stops },
     fromStopIndex,
@@ -47,9 +49,9 @@ function describeBooking({
       farePaisa: seat.basePaisa + seat.serviceChargePaisa,
       serviceChargePaisa: seat.serviceChargePaisa,
     })),
-    // Paid on the train, to change a standing ticket to a seat (BR-22).
-    upgradePaisa:
-      upgrades.find(({ status }) => status === 'DONE')?.pricePaisa ?? 0,
+    upgradePaisa: upgrade?.pricePaisa ?? 0,
+    // From this station on, the passenger has the seat. null without a change.
+    seatFrom: stops[upgrade?.fromStopIndex]?.station ?? null,
   };
 }
 

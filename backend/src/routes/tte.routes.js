@@ -7,11 +7,11 @@ const { createRateLimit } = require('../middleware/rateLimit');
 const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
 const { tripIdSchema } = require('../validators/booking.validator');
-const { pnrSchema } = require('../validators/ticket.validator');
 const {
-  arrivalSchema,
   coachIdSchema,
+  findTicketSchema,
   onBoardSchema,
+  passengerIdSchema,
 } = require('../validators/tte.validator');
 
 /**
@@ -37,21 +37,19 @@ function createTteRoutes({ authService, rateLimiter, tteService }) {
     validate(coachIdSchema, 'params'),
     controller.getCoach,
   );
-  router.post(
-    '/trips/:tripId/arrival',
-    rateLimit(RATE_LIMITS.TTE),
-    checkTripId,
-    validate(arrivalSchema),
-    controller.arrive,
+  router.get(
+    '/trips/:tripId/standing/:bookingId/seats',
+    validate(passengerIdSchema, 'params'),
+    controller.listFreeSeats,
   );
   // WHY POST, only to find a ticket: addresses are written into logs, and a PNR
-  // must not be there. The limit stops guessing.
+  // or an NID must not be there. The limit stops guessing.
   router.post(
     '/trips/:tripId/tickets/find',
     rateLimit(RATE_LIMITS.TICKET_CHECK),
     checkTripId,
-    validate(pnrSchema),
-    controller.findTicket,
+    validate(findTicketSchema),
+    controller.findTickets,
   );
   router.post(
     '/trips/:tripId/upgrades',

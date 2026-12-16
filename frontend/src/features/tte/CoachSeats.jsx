@@ -7,45 +7,50 @@ import { useApi } from '../../hooks/useApi';
 import Passenger from './Passenger';
 
 function SeatRow({ seat, nameOf }) {
-  const { label, state, passenger, from, to, freeUntil } = seat;
+  const { label, state, passenger, from, to, free } = seat;
 
   return (
     <li className="flex gap-4 border-b border-slate-200 py-3 last:border-0">
       <span className="w-20 shrink-0 font-bold tabular-nums">{label}</span>
-      {state === 'TAKEN' ? (
-        <div className="min-w-0">
-          <Passenger passenger={passenger} />
-          <p className="text-sm text-slate-700">
-            {nameOf(from)} to {nameOf(to)}
+      <div className="min-w-0">
+        {state === 'TAKEN' && (
+          <>
+            <Passenger passenger={passenger} />
+            <p className="text-sm text-slate-700">
+              {nameOf(from)} to {nameOf(to)}
+            </p>
+          </>
+        )}
+        {state === 'IN_PROGRESS' && <p>Somebody is paying for it now</p>}
+        {state === 'EMPTY' && !free && <p>Empty now, but taken soon</p>}
+        {free && (
+          <p className="font-medium text-emerald-800">
+            Free from {nameOf(free.from)}
+            {free.until && ` to ${nameOf(free.until)}`}
           </p>
-        </div>
-      ) : (
-        <span className="text-slate-700">
-          {state === 'IN_PROGRESS'
-            ? 'Somebody is paying for it now'
-            : `Free${freeUntil ? ` until ${nameOf(freeUntil)}` : ''}`}
-        </span>
-      )}
+        )}
+      </div>
     </li>
   );
 }
 
 /**
- * The passengers of one coach, seat by seat (R1.10).
+ * One coach, seat by seat: who sits there, and what is free from the next stop on
+ * (R1.10).
  *
  * @param {object} props
  * @param {number} props.tripId
  * @param {{ id: number, code: string, class: string, isExtra: boolean }[]} props.coaches
  * @param {Function} props.names - see useNames
  * @param {(code: string) => string} props.nameOf - the name of a station
- * @param {string | null} props.soldText - changes after every sale: then we ask again
+ * @param {object} props.version - new after every answer of the server: then we ask again too
  */
 export default function CoachSeats({
   tripId,
   coaches,
   names,
   nameOf,
-  soldText,
+  version,
 }) {
   const [coachId, setCoachId] = useState('');
   const { data, error, reload } = useApi(
@@ -53,7 +58,7 @@ export default function CoachSeats({
     authorizedRequest,
   );
 
-  useEffect(() => reload(), [soldText, reload]);
+  useEffect(() => reload(), [version, reload]);
 
   return (
     <section>

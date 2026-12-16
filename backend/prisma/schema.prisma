@@ -92,25 +92,22 @@ enum CoachClass {
 
 /// One train on one date, for example train 701 on 20 December.
 model Trip {
-  id               Int       @id @default(autoincrement())
-  trainId          Int
+  id              Int       @id @default(autoincrement())
+  trainId         Int
   /// The Asia/Dhaka date on which the train leaves its origin.
-  serviceDate      DateTime  @db.Date
+  serviceDate     DateTime  @db.Date
   /// The exact moment it leaves its origin.
-  departureAt      DateTime  @db.Timestamptz(3)
+  departureAt     DateTime  @db.Timestamptz(3)
   /// true = a trip of a holiday train: a higher price, and no refunds (BR-40, BR-43).
-  specialOccasion  Boolean   @default(false)
+  specialOccasion Boolean   @default(false)
   /// Set when the railway has cancelled this trip (R22.11). It is final.
-  cancelledAt      DateTime? @db.Timestamptz(3)
+  cancelledAt     DateTime? @db.Timestamptz(3)
   /// The passengers read it. The migration also has: a reason exactly when cancelled.
-  cancelReason     String?
-  cancelledById    Int?
+  cancelReason    String?
+  cancelledById   Int?
   /// The organizer has removed this day of a holiday train. Nobody had a seat.
   /// The row stays, because bookings that have ended point to it.
-  removedAt        DateTime? @db.Timestamptz(3)
-  /// The last stop that the train has reached, from the button of the TTE (R8.5).
-  /// 0 = it has left its first station. Empty = it has not started.
-  currentStopIndex Int?
+  removedAt       DateTime? @db.Timestamptz(3)
 
   cancelledBy User?               @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
   // Restrict: a train that has trips cannot be deleted.
@@ -639,8 +636,7 @@ enum EmailType {
   REFUND_PAID
   /// The railway has cancelled the whole trip.
   TRIP_CANCELLED
-  /// "A seat is free for you", at most one for each station (BR-22).
-  UPGRADE_OFFER
+  /// "You have a seat now" (BR-22).
   UPGRADE_DONE
 }
 
@@ -660,8 +656,6 @@ model EmailOutbox {
   id        Int         @id @default(autoincrement())
   bookingId Int
   type      EmailType
-  /// Only for UPGRADE_OFFER: at which stop the seat was free. 0 for all others.
-  stopIndex Int         @default(0)
   toEmail   String
   /// Not before this moment. After a failed try, it is the time of the next one.
   sendAfter DateTime    @db.Timestamptz(3)
@@ -673,7 +667,7 @@ model EmailOutbox {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   // THE GUARD against two equal emails (R11.4)
-  @@unique([bookingId, type, stopIndex])
+  @@unique([bookingId, type])
   // "Which emails must go out now?", asked every minute
   @@index([status, sendAfter])
 }

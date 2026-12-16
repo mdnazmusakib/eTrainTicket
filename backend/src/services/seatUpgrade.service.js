@@ -2,14 +2,20 @@ const { PAYMENT_CLOSE_MINUTES, UPGRADE } = require('../config/business');
 const {
   describeBooking,
   formatPlaceLabel,
+  getPassenger,
 } = require('../domain/bookingDetails');
 const { getSegments } = require('../domain/journey');
-const { isOnTrain } = require('../domain/upgrade');
+const {
+  canGetSeat,
+  getTrainPosition,
+  isOnTrain,
+} = require('../domain/trainPosition');
 const {
   ConflictError,
   NotFoundError,
   SeatsGoneError,
 } = require('../lib/errors');
+const { upgradeDoneSms } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const standingRepository = require('../repositories/standing.repository');
@@ -34,9 +40,10 @@ const MINUTE_MS = 60_000;
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
+ * @param {ReturnType<import('../lib/smsSender').createSmsSender>} needs.smsSender
  * @param {() => Date} needs.now
  */
-function createSeatUpgradeService({ prisma, events, now }) {
+function createSeatUpgradeService({ prisma, events, smsSender, now }) {
   const isHeld = (upgrade) =>
     upgrade?.status === 'HELD' && upgrade.expiresAt > now();
 
@@ -56,7 +63,7 @@ function createSeatUpgradeService({ prisma, events, now }) {
    * @param {Tx} tx
    * @param {number} bookingId
    * @param {(booking: LockedBooking) => boolean} isAllowed
-   * @returns {Promise<{ booking: LockedBooking, position: number }>} position = the stop where the train is. It cannot change until the end of the transaction.
+   * @returns {Promise<{ booking: LockedBooking, ticket: object, seatsFrom: number }>} ticket = its only one. seatsFrom = the passenger can have a seat from this stop on
    * @throws {NotFoundError | ConflictError}
    */
   async function lockStanding(tx, bookingId, isAllowed) {
@@ -67,25 +74,20 @@ function createSeatUpgradeService({ prisma, events, now }) {
     if (!booking.isStanding) {
       throw new ConflictError('HAS_SEAT', 'This ticket already has a seat.');
     }
-    const { currentStopIndex, isCancelled } = await tripRepository.lockTrip(
+    const { isCancelled } = await tripRepository.lockTrip(tx, booking.tripId);
+    const { trip, seats } = await bookingRepository.findSeatsAndTrip(
       tx,
-      booking.tripId,
+      bookingId,
     );
-    if (isCancelled || !isOnTrain(booking, currentStopIndex)) {
+    const position = getTrainPosition(trip, now());
+    if (isCancelled || !canGetSeat(booking, position)) {
       throw new ConflictError(
         'NOT_ON_TRAIN',
-        'This is only possible between the first and the last station of the ticket, while the train is running.',
+        'This is only possible while the train is running, and not on the last part of the journey.',
       );
     }
 
-    return { booking, position: currentStopIndex };
-  }
-
-  /** The ticket of a standing booking. It has always exactly one. */
-  async function findTicket(tx, bookingId) {
-    const { seats } = await bookingRepository.findSeatsAndTrip(tx, bookingId);
-
-    return seats[0];
+    return { booking, ticket: seats[0], seatsFrom: position.seatsFrom };
   }
 
   /** The same rows as for a normal seat, so nobody can buy it any more (R8.3). */
@@ -106,27 +108,35 @@ function createSeatUpgradeService({ prisma, events, now }) {
    * one waits here, and then sees that it is gone.
    *
    * @param {Tx} tx
-   * @param {{ booking: LockedBooking, position: number }} passenger
+   * @param {{ booking: LockedBooking, ticket: object, seatsFrom: number }} passenger see lockStanding
+   * @param {{ coachId: number, seatNumber: number }} [wanted] without it, the system chooses
    * @returns {Promise<SeatUpgrade>}
-   * @throws {ConflictError} when no seat is free up to the destination
+   * @throws {ConflictError} when it is not free up to the destination
    */
-  async function takeSeat(tx, { booking, position }) {
+  async function takeSeat(tx, { booking, ticket, seatsFrom }, wanted) {
     const { id, tripId, toStopIndex } = booking;
     await bookingRepository.lockCoaches(
       tx,
       await upgradeRepository.findCoachIds(tx, tripId),
     );
-    const ticket = await findTicket(tx, id);
-    const seat = await upgradeRepository.findFreeSeat(tx, {
+    const free = await upgradeRepository.findFreeSeats(tx, {
       tripId,
-      fromIndex: position,
+      fromIndex: seatsFrom,
       toIndex: toStopIndex,
       ownCoachId: ticket.coachId,
     });
+    const seat = wanted
+      ? free.find(
+          ({ coachId, seatNumber }) =>
+            coachId === wanted.coachId && seatNumber === wanted.seatNumber,
+        )
+      : free[0];
     if (!seat) {
       throw new ConflictError(
         'NO_FREE_SEAT',
-        'No seat is free up to the last station of this ticket right now.',
+        wanted
+          ? 'This seat is not free any more. Please choose another one.'
+          : 'No seat is free up to the last station of this ticket right now.',
       );
     }
 
@@ -135,7 +145,7 @@ function createSeatUpgradeService({ prisma, events, now }) {
       bookingId: id,
       coachId: seat.coachId,
       seatNumber: seat.seatNumber,
-      fromStopIndex: position,
+      fromStopIndex: seatsFrom,
       status: 'HELD',
       pricePaisa: UPGRADE.PRICE_PAISA,
       createdAt,
@@ -193,7 +203,7 @@ function createSeatUpgradeService({ prisma, events, now }) {
    * @returns {Promise<SeatUpgrade>}
    * @throws {SeatsGoneError}
    */
-  async function takeSeatAgain(tx, { booking, upgrade, position }) {
+  async function takeSeatAgain(tx, { booking, ticket, upgrade, seatsFrom }) {
     const newest = await upgradeRepository.findNewest(tx, booking.id);
     if (newest.id !== upgrade.id) {
       throw new SeatsGoneError('The passenger has tried it again since then.');
@@ -202,13 +212,12 @@ function createSeatUpgradeService({ prisma, events, now }) {
     const taken = await bookingRepository.findTakenSeats(
       tx,
       [upgrade],
-      getSegments({ fromIndex: position, toIndex: booking.toStopIndex }),
+      getSegments({ fromIndex: seatsFrom, toIndex: booking.toStopIndex }),
     );
     if (taken.length > 0) {
       throw new SeatsGoneError('Somebody else has the seat.');
     }
-    const again = { ...upgrade, fromStopIndex: position };
-    const ticket = await findTicket(tx, booking.id);
+    const again = { ...upgrade, fromStopIndex: seatsFrom };
     await reserve(tx, booking, ticket.id, again);
 
     return again;
@@ -219,26 +228,53 @@ function createSeatUpgradeService({ prisma, events, now }) {
    *
    * @param {Tx} tx
    * @param {{ booking: LockedBooking, upgrade: SeatUpgrade }} item both read after the lock
-   * @param {{ currentStopIndex: number | null }} trip locked
    * @throws {SeatsGoneError} then the money goes back, and the standing ticket stays
    */
-  async function confirm(tx, { booking, upgrade }, { currentStopIndex }) {
+  async function confirm(tx, { booking, upgrade }) {
+    const { trip, seats } = await bookingRepository.findSeatsAndTrip(
+      tx,
+      booking.id,
+    );
+    const position = getTrainPosition(trip, now());
+    const isReserved = upgrade.status === 'HELD';
     if (
       booking.status !== 'CONFIRMED' ||
       !booking.isStanding ||
-      !isOnTrain(booking, currentStopIndex)
+      !(isReserved ? isOnTrain : canGetSeat)(booking, position)
     ) {
       throw new SeatsGoneError('The passenger does not stand there any more.');
     }
-    const reserved =
-      upgrade.status === 'HELD'
-        ? upgrade
-        : await takeSeatAgain(tx, {
-            booking,
-            upgrade,
-            position: currentStopIndex,
-          });
+    const reserved = isReserved
+      ? upgrade
+      : await takeSeatAgain(tx, {
+          booking,
+          ticket: seats[0],
+          upgrade,
+          seatsFrom: position.seatsFrom,
+        });
     await finish(tx, booking, reserved);
+  }
+
+  /**
+   * The SMS after the change. Call it after the transaction: a problem with one SMS
+   * must not take the seat back.
+   *
+   * @param {number} bookingId
+   */
+  async function sendDoneSms(bookingId) {
+    try {
+      const booking = await bookingRepository.findById(prisma, bookingId);
+      await smsSender.send({
+        userId: booking.user?.id ?? null,
+        phone: getPassenger(booking).phone,
+        text: upgradeDoneSms(describeBooking(booking)),
+      });
+    } catch (error) {
+      console.error(
+        `SMS for booking ${bookingId} was not sent:`,
+        error.message,
+      );
+    }
   }
 
   /** The seat of a hold is free again. The ticket is still a standing ticket. */
@@ -367,11 +403,11 @@ function createSeatUpgradeService({ prisma, events, now }) {
   /**
    * The TTE changes the ticket on the train, and takes the 50 taka (R1.12).
    *
-   * @param {{ tripId: number, bookingId: number, staffId: number }} sale
+   * @param {{ tripId: number, bookingId: number, staffId: number, seat: { coachId: number, seatNumber: number } }} sale seat = the choice of the TTE
    * @param {(tx: Tx, upgrade: SeatUpgrade) => Promise<unknown>} saveCash in the same transaction
    * @throws {NotFoundError | ConflictError}
    */
-  async function sellOnBoard({ tripId, bookingId, staffId }, saveCash) {
+  async function sellOnBoard({ tripId, bookingId, staffId, seat }, saveCash) {
     await expireOverdue(tripId);
     await prisma.$transaction(async (tx) => {
       const passenger = await lockStanding(
@@ -385,41 +421,38 @@ function createSeatUpgradeService({ prisma, events, now }) {
           'This passenger is paying for a seat online right now. Please do not take the money.',
         );
       }
-      const upgrade = await takeSeat(tx, passenger);
+      const upgrade = await takeSeat(tx, passenger, seat);
       await saveCash(tx, upgrade);
       await finish(tx, passenger.booking, upgrade, staffId);
     });
 
     events.emit('seats.changed', { tripId });
+    await sendDoneSms(bookingId);
   }
 
   /**
-   * The seat that this passenger can get now. Only to show it: the choice is made
-   * again after the locks.
+   * The seats that this passenger can get now. Only to show them: the choice is
+   * checked again after the locks.
    *
    * @param {object} booking with the details of the booking repository
-   * @param {import('@prisma/client').PrismaClient | Tx} [db]
    */
-  async function findSeatFor(
-    { trip, fromStopIndex, toStopIndex, seats },
-    db = prisma,
-  ) {
-    const { currentStopIndex } = trip;
-    if (!isOnTrain({ fromStopIndex, toStopIndex }, currentStopIndex)) {
-      return null;
+  async function findSeatsFor(booking) {
+    const { trip, toStopIndex, seats } = booking;
+    const position = getTrainPosition(trip, now());
+    if (!canGetSeat(booking, position)) {
+      return [];
     }
 
-    return upgradeRepository.findFreeSeat(db, {
+    return upgradeRepository.findFreeSeats(prisma, {
       tripId: trip.id,
-      fromIndex: currentStopIndex,
+      fromIndex: position.seatsFrom,
       toIndex: toStopIndex,
       ownCoachId: seats[0].coachId,
     });
   }
 
   /** What the passenger can do now, for the page. */
-  function getState(booking, newest, seat) {
-    const { currentStopIndex, cancelledAt } = booking.trip;
+  function getState(booking, newest, seat, position) {
     if (newest?.status === 'DONE') {
       return 'DONE';
     }
@@ -430,11 +463,14 @@ function createSeatUpgradeService({ prisma, events, now }) {
     if (newest?.payments.at(-1)?.status === 'PENDING') {
       return 'CHECKING';
     }
-    if (cancelledAt || currentStopIndex >= booking.toStopIndex) {
+    if (booking.trip.cancelledAt || position.current >= booking.toStopIndex) {
       return 'OVER';
     }
-    if (!isOnTrain(booking, currentStopIndex)) {
+    if (!isOnTrain(booking, position)) {
       return 'NOT_STARTED';
+    }
+    if (!canGetSeat(booking, position)) {
+      return 'LAST_PART';
     }
     if (!seat) {
       return 'NO_SEAT';
@@ -469,13 +505,15 @@ function createSeatUpgradeService({ prisma, events, now }) {
     const { train, from, to, departureAt, arrivalAt, seats } =
       describeBooking(booking);
     const { trip, classCode } = booking;
-    const free = isTaken ? null : await findSeatFor(booking);
+    const position = getTrainPosition(trip, now());
+    const [free] = isTaken ? [] : await findSeatsFor(booking);
     const seat = isTaken
       ? newest
       : free && { ...free, coach: { code: free.coachCode } };
-    const state = getState(booking, newest, seat);
+
+    const state = getState(booking, newest, seat, position);
     const remainingMs = state === 'HELD' ? newest.expiresAt - now() : 0;
-    const seatFrom = isTaken ? newest.fromStopIndex : trip.currentStopIndex;
+    const seatFrom = isTaken ? newest.fromStopIndex : position.seatsFrom;
 
     return {
       bookingId,
@@ -487,9 +525,9 @@ function createSeatUpgradeService({ prisma, events, now }) {
       departureAt,
       arrivalAt,
       place: seats[0].label,
-      seat: seat && formatPlaceLabel(seat, classCode),
+      seat: seat ? formatPlaceLabel(seat, classCode) : null,
       // From this station on, the passenger has the seat.
-      seatFrom: trip.train.stops[seatFrom]?.station.code ?? null,
+      seatFrom: trip.train.stops[seatFrom].station.code,
       pricePaisa: UPGRADE.PRICE_PAISA,
       remainingMs,
       // The last minute is for the confirmation (BR-09).
@@ -509,11 +547,12 @@ function createSeatUpgradeService({ prisma, events, now }) {
   return {
     confirm,
     expireOverdue,
-    findSeatFor,
+    findSeatsFor,
     getOffer,
     hold,
     release,
     sellOnBoard,
+    sendDoneSms,
     withOwnHold,
   };
 }
