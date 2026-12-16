@@ -204,10 +204,11 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa` | BR-11, BR-41. P5 only saves full refunds. P7 adds the deduction, the status and the payout |
 | Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
+| | `EmailLog` | `userId`, `toEmail`, `subject`, `text`, `status` (SENT or FAILED), `createdAt` | what was really sent, for the page `/email` (AD-64). Codes are hidden in `text`. Index (`userId`, `id`) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
 | | `UpgradeOffer` | `tripId`, `coachId`, `seatNumber`, `fromSegment`, `toSegment`, `expiresAt`, `status`, `acceptedBy` | BR-22 |
-| Feedback | `Feedback` | `bookingId` unique, `trainId`, `stars` (CHECK 1..5 or null), `review`, `complaint` | ratings final (BR-27) |
-| | `TrainRating` | `trainId` PK, `ratingSum`, `ratingCount` | updated in the same transaction as the feedback |
+| Feedback | `Feedback` | `bookingId` unique, `stars` (CHECK 1..5 or null), `review`, `complaint`, `createdAt` | ratings final (BR-27); **CHECK: not everything empty**, texts at most 1,000 letters. No `trainId`: the booking knows its train |
+| | `TrainRating` | `trainId` PK, `starsSum`, `ratingCount` | updated in the same transaction as the feedback (AD-61); **CHECK: the sum is 1 to 5 times the count** |
 | Helpers | `RecentSearch` | `userId`, from, to, class, date | last 5 (BR-35) |
 
 The full entity diagram is in `docs/ARCHITECTURE_DIAGRAMS.md`. The real Prisma schema is written piece by piece in P1/P2/P4, each piece explained first (database-mentor skill).
@@ -242,7 +243,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 | `Booking (tripId, status)` | railway cancellation, TTE views |
 | `Payment (status, createdAt)` | polling job |
 | `EmailOutbox (status, sendAfter)` | email job: "due and not sent" |
-| `Feedback (trainId)` | ADMIN feedback list per train |
+| primary key `Feedback (id)` | ADMIN feedback list, the newest first. Not every filter has an index: only the admin uses them |
 
 ### 7.6 Database connections
 
@@ -412,11 +413,12 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
-   Built in P6 part 1: `PURCHASE_CONFIRMATION`. The feedback email follows in part 2. On cancellation the pending feedback row is set to CANCELLED. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (5 more times). `takeDueEmail()` takes one row with `FOR UPDATE SKIP LOCKED` and saves the time of the next try **before** it sends. So two servers never send the same email, and after a crash it is tried again (AD-58).
+   Both are built (P6). The feedback email waits for days, so `isStillNeeded()` looks at the booking again when its time has come: a cancelled or already rated journey gets no email, and the row becomes CANCELLED (AD-62). When a user changes the email address, the waiting rows change too. A job every minute sends due rows through the email adapter (Nodemailer: Ethereal in dev, a fake sender in tests, Brevo SMTP in the demo, BR-28) and marks them SENT, or records the error and retries later (5 more times). `takeDueEmail()` takes one row with `FOR UPDATE SKIP LOCKED` and saves the time of the next try **before** it sends. So two servers never send the same email, and after a crash it is tried again (AD-58).
    This one table solves four real problems: the unique (`bookingId`, `type`) makes duplicates impossible (R11.4); a failed email never undoes a booking (R11.1); the feedback email is just a row with a future time, so no special timer is needed; and nothing is lost if the server restarts.
+   **One way out (AD-64).** Every email goes through `emailSender.send()`, also codes and notices that are sent at once. It calls the email adapter, and then saves a copy in `EmailLog`. `GET /api/emails` shows users their own emails from the last 3 days, and `GET /api/emails/waiting` shows what is still in the outbox.
 3. **SMS (simulated, BR-01).** `smsSender.send()` writes to `SmsLog`. Each logged-in user reads their own messages with `GET /api/sms`, also in the demo (AD-25).
 
-**Ratings (BR-27):** saving feedback with stars and updating `TrainRating.ratingSum / ratingCount` happen in one transaction; then the cached rating for that train is deleted, so the next request shows the new average (R11.6).
+**Ratings (BR-27):** saving feedback with stars and updating `TrainRating.starsSum / ratingCount` happen in one transaction (`feedback.service.js`). The rating is **never cached** (AD-63): search and train page read it new for each request, with one question for all trains, so the next request shows the new average (R11.6).
 
 ## 12. Testing architecture
 
@@ -475,7 +477,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 
 ## 15. Performance strategy
 
-- **Cache only read-heavy data** (BR-30), cache-aside helper `getOrLoad(key, seconds, load)` in `lib/cache.js`: stations, train info and timetable (1 hour), search results (30 s), train rating (deleted on each new rating). Seat maps are never cached. If Redis is down, read from the DB (R14.3).
+- **Cache only read-heavy data** (BR-30), cache-aside helper `getOrLoad(key, seconds, load)` in `lib/cache.js`: stations, train info and timetable (1 hour), search results (30 s). Seat maps and train ratings are never cached (AD-63). If Redis is down, read from the DB (R14.3).
 - **Indexes** for every hot query (section 7.5). Check slow queries with `EXPLAIN ANALYZE` in lessons.
 - **Short transactions:** all calculations happen **before** the transaction; inside it only locks and writes. Locks are per coach, so different coaches and trips never wait for each other.
 - **No N+1 queries:** Prisma `select` / `include` with only the needed fields; one query for a whole seat map.
@@ -577,6 +579,11 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-58 | An email is tried again when nobody knows if it was sent (a crash between sending and saving). So it may come twice, very rarely. Alternative: never try again; but then a ticket email could be lost (2026-12-15) | 11 |
 | AD-59 | Lists continue after the last row that the user sees (keyset). Alternative: page numbers (`OFFSET`); but when a journey ends between two clicks, one row appears twice, and the database reads all rows before it (2026-12-15) | 15 |
 | AD-60 | The app sets the time zone of every database connection to UTC (`lib/prisma.js`). Alternative: change the settings of PostgreSQL; but then each new computer must remember it, and a forgotten one saves wrong times without an error (2026-12-16) | 7.3 |
+| AD-61 | The sum and the count of the stars are saved for each train (`TrainRating`), and one SQL statement adds to them. Alternative: calculate the average of all feedback for each search; simpler and always right, but slower with every new rating. The source stays `Feedback`, so the numbers can be calculated again at any time (2026-12-16) | 11 |
+| AD-62 | The outbox asks "is this email still needed?" when it sends. Alternative: every place that cancels or rates also changes the email row; but one forgotten place would send a wrong email (2026-12-16) | 11 |
+| AD-63 | Ratings are not cached. Alternative: cache them and delete the entry after each new rating; but a search result has many trains, and a failed delete would show an old rating. The read is one small question by primary key (2026-12-16) | 11, 15 |
+| AD-64 | A copy of each sent email is in its own table `EmailLog`, without the verification codes. Alternative: use `EmailOutbox` for all emails; but its rows wait for a job and belong to a booking, and a code email has no booking and must go out at once (2026-12-16) | 11 |
+| AD-65 | Longer time limits for the tests: website 30 s, server 60 s, browser 20 s for one check and 120 s for a test. Passwords keep bcrypt cost 12, also in the tests. Alternative: a lower cost in tests; but then the tests do not check what runs in production (2026-12-16) | 12 |
 
 ## 18. Open points
 

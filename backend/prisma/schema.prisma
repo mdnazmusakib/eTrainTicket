@@ -41,8 +41,9 @@ model Train {
   /// true for one-off trains an organizer adds (BR-10).
   isSpecial       Boolean  @default(false)
 
-  stops TrainStop[]
-  trips Trip[]
+  stops  TrainStop[]
+  trips  Trip[]
+  rating TrainRating?
 }
 
 /// One stop of one train. Times are minutes after midnight, so 07:00 = 420.
@@ -155,6 +156,7 @@ model User {
   refreshTokens RefreshToken[]
   otpCodes      OtpCode[]
   smsLogs       SmsLog[]
+  emailLogs     EmailLog[]
   searches      RecentSearch[]
   bookings      Booking[]
 }
@@ -224,6 +226,25 @@ model SmsLog {
   @@index([userId, id])
 }
 
+/// Every email that the app has sent to a user, for the page /email (AD-64).
+model EmailLog {
+  id        Int         @id @default(autoincrement())
+  /// Only this user may read it.
+  userId    Int
+  toEmail   String
+  subject   String
+  /// Codes are hidden here: they are only in the mailbox.
+  text      String
+  /// Only SENT or FAILED. Waiting emails are in EmailOutbox.
+  status    EmailStatus
+  createdAt DateTime    @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "The newest emails of this user"
+  @@index([userId, id])
+}
+
 /// The last searches of a logged-in user (BR-35). Each route only once.
 model RecentSearch {
   id         Int        @id @default(autoincrement())
@@ -284,6 +305,7 @@ model Booking {
   seats    BookingSeat[]
   payments Payment[]
   emails   EmailOutbox[]
+  feedback Feedback?
   // The migration also has: a CONFIRMED booking always has a PNR.
 
   // "The past journeys of this user, the newest first"
@@ -421,6 +443,8 @@ enum RefundReason {
 
 enum EmailType {
   PURCHASE_CONFIRMATION
+  /// "How was your journey?", 1 hour after the arrival (BR-27).
+  FEEDBACK_REQUEST
 }
 
 enum EmailStatus {
@@ -429,6 +453,8 @@ enum EmailStatus {
   SENT
   /// No more tries.
   FAILED
+  /// When its time came, nobody needed it any more.
+  CANCELLED
 }
 
 /// Emails that must go out (AD-13). A row is saved together with the booking, so
@@ -451,6 +477,33 @@ model EmailOutbox {
   @@unique([bookingId, type])
   // "Which emails must go out now?", asked every minute
   @@index([status, sendAfter])
+}
+
+/// What a passenger says after the journey (R11.3, BR-27). It is final.
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  // THE GUARD: one for each booking, also with two clicks at the same moment.
+  bookingId Int      @unique
+  /// 1 to 5. Empty = only text, and then it does not count for the train.
+  stars     Int?
+  /// Only the admin can read the two texts.
+  review    String?
+  complaint String?
+  createdAt DateTime @db.Timestamptz(3)
+
+  // Restrict: its stars are already counted in TrainRating.
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  // The migration also has: not everything empty, and the limits of the values.
+}
+
+/// All stars of one train, already added up (AD-61). A row appears with the first
+/// rating. The average is starsSum / ratingCount.
+model TrainRating {
+  trainId     Int @id
+  starsSum    Int
+  ratingCount Int
+
+  train Train @relation(fields: [trainId], references: [id], onDelete: Cascade)
 }
 
 /// Money that goes back to the user (BR-11). The payout comes in P7.

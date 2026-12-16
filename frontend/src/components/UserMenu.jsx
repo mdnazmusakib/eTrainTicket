@@ -38,11 +38,13 @@ export default function UserMenu() {
     );
   }
 
-  const rolePage = ROLE_PAGES[user.role];
   return (
     <>
       <Link to="/bookings" className="underline">
         My bookings
+      </Link>
+      <Link to="/email" className="underline">
+        Emails
       </Link>
       <Link to="/profile" className="max-w-48 truncate underline">
         {user.name}
@@ -52,11 +54,11 @@ export default function UserMenu() {
           Verify email
         </Link>
       )}
-      {rolePage && (
-        <Link to={rolePage.path} className="underline">
-          {rolePage.title}
+      {ROLE_PAGES[user.role]?.map(({ path, title }) => (
+        <Link key={path} to={path} className="underline">
+          {title}
         </Link>
-      )}
+      ))}
       <button onClick={handleLogout} className="cursor-pointer underline">
         Log out
       </button>

@@ -18,6 +18,12 @@ module.exports = defineConfig({
   // On your PC a failure shows immediately.
   retries: isCI ? 1 : 0,
 
+  // WHY not the normal 5 and 30 seconds: a registration checks the password twice,
+  // and bcrypt is slow on purpose (AD-65). On a PC with little free memory, that was
+  // sometimes more than 5 seconds. A test still fails when something never comes.
+  expect: { timeout: 20_000 },
+  timeout: 120_000,
+
   // "list" prints each test. "html" writes a report you can open in a browser.
   reporter: [['list'], ['html', { open: 'never' }]],
 

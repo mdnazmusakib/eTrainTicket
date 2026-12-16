@@ -18,6 +18,20 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Dhaka',
 });
 
+const MOMENT_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Dhaka',
+});
+
+/**
+ * @param {string} moment for example "2026-12-14T20:30:00.000Z"
+ * @returns {string} the time in Bangladesh, for example "15 Dec 2026, 02:30"
+ */
+export function formatMoment(moment) {
+  return MOMENT_FORMAT.format(new Date(moment));
+}
+
 /**
  * The calendar day in Bangladesh, also when the user is in another country.
  *

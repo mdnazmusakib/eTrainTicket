@@ -3,7 +3,8 @@ import { useId } from 'react';
 /**
  * A label, an input and its help or error text, connected for screen readers.
  *
- * @param {object} props - All other props go to the input.
+ * @param {object} props - All other props go to the input. With "rows", it is a
+ *   field for longer texts.
  * @param {string} props.label
  * @param {string} [props.hint]
  * @param {string} [props.error]
@@ -11,13 +12,14 @@ import { useId } from 'react';
 export default function TextField({ label, hint, error, ...inputProps }) {
   const id = useId();
   const note = error ?? hint;
+  const Input = inputProps.rows ? 'textarea' : 'input';
 
   return (
     <div className="mt-4">
       <label htmlFor={id} className="block font-medium">
         {label}
       </label>
-      <input
+      <Input
         id={id}
         required
         aria-invalid={Boolean(error)}

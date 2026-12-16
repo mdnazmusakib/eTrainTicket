@@ -9,6 +9,7 @@ const {
   searchSchema,
   userIdSchema,
 } = require('../validators/admin.validator');
+const { feedbackListSchema } = require('../validators/feedback.validator');
 
 /**
  * The admin API. The /api/admin prefix is added in app.js.
@@ -16,11 +17,12 @@ const {
  * @param {object} services
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/admin.service').createAdminService>} services.adminService
+ * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @returns {import('express').Router}
  */
-function createAdminRoutes({ authService, adminService }) {
+function createAdminRoutes({ authService, adminService, feedbackService }) {
   const router = express.Router();
-  const controller = createAdminController(adminService);
+  const controller = createAdminController({ adminService, feedbackService });
 
   // WHY here and not on each route: a new admin route is then protected, even
   // when someone forgets to think about it.
@@ -32,6 +34,11 @@ function createAdminRoutes({ authService, adminService }) {
     validate(userIdSchema, 'params'),
     validate(roleSchema),
     controller.changeRole,
+  );
+  router.get(
+    '/feedback',
+    validate(feedbackListSchema, 'query'),
+    controller.listFeedback,
   );
 
   return router;

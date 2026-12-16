@@ -2,6 +2,7 @@ const express = require('express');
 
 const { createTestGateway } = require('../../src/adapters/payment/testGateway');
 const { createApp } = require('../../src/app');
+const { FEEDBACK_EMAIL_MINUTES } = require('../../src/config/business');
 const { loadEnv } = require('../../src/config/loadEnv');
 const { createServices } = require('../../src/container');
 const { startHoldTimers } = require('../../src/realtime/holdTimers');
@@ -61,6 +62,17 @@ async function startE2eServer() {
     // No jobs run here, so saved emails go out when a test asks for them.
     await services.emailOutboxService.sendDue();
     res.json(mails.findLast(({ to }) => to === req.query.to) ?? null);
+  });
+  /** A browser test cannot wait for the train, so the journey ends now. */
+  app.post('/test/finish-journey', async (req, res) => {
+    const arrivalAt = new Date(Date.now() - FEEDBACK_EMAIL_MINUTES * 60_000);
+    const bookings = { user: { email: req.query.email }, status: 'CONFIRMED' };
+    await prisma.booking.updateMany({ where: bookings, data: { arrivalAt } });
+    await prisma.emailOutbox.updateMany({
+      where: { type: 'FEEDBACK_REQUEST', booking: bookings },
+      data: { sendAfter: new Date() },
+    });
+    res.sendStatus(204);
   });
   const services = createServices({
     prisma,

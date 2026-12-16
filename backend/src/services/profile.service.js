@@ -1,28 +1,38 @@
-const { RATE_LIMITS } = require('../config/business');
+const {
+  EMAIL_PAGE_DAYS,
+  EMAILS_PER_PAGE,
+  RATE_LIMITS,
+} = require('../config/business');
 const { ConflictError, WrongPasswordError } = require('../lib/errors');
 const { changeEmail, codeSms } = require('../lib/messages');
+const emailLogRepository = require('../repositories/emailLog.repository');
+const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const smsLogRepository = require('../repositories/smsLog.repository');
 const userRepository = require('../repositories/user.repository');
 const { sendCodeEmail } = require('./verification.service');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Creates the service for a user's own account (R21.1, R21.2, BR-36).
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
- * @param {import('../lib/mailer').Mailer} needs.mailer
+ * @param {ReturnType<import('../lib/emailSender').createEmailSender>} needs.emailSender
  * @param {ReturnType<import('../lib/smsSender').createSmsSender>} needs.smsSender
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} needs.rateLimiter
  * @param {ReturnType<import('./oneTimeCode.service').createOneTimeCodeService>} needs.oneTimeCodeService
  * @param {ReturnType<import('./auth.service').createAuthService>} needs.authService
+ * @param {() => Date} needs.now
  */
 function createProfileService({
   prisma,
-  mailer,
+  emailSender,
   smsSender,
   rateLimiter,
   oneTimeCodeService,
   authService,
+  now,
 }) {
   /**
    * Every sensitive change starts here, so someone with an open browser cannot
@@ -43,12 +53,16 @@ function createProfileService({
    * Tells the owner about a change. WHY an error is only logged: the change is
    * already saved, so "it failed" would be a wrong answer.
    *
-   * @param {{ name: string, email: string }} owner as it was before the change
+   * @param {{ id: number, name: string, email: string }} owner as it was before the change
    * @param {'email address' | 'phone number' | 'password'} what
    */
-  async function tellOwner({ name, email }, what) {
+  async function tellOwner({ id, name, email }, what) {
     try {
-      await mailer.send({ to: email, ...changeEmail({ name, what }) });
+      await emailSender.send({
+        userId: id,
+        to: email,
+        ...changeEmail({ name, what }),
+      });
     } catch (error) {
       console.error('A notice was not sent:', error.message);
     }
@@ -94,7 +108,8 @@ function createProfileService({
       purpose: 'CHANGE_EMAIL',
       newValue: email,
       email,
-      deliver: (code) => sendCodeEmail(mailer, { to: email, code }),
+      deliver: (code) =>
+        sendCodeEmail(emailSender, { userId, to: email, code }),
     });
   }
 
@@ -107,9 +122,14 @@ function createProfileService({
 
     await oneTimeCodeService.use(
       { userId, purpose: 'CHANGE_EMAIL', code },
-      (tx, email) =>
+      async (tx, email) => {
         // The code arrived, so the new address is also verified (R1.3).
-        userRepository.updateUser(tx, userId, { email, isVerified: true }),
+        await userRepository.updateUser(tx, userId, {
+          email,
+          isVerified: true,
+        });
+        await emailOutboxRepository.changeAddress(tx, userId, email);
+      },
     );
     await tellOwner(before, 'email address');
 
@@ -170,11 +190,35 @@ function createProfileService({
     return smsLogRepository.findNewestSms(prisma, userId);
   }
 
+  /**
+   * The emails to this user from the last days, the newest first. Older ones stay
+   * in the database. A new email address changes nothing here: the list belongs to
+   * the account.
+   *
+   * @param {number} userId
+   * @param {number} [afterId] the last email that the page already has
+   */
+  async function listEmails(userId, afterId) {
+    // One more than we show: so we know if there are others.
+    const rows = await emailLogRepository.findEmails(prisma, {
+      userId,
+      newerThan: new Date(now().getTime() - EMAIL_PAGE_DAYS * DAY_MS),
+      afterId,
+      limit: EMAILS_PER_PAGE + 1,
+    });
+
+    return {
+      emails: rows.slice(0, EMAILS_PER_PAGE),
+      hasMore: rows.length > EMAILS_PER_PAGE,
+    };
+  }
+
   return {
     changeName,
     changePassword,
     confirmEmailChange,
     confirmPhoneChange,
+    listEmails,
     listSms,
     requestEmailChange,
     requestPhoneChange,

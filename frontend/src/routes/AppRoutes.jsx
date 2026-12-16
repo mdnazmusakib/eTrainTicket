@@ -2,12 +2,15 @@ import { Route, Routes } from 'react-router';
 
 import Layout from '../components/Layout';
 import AdminPage from '../features/admin/AdminPage';
+import FeedbackListPage from '../features/admin/FeedbackListPage';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
 import BookingPage from '../features/booking/BookingPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
+import EmailPage from '../features/email/EmailPage';
+import FeedbackPage from '../features/feedback/FeedbackPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
 import TestPaymentPage from '../features/payment/TestPaymentPage';
@@ -20,6 +23,12 @@ import VerifyTicketPage from '../features/ticket/VerifyTicketPage';
 import TrainInfoPage from '../features/trains/TrainInfoPage';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
 import { ROLE_PAGES } from './rolePages';
+
+/** The pages of one role that are ready. */
+const READY_PAGES = {
+  '/admin': <AdminPage />,
+  '/admin/feedback': <FeedbackListPage />,
+};
 
 /** The route table: which page belongs to which URL, and who may open it. */
 export default function AppRoutes() {
@@ -42,22 +51,23 @@ export default function AppRoutes() {
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:id" element={<BookingPage />} />
           <Route path="/bookings/:id/ticket" element={<TicketPage />} />
+          <Route path="/bookings/:id/feedback" element={<FeedbackPage />} />
           <Route path="/verify-ticket" element={<VerifyTicketPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />
-          {Object.entries(ROLE_PAGES).map(([role, { path, title }]) => (
+          <Route path="/email" element={<EmailPage />} />
+          {Object.entries(ROLE_PAGES).map(([role, pages]) => (
             <Route key={role} element={<RoleRoute role={role} />}>
-              <Route
-                path={path}
-                element={
-                  role === 'ADMIN' ? (
-                    <AdminPage />
-                  ) : (
-                    <ComingSoonPage title={title} />
-                  )
-                }
-              />
+              {pages.map(({ path, title }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    READY_PAGES[path] ?? <ComingSoonPage title={title} />
+                  }
+                />
+              ))}
             </Route>
           ))}
         </Route>

@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import { BOOKING, PAID, PNR, createList } from '../../../tests/bookingData';
+import { wait } from '../../../tests/clock';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
   RAHIM,
@@ -22,8 +23,6 @@ afterEach(() => {
   jest.useRealTimers();
   global.fetch = realFetch;
 });
-
-const wait = (ms) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 /** Opens the list. Change "list" of the result to change the server. */
 function openList(change, routes) {

@@ -14,6 +14,10 @@ export default {
   testEnvironment: 'jsdom',
   roots: ['<rootDir>/src'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
+  // WHY not the normal 5 seconds: when Jest stops a slow test in the middle, React
+  // still works on it, and every later test of the file fails too. A slow moment of
+  // the PC is no bug. A test that really hangs still fails.
+  testTimeout: 30_000,
   // Tests never open a real live connection.
   moduleNameMapper: {
     '^socket\\.io-client$': '<rootDir>/tests/fakeSocket.js',

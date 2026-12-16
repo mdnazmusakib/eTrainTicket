@@ -1,9 +1,14 @@
 /**
  * @param {object} services
  * @param {ReturnType<import('../services/booking.service').createBookingService>} services.bookingService
+ * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
  */
-function createBookingController({ bookingService, paymentService }) {
+function createBookingController({
+  bookingService,
+  feedbackService,
+  paymentService,
+}) {
   return {
     async hold(req, res) {
       const booking = await bookingService.hold(req.user.id, req.body);
@@ -40,6 +45,13 @@ function createBookingController({ bookingService, paymentService }) {
       const id = Number(req.params.id);
       const booking = await bookingService.release(req.user.id, id);
       res.status(200).json({ booking });
+    },
+
+    async sendFeedback(req, res) {
+      const id = Number(req.params.id);
+      await feedbackService.submit(req.user.id, id, req.body);
+      const booking = await bookingService.get(req.user.id, id);
+      res.status(201).json({ booking });
     },
   };
 }

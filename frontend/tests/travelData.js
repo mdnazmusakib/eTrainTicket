@@ -16,7 +16,12 @@ const seats = (code, farePaisa, freeSeats) => ({ code, farePaisa, freeSeats });
 /** 07:00 to 12:30 in Bangladesh, without a berth. */
 export const DAY_TRAIN = {
   id: 1,
-  train: { number: 701, nameEn: 'Subarna Express', nameBn: 'সুবর্ণ এক্সপ্রেস' },
+  train: {
+    number: 701,
+    nameEn: 'Subarna Express',
+    nameBn: 'সুবর্ণ এক্সপ্রেস',
+    rating: { average: 4.3, count: 1280 },
+  },
   departureAt: '2026-12-20T01:00:00.000Z',
   arrivalAt: '2026-12-20T06:30:00.000Z',
   classes: [seats('SNIGDHA', 85500, 110), seats('SHOVAN', 28500, 1)],
@@ -25,7 +30,7 @@ export const DAY_TRAIN = {
 /** 23:30 to 05:10 on the next day. Nothing can be booked now. */
 export const NIGHT_TRAIN = {
   id: 2,
-  train: { number: 741, nameEn: 'Turna', nameBn: 'তূর্ণা' },
+  train: { number: 741, nameEn: 'Turna', nameBn: 'তূর্ণা', rating: null },
   departureAt: '2026-12-20T17:30:00.000Z',
   arrivalAt: '2026-12-20T23:10:00.000Z',
   classes: [seats('AC_B', 151300, 0), seats('SNIGDHA', 85500, 0)],

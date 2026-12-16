@@ -1,6 +1,7 @@
 const { createEventBus } = require('./events/eventBus');
 const { createCache } = require('./lib/cache');
 const { createMemoryWindowStore } = require('./lib/memoryWindowStore');
+const { createEmailSender } = require('./lib/emailSender');
 const { createRateLimiter } = require('./lib/rateLimiter');
 const { createSeatLock } = require('./lib/seatLock');
 const { createSmsSender } = require('./lib/smsSender');
@@ -11,6 +12,7 @@ const {
   createBookingLifecycle,
 } = require('./services/bookingLifecycle.service');
 const { createEmailOutboxService } = require('./services/emailOutbox.service');
+const { createFeedbackService } = require('./services/feedback.service');
 const { createPaymentService } = require('./services/payment.service');
 const { createOneTimeCodeService } = require('./services/oneTimeCode.service');
 const { createProfileService } = require('./services/profile.service');
@@ -56,6 +58,7 @@ function createServices({
   now = () => new Date(),
 }) {
   const events = createEventBus();
+  const emailSender = createEmailSender({ prisma, mailer, now });
   const rateLimiter = createRateLimiter({
     store: windowStore,
     fallbackStore: createMemoryWindowStore(),
@@ -69,7 +72,7 @@ function createServices({
   });
   const verificationService = createVerificationService({
     prisma,
-    mailer,
+    emailSender,
     oneTimeCodeService,
   });
   const authService = createAuthService({
@@ -81,15 +84,21 @@ function createServices({
   });
   const profileService = createProfileService({
     prisma,
-    mailer,
+    emailSender,
     smsSender: createSmsSender({ prisma, now }),
     rateLimiter,
     oneTimeCodeService,
     authService,
+    now,
   });
   const adminService = createAdminService({ prisma });
   const cache = createCache({ store: cacheStore });
-  const trainInfoService = createTrainInfoService({ prisma, cache });
+  const feedbackService = createFeedbackService({ prisma, now });
+  const trainInfoService = createTrainInfoService({
+    prisma,
+    cache,
+    feedbackService,
+  });
   const seatAvailabilityService = createSeatAvailabilityService({
     prisma,
     now,
@@ -99,6 +108,7 @@ function createServices({
     cache,
     trainInfoService,
     seatAvailabilityService,
+    feedbackService,
     now,
   });
 
@@ -134,7 +144,7 @@ function createServices({
   const ticketService = createTicketService({ prisma, now });
   const emailOutboxService = createEmailOutboxService({
     prisma,
-    mailer,
+    emailSender,
     websiteUrl,
     now,
   });
@@ -146,6 +156,7 @@ function createServices({
     bookingService,
     emailOutboxService,
     events,
+    feedbackService,
     paymentGateways,
     paymentService,
     profileService,

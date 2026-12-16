@@ -291,3 +291,35 @@ Full explanation: [docs/learn/22-database-time/explanation.md](learn/22-database
 - **`timestamptz`:** stores a moment. Without a zone in the text, PostgreSQL uses the zone of its settings
 - **Two mistakes can hide each other:** wrong when saving and wrong when reading looks right
 - **Data migration:** a migration can also correct rows, not only change tables. Backup first
+
+## Task 23 (2026-12-16): feedback and train rating (P6 part 2)
+
+Full explanation: [docs/learn/23-feedback/explanation.md](learn/23-feedback/explanation.md)
+
+- **Lost update:** two people read the same old sum, and one change disappears. Let the database add in one statement
+- **`INSERT ... ON CONFLICT DO UPDATE`:** create the row, or add to it, in one step
+- **Saved totals:** sum and count are fast to read. The single ratings stay the source
+- **Check again when it is time:** a job that waits for days must look at the data of now
+- **New enum value:** PostgreSQL cannot use it in the same transaction, so it needs two migrations
+- **Not everything belongs into the cache:** a value that must be new at once, and is cheap to read, stays outside
+- **Radio buttons under pictures:** keyboard and screen reader work without own code
+
+## Task 24 (2026-12-16): emails in the app
+
+Full explanation: [docs/learn/24-email-page/explanation.md](learn/24-email-page/explanation.md)
+
+- **A proof must stay outside:** a code that proves "this mailbox is mine" must never be on the website
+- **One way out:** when every email goes through one function, nobody can forget to save it
+- **After the point of no return, only log errors:** the email is out, so an error must not start a second try
+- **IDOR:** asking for the data of somebody else with their id. Without a user id in the address, it is not possible
+- **`<details>`:** the browser opens and closes a text, without JavaScript
+
+## Task 25 (2026-12-16): tests that give the same result every time
+
+Full explanation: [docs/learn/25-stable-tests/explanation.md](learn/25-stable-tests/explanation.md)
+
+- **Flaky test:** the same code is sometimes green and sometimes red. Find the cause, do not only run it again
+- **Time limit of a test:** it is there for a test that hangs, not to measure the speed of the PC
+- **Test isolation:** each test must clean up, also an open request, or it breaks the next test
+- **Random order (`jest --randomize`):** finds tests that depend on each other
+- **Fixed date in a test:** also give the test a fixed clock, or it fails when the day is over

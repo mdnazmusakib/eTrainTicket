@@ -9,6 +9,7 @@ const { TRIP_WITH_STOPS } = require('./trip.repository');
  * @typedef {{ coachId: number, seatNumber: number }} Seat
  */
 
+/** Everything that describeBooking and the page of a booking need. */
 const DETAILS = {
   id: true,
   status: true,
@@ -19,7 +20,7 @@ const DETAILS = {
   paymentStartedAt: true,
   arrivalAt: true,
   pnr: true,
-  user: { select: { name: true, nid: true, phone: true } },
+  user: { select: { id: true, name: true, nid: true, phone: true } },
   trip: { select: TRIP_WITH_STOPS },
   seats: {
     orderBy: { id: 'asc' },
@@ -31,6 +32,8 @@ const DETAILS = {
       coach: { select: { code: true } },
     },
   },
+  // Not the texts: only the admin may read them.
+  feedback: { select: { stars: true } },
   payments: {
     orderBy: { id: 'asc' },
     select: {
@@ -414,6 +417,7 @@ function countTakenSeats(db, journeys, now) {
 }
 
 module.exports = {
+  DETAILS,
   countTakenSeats,
   deleteReservations,
   findBooking,

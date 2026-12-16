@@ -1,3 +1,4 @@
+const { FEEDBACK_EMAIL_MINUTES } = require('../config/business');
 const {
   assertCanMove,
   isHold,
@@ -13,6 +14,8 @@ const { createPnr } = require('../lib/pnr');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
+
+const MINUTE_MS = 60_000;
 
 /** @typedef {Awaited<ReturnType<typeof bookingRepository.lockBooking>>} LockedBooking */
 
@@ -115,20 +118,26 @@ function createBookingLifecycle({ prisma, events, now }) {
   }
 
   /**
-   * The ticket, and the email about it. WHY the email is only saved here: a slow
-   * or broken mail server must never stop a booking (R11.1).
+   * The ticket, the email about it, and the email after the journey (R11.2). WHY
+   * the emails are only saved here: a slow or broken mail server must never stop
+   * a booking (R11.1).
    *
    * @returns {Promise<{ pnr: string }>} what the booking must also save. The same
    *   PNR twice is nearly impossible. Then the database refuses it, and the next
    *   try of the payment gets another one.
    */
-  async function giveTicket(tx, { id, user }) {
-    await emailOutboxRepository.insertEmail(tx, {
-      bookingId: id,
-      type: 'PURCHASE_CONFIRMATION',
-      toEmail: user.email,
-      sendAfter: now(),
-    });
+  async function giveTicket(tx, { id, arrivalAt, user }) {
+    const email = { bookingId: id, toEmail: user.email };
+    await emailOutboxRepository.insertEmails(tx, [
+      { ...email, type: 'PURCHASE_CONFIRMATION', sendAfter: now() },
+      {
+        ...email,
+        type: 'FEEDBACK_REQUEST',
+        sendAfter: new Date(
+          arrivalAt.getTime() + FEEDBACK_EMAIL_MINUTES * MINUTE_MS,
+        ),
+      },
+    ]);
 
     return { pnr: createPnr() };
   }

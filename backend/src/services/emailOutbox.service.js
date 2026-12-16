@@ -1,6 +1,7 @@
 const { EMAIL_RETRY_MINUTES } = require('../config/business');
 const { describeBooking } = require('../domain/bookingDetails');
-const { ticketEmail } = require('../lib/messages');
+const { getFeedbackPhase } = require('../domain/feedback');
+const { feedbackEmail, ticketEmail } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 
@@ -17,11 +18,11 @@ const MAX_ERROR_LENGTH = 300;
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
- * @param {import('../lib/mailer').Mailer} needs.mailer
+ * @param {ReturnType<import('../lib/emailSender').createEmailSender>} needs.emailSender
  * @param {string} needs.websiteUrl for the links in the emails
  * @param {() => Date} needs.now
  */
-function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
+function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
   /** Email type -> subject and text. */
   const WRITERS = {
     PURCHASE_CONFIRMATION: (booking) =>
@@ -31,7 +32,20 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
         pnr: booking.pnr,
         ticketUrl: `${websiteUrl}/bookings/${booking.id}/ticket`,
       }),
+    FEEDBACK_REQUEST: (booking) =>
+      feedbackEmail({
+        ...describeBooking(booking),
+        name: booking.user.name,
+        feedbackUrl: `${websiteUrl}/bookings/${booking.id}/feedback`,
+      }),
   };
+
+  /**
+   * WHY only now: this email waits for days. The ticket can be cancelled in
+   * between, or the passenger has already rated the journey.
+   */
+  const isStillNeeded = (type, booking) =>
+    type !== 'FEEDBACK_REQUEST' || getFeedbackPhase(booking, now()) === 'OPEN';
 
   // After the last try there is no next one, but the row needs a time.
   const getNextTry = (attempts) =>
@@ -43,11 +57,22 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
 
   /** @param {import('@prisma/client').EmailOutbox} email */
   async function send({ id, type, toEmail, bookingId, attempts }) {
+    const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
     try {
       const booking = await bookingRepository.findById(prisma, bookingId);
-      await mailer.send({ to: toEmail, ...WRITERS[type](booking) });
+      if (!isStillNeeded(type, booking)) {
+        await emailOutboxRepository.updateEmail(prisma, id, {
+          status: 'CANCELLED',
+        });
+        return;
+      }
+      await emailSender.send({
+        userId: booking.user.id,
+        to: toEmail,
+        ...WRITERS[type](booking),
+        willRetry: !isLastTry,
+      });
     } catch (error) {
-      const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
       // Without the address: logs must not have personal data.
       console.error(
         `Email ${id} could not be sent, try ${attempts}.`,
@@ -82,7 +107,23 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
     }
   }
 
-  return { sendDue };
+  /**
+   * The emails of this user that have not gone out yet, the next one first.
+   *
+   * @param {number} userId
+   */
+  async function listWaiting(userId) {
+    const emails = await emailOutboxRepository.findWaiting(prisma, userId);
+
+    return emails.map(({ id, type, toEmail, sendAfter, booking }) => ({
+      id,
+      toEmail,
+      subject: WRITERS[type](booking).subject,
+      sendAfter,
+    }));
+  }
+
+  return { listWaiting, sendDue };
 }
 
 module.exports = { createEmailOutboxService };

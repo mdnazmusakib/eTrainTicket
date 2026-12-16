@@ -1,10 +1,14 @@
 import { Link } from 'react-router';
 
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
+import { countStars } from '../feedback/starText';
 import { STATUS_TEXT, formatFare } from './bookingText';
 
+const LINK =
+  'inline-flex min-h-11 items-center font-medium text-emerald-800 underline';
+
 /**
- * One booking in the list, with its ticket or its refund.
+ * One booking in the list, with its ticket, its refund and its rating.
  *
  * @param {object} props
  * @param {object} props.booking
@@ -12,6 +16,7 @@ import { STATUS_TEXT, formatFare } from './bookingText';
  */
 export default function BookingRow({ booking, names }) {
   const { id, trip, departureAt, pnr, seats, totalPaisa, status } = booking;
+  const { phase, stars } = booking.feedback;
   const { from, to, className } = names(booking);
   const refundPaisa = booking.refunds.reduce(
     (sum, { amountPaisa }) => sum + amountPaisa,
@@ -44,12 +49,32 @@ export default function BookingRow({ booking, names }) {
           <span>
             PNR: <span className="font-mono font-bold">{pnr}</span>
           </span>
-          <Link
-            to={`/bookings/${id}/ticket`}
-            className="inline-flex min-h-11 items-center font-medium text-emerald-800 underline"
-          >
+          <Link to={`/bookings/${id}/ticket`} className={LINK}>
             View ticket
           </Link>
+        </p>
+      )}
+      {phase === 'OPEN' && (
+        // Also for users who have missed the email.
+        <p className="flex flex-wrap gap-x-6">
+          <Link to={`/bookings/${id}/feedback`} className={LINK}>
+            Rate this journey
+          </Link>
+          <Link to={`/bookings/${id}/feedback#complaint`} className={LINK}>
+            Make a complaint
+          </Link>
+        </p>
+      )}
+      {phase === 'DONE' && (
+        <p className="mt-1 text-sm text-slate-700">
+          {stars
+            ? `You gave this journey ${countStars(stars)}.`
+            : 'You have sent feedback.'}
+        </p>
+      )}
+      {phase === 'CLOSED' && (
+        <p className="mt-1 text-sm text-slate-700">
+          Feedback is closed. It was open for 30 days after the arrival.
         </p>
       )}
     </li>

@@ -1,4 +1,4 @@
-const { CODE_MINUTES } = require('../config/business');
+const { CODE_MINUTES, FEEDBACK_DAYS } = require('../config/business');
 
 const FOOTER =
   'This is a learning project, not an official Bangladesh Railway service.';
@@ -8,16 +8,23 @@ const FOOTER =
  * A stranger must never get a text that someone else wrote.
  *
  * @param {{ code: string }} input
+ * @returns savedText is for the page /email. WHY without the code: the code proves
+ * that the mailbox belongs to the user. If the website showed it, everyone could
+ * verify the address of a stranger (R1.3).
  */
 function codeEmail({ code }) {
-  return {
-    subject: 'Your verification code',
-    text: [
+  const write = (shownCode) =>
+    [
       'Hello,',
-      `Your code is ${code}. It works for ${CODE_MINUTES} minutes.`,
+      `Your code is ${shownCode}. It works for ${CODE_MINUTES} minutes.`,
       'If you did not ask for it, you can ignore this email.',
       FOOTER,
-    ].join('\n\n'),
+    ].join('\n\n');
+
+  return {
+    subject: 'Your verification code',
+    text: write(code),
+    savedText: write('****** (only in your mailbox)'),
   };
 }
 
@@ -94,4 +101,28 @@ function ticketEmail({
   };
 }
 
-module.exports = { changeEmail, codeEmail, codeSms, ticketEmail };
+/**
+ * The email after the journey (R11.2).
+ *
+ * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, feedbackUrl: string }} input
+ */
+function feedbackEmail({ name, train, from, to, departureAt, feedbackUrl }) {
+  return {
+    subject: `How was your journey? ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `We hope you had a good journey from ${from.nameEn} to ${to.nameEn} with ${train.nameEn} (${train.number}) on ${MOMENT_FORMAT.format(departureAt)}.`,
+      `Please rate it. You can also write a review or a complaint: ${feedbackUrl}`,
+      `You must log in first. The link works for ${FEEDBACK_DAYS} days after the arrival, and only once.`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+module.exports = {
+  changeEmail,
+  codeEmail,
+  codeSms,
+  feedbackEmail,
+  ticketEmail,
+};

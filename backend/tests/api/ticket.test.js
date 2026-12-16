@@ -425,7 +425,10 @@ describe('tickets (R11.1, R19, R21.3)', () => {
   describe('the email after the payment (R11.1)', () => {
     const sendDue = () => services.emailOutboxService.sendDue();
     const getRows = () =>
-      prisma.emailOutbox.findMany({ orderBy: { id: 'asc' } });
+      prisma.emailOutbox.findMany({
+        where: { type: 'PURCHASE_CONFIRMATION' },
+        orderBy: { id: 'asc' },
+      });
 
     beforeEach(() => {
       jest.spyOn(console, 'error').mockImplementation(() => {});

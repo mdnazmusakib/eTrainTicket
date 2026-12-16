@@ -86,6 +86,8 @@ describe('profile API', () => {
     ['post', '/profile/phone/confirm'],
     ['put', '/profile/password'],
     ['get', '/sms'],
+    ['get', '/emails'],
+    ['get', '/emails/waiting'],
   ])('answers 401 on %s %s without a login', async (method, path) => {
     expect((await request(app)[method](`/api${path}`)).status).toBe(401);
   });

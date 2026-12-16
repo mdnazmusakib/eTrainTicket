@@ -28,6 +28,10 @@ module.exports = {
     },
   ],
 
+  // WHY not the normal 5 seconds: some tests check 10 passwords at once, and bcrypt
+  // is slow on purpose. On a busy PC, that took longer (AD-65).
+  testTimeout: 60_000,
+
   // Measure all source files, even ones no test loads, so untested files show as 0%.
   collectCoverageFrom: ['src/**/*.js'],
   coverageDirectory: 'coverage',

@@ -1,6 +1,7 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 
 import { BOOKING, PNR } from '../../../tests/bookingData';
+import { wait } from '../../../tests/clock';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
   RAHIM,
@@ -62,7 +63,6 @@ function openBooking(change, url = '/bookings/9') {
   return backend;
 }
 
-const wait = (ms) => act(() => jest.advanceTimersByTimeAsync(ms));
 const payButton = () =>
   screen.queryByRole('button', { name: 'Proceed to payment' });
 

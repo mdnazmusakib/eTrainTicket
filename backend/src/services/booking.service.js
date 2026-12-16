@@ -10,6 +10,7 @@ const {
 } = require('../domain/bookingDetails');
 const { isHold } = require('../domain/bookingStateMachine');
 const { calculateFare } = require('../domain/fare');
+const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
 const { calculateQuotas } = require('../domain/quota');
@@ -99,6 +100,11 @@ function createBookingService({
       // Only after the payment.
       pnr,
       passenger: describePassenger(user),
+      // If the user can rate this journey, or has done it (BR-27).
+      feedback: {
+        phase: getFeedbackPhase(booking, now()),
+        stars: booking.feedback?.stars ?? null,
+      },
     };
   }
 
