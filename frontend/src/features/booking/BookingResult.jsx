@@ -48,7 +48,13 @@ export function ConfirmingPanel({ isOver }) {
 }
 
 /** Money that goes back (BR-11). */
-function RefundNotice({ reason, status, amountPaisa, deductionPaisa, paidAt }) {
+export function RefundNotice({
+  reason,
+  status,
+  amountPaisa,
+  deductionPaisa,
+  paidAt,
+}) {
   return (
     <section className="mt-4 rounded-lg border-2 border-sky-800 bg-sky-50 p-4">
       <h2 className="text-lg font-bold">
@@ -101,6 +107,16 @@ export function BookingResult({ booking }) {
               >
                 View ticket
               </Link>
+              {booking.canUpgrade && (
+                <p className="mt-3">
+                  <Link
+                    to={`/bookings/${id}/upgrade`}
+                    className="inline-flex min-h-11 items-center font-medium text-emerald-800 underline"
+                  >
+                    Look for a free seat
+                  </Link>
+                </p>
+              )}
             </div>
           </section>
         ) : (

@@ -399,3 +399,15 @@ Full explanation: [docs/learn/32-password-eye/explanation.md](learn/32-password-
 - **A button in a form sends the form,** if it does not say `type="button"`
 - **An icon has no words:** `aria-label` gives the button a name for screen readers
 - **One component for all forms:** the state "shown or hidden" lives in the field, not in each page
+
+## Task 33 (2026-12-17): TTE pages and the change to a seat (P8 part 5)
+
+Full explanation: [docs/learn/33-tte-and-upgrades/explanation.md](learn/33-tte-and-upgrades/explanation.md)
+
+- **Say what you have seen:** the click sends "stop 1", not "one further". So two clicks at the same moment never skip a station
+- **Look again after the lock:** the second person waits, and then asks again which seat is free
+- **Locks always in the same order:** otherwise two requests can wait for each other forever (deadlock)
+- **Strategy pattern:** one difficult way (the money) and small steps that can be changed (ticket or 50 taka)
+- **Partial unique index:** a unique rule for some rows only. Many old tries, but one that counts
+- **Do not save what you can ask:** a saved "free seat" gets old. A question to the database is always true
+- **Ask before a step that nobody can undo:** the first click asks, the second one does it

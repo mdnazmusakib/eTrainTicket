@@ -50,6 +50,17 @@ async function payRefunds(request, email) {
   });
 }
 
+/** The train of these standing passengers can leave now, and not tomorrow. */
+async function startTrain(request, people) {
+  const emails = people.map(({ email }) => email).join(',');
+  const response = await request.post(
+    'http://127.0.0.1:3100/test/start-train',
+    { params: { emails } },
+  );
+
+  return (await response.json()).tripId;
+}
+
 async function readCode(request, email) {
   const { text } = await readLastMail(request, email);
 
@@ -149,5 +160,6 @@ module.exports = {
   readLastMail,
   register,
   registerAndVerify,
+  startTrain,
   verifyEmail,
 };

@@ -127,6 +127,18 @@ const STANDING = Object.freeze({
   OPEN_DAYS: 1,
 });
 
+/**
+ * The change from a standing ticket to a seat (BR-22). Sakib, 2026-12-16: always 50
+ * taka, and 5 minutes to pay online. After a hold without a payment, the passenger
+ * waits before the next one, so nobody can block a seat for free.
+ */
+const UPGRADE = Object.freeze({
+  CLASS_CODE: STANDING.CLASS_CODE,
+  PRICE_PAISA: 5_000,
+  HOLD_MINUTES: 5,
+  WAIT_MINUTES: 5,
+});
+
 /** From this moment on, every journey can be booked (BR-17). */
 const OPEN_POOL_HOURS = 48;
 
@@ -277,6 +289,8 @@ const RATE_LIMITS = Object.freeze({
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
   // For one staff member. More than anybody can type.
   COUNTER_SALE: { name: 'counter-sale', limit: 30, windowMs: MINUTE_MS },
+  // For one TTE: stations, and changes to a seat.
+  TTE: { name: 'tte', limit: 30, windowMs: MINUTE_MS },
   PAYMENT: { name: 'payment', limit: 10, windowMs: MINUTE_MS },
   // For one payment: how often a message or a browser makes us ask the company.
   PAYMENT_RESULT: { name: 'payment-result', limit: 10, windowMs: MINUTE_MS },
@@ -338,4 +352,5 @@ module.exports = {
   SERVICE_CHARGE_PAISA,
   STANDING,
   TRIP_DAYS,
+  UPGRADE,
 };

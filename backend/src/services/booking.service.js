@@ -13,6 +13,7 @@ const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { getCancellation, isRefundable } = require('../domain/refundPolicy');
 const { toServiceDate } = require('../domain/serviceDate');
+const { isOnTrain } = require('../domain/upgrade');
 const { ConflictError, NotFoundError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
@@ -47,8 +48,16 @@ function createBookingService({
     const closedMs = booking.paymentStartedAt
       ? PAYMENT_CLOSE_MINUTES * MINUTE_MS
       : 0;
-    const { train, from, to, departureAt, arrivalAt, isStanding, seats } =
-      describeBooking(booking);
+    const {
+      train,
+      from,
+      to,
+      departureAt,
+      arrivalAt,
+      isStanding,
+      seats,
+      upgradePaisa,
+    } = describeBooking(booking);
 
     return {
       id,
@@ -75,7 +84,16 @@ function createBookingService({
       departureAt,
       arrivalAt,
       seats,
-      totalPaisa: seats.reduce((sum, { farePaisa }) => sum + farePaisa, 0),
+      upgradePaisa,
+      totalPaisa: seats.reduce(
+        (sum, { farePaisa }) => sum + farePaisa,
+        upgradePaisa,
+      ),
+      // Can this passenger ask for a seat now? The page says if one is free (R8.5).
+      canUpgrade:
+        isStanding &&
+        status === 'CONFIRMED' &&
+        isOnTrain(booking, trip.currentStopIndex),
       // Only after the payment.
       pnr,
       passenger: describePassenger(user),

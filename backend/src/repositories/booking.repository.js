@@ -12,6 +12,23 @@ const { TRIP_WITH_STOPS } = require('./trip.repository');
  * @typedef {{ coachId: number, seatNumber: number }} Seat
  */
 
+const PAYMENTS = {
+  orderBy: { id: 'asc' },
+  select: {
+    status: true,
+    provider: true,
+    refund: {
+      select: {
+        reason: true,
+        status: true,
+        amountPaisa: true,
+        deductionPaisa: true,
+        paidAt: true,
+      },
+    },
+  },
+};
+
 /** Everything that describeBooking and the page of a booking need. */
 const DETAILS = {
   id: true,
@@ -46,20 +63,21 @@ const DETAILS = {
   },
   // Not the texts: only the admin may read them.
   feedback: { select: { stars: true } },
-  payments: {
+  // For the ticket. The ones for a change to a seat are in "upgrades".
+  payments: { where: { upgradeId: null }, ...PAYMENTS },
+  upgrades: {
     orderBy: { id: 'asc' },
     select: {
+      id: true,
       status: true,
-      provider: true,
-      refund: {
-        select: {
-          reason: true,
-          status: true,
-          amountPaisa: true,
-          deductionPaisa: true,
-          paidAt: true,
-        },
-      },
+      coachId: true,
+      seatNumber: true,
+      fromStopIndex: true,
+      pricePaisa: true,
+      expiresAt: true,
+      endedAt: true,
+      coach: { select: { code: true } },
+      payments: PAYMENTS,
     },
   },
 };
@@ -329,6 +347,69 @@ function findSales(db, soldById, purchaseDate) {
   });
 }
 
+/**
+ * The tickets of passengers who stand on this train, for the TTE.
+ *
+ * @param {Db} db
+ * @param {number} tripId
+ * @param {number} stopIndex where the train is
+ */
+function findStandingTickets(db, tripId, stopIndex) {
+  return db.booking.findMany({
+    where: {
+      tripId,
+      isStanding: true,
+      status: 'CONFIRMED',
+      fromStopIndex: { lte: stopIndex },
+      toStopIndex: { gt: stopIndex },
+    },
+    orderBy: { id: 'asc' },
+    // The address is for the message about a free seat. It is on no page.
+    select: {
+      ...DETAILS,
+      user: { select: { ...DETAILS.user.select, email: true } },
+    },
+  });
+}
+
+/**
+ * Who has the seats of one coach on one part of the route, and until when the other
+ * seats are free.
+ *
+ * @param {Db} db
+ * @param {number} coachId
+ * @param {number} segmentIndex
+ * @returns {Promise<{ seatNumber: number, segmentIndex: number, bookingSeat: { booking: object } }[]>}
+ *   for each seat only its next part, the earliest one
+ */
+function findNextReservations(db, coachId, segmentIndex) {
+  return db.seatReservation.findMany({
+    where: { coachId, segmentIndex: { gte: segmentIndex } },
+    orderBy: [{ seatNumber: 'asc' }, { segmentIndex: 'asc' }],
+    distinct: ['seatNumber'],
+    select: {
+      seatNumber: true,
+      segmentIndex: true,
+      bookingSeat: {
+        select: {
+          booking: {
+            select: {
+              status: true,
+              isStanding: true,
+              fromStopIndex: true,
+              toStopIndex: true,
+              customerName: true,
+              customerNid: true,
+              customerPhone: true,
+              user: { select: { name: true, nid: true, phone: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 /** Only for our own work, for example an email. A page must use findBooking. */
 function findById(db, id) {
   return db.booking.findUnique({ where: { id }, select: DETAILS });
@@ -538,6 +619,7 @@ module.exports = {
   findById,
   findByPnr,
   findIdsOnCancelledTrips,
+  findNextReservations,
   findOldBookings,
   findOpenBookings,
   findOverdueIds,
@@ -546,6 +628,7 @@ module.exports = {
   findSale,
   findSales,
   findSeatsAndTrip,
+  findStandingTickets,
   findTakenSeats,
   findTripId,
   findUpcomingBookings,

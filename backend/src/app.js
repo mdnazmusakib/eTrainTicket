@@ -15,6 +15,7 @@ const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
 const { createTestGatewayRoutes } = require('./routes/testGateway.routes');
 const { createTicketRoutes } = require('./routes/ticket.routes');
+const { createTteRoutes } = require('./routes/tte.routes');
 const { createTravelRoutes } = require('./routes/travel.routes');
 
 /**
@@ -40,10 +41,12 @@ function createApp({
   recentSearchService,
   refundService,
   seatMapService,
+  seatUpgradeService,
   ticketService,
   trainInfoService,
   tripCancellationService,
   tripSearchService,
+  tteService,
   verificationService,
 }) {
   const app = express();
@@ -89,6 +92,10 @@ function createApp({
       tripSearchService,
     }),
   );
+  app.use(
+    '/api/tte',
+    createTteRoutes({ authService, rateLimiter, tteService }),
+  );
   app.use('/api', createProfileRoutes({ authService, profileService }));
   app.use(
     '/api',
@@ -115,6 +122,7 @@ function createApp({
       paymentService,
       rateLimiter,
       refundService,
+      seatUpgradeService,
     }),
   );
 

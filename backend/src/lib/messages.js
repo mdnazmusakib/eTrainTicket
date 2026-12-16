@@ -225,6 +225,66 @@ function tripCancelledEmail({
 }
 
 /**
+ * The SMS when a seat is free for a standing passenger (R8.5, BR-22).
+ *
+ * @param {{ train: { nameEn: string, number: number }, seat: string, pricePaisa: number, upgradeUrl: string | null }} input upgradeUrl = null: a customer of the counter, who has no account
+ */
+function upgradeSms({ train, seat, pricePaisa, upgradeUrl }) {
+  const nextStep = upgradeUrl
+    ? `The first one who takes it gets it: ${upgradeUrl} You can also pay the TTE.`
+    : 'Ask the TTE on the train. The first one who takes it gets it.';
+  return `eTrainTicket: A seat is free for you on ${train.nameEn} (${train.number}), now ${seat}, for ${formatTaka(pricePaisa)}. ${nextStep}`;
+}
+
+/**
+ * The email when a seat is free for a standing passenger (R8.5, R8.6).
+ *
+ * @param {{ name: string, train: object, to: object, seat: string, pricePaisa: number, upgradeUrl: string }} input
+ */
+function upgradeOfferEmail({ name, train, to, seat, pricePaisa, upgradeUrl }) {
+  return {
+    subject: `A seat is free for you: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `You have a standing ticket for ${train.nameEn} (${train.number}). Now a seat is free up to ${to.nameEn}. At the moment, it is ${seat}.`,
+      `The change costs ${formatTaka(pricePaisa)}. Take the seat and pay online: ${upgradeUrl}`,
+      'You can also pay the TTE on the train. The first one who takes the seat gets it. Your standing ticket stays valid.',
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * The email after the change to a seat.
+ *
+ * @param {{ name: string, pnr: string, train: object, to: object, seats: { label: string }[], upgradePaisa: number, ticketUrl: string }} input
+ */
+function upgradeDoneEmail({
+  name,
+  pnr,
+  train,
+  to,
+  seats,
+  upgradePaisa,
+  ticketUrl,
+}) {
+  return {
+    subject: `You have a seat now: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `Your standing ticket is now a ticket with a seat, up to ${to.nameEn}.`,
+      [
+        `PNR: ${pnr} (the same as before)`,
+        `Seat: ${seats[0].label}`,
+        `Paid for the change: ${formatTaka(upgradePaisa)}`,
+      ].join('\n'),
+      `Open your new ticket: ${ticketUrl}`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
  * The email after the money went back (R22.12).
  *
  * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, amountPaisa: number, bookingUrl: string }} input
@@ -252,4 +312,7 @@ module.exports = {
   ticketEmail,
   tripCancelledEmail,
   tripCancelledSms,
+  upgradeDoneEmail,
+  upgradeOfferEmail,
+  upgradeSms,
 };

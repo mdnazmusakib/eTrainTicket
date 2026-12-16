@@ -92,22 +92,25 @@ enum CoachClass {
 
 /// One train on one date, for example train 701 on 20 December.
 model Trip {
-  id              Int       @id @default(autoincrement())
-  trainId         Int
+  id               Int       @id @default(autoincrement())
+  trainId          Int
   /// The Asia/Dhaka date on which the train leaves its origin.
-  serviceDate     DateTime  @db.Date
+  serviceDate      DateTime  @db.Date
   /// The exact moment it leaves its origin.
-  departureAt     DateTime  @db.Timestamptz(3)
+  departureAt      DateTime  @db.Timestamptz(3)
   /// true = a trip of a holiday train: a higher price, and no refunds (BR-40, BR-43).
-  specialOccasion Boolean   @default(false)
+  specialOccasion  Boolean   @default(false)
   /// Set when the railway has cancelled this trip (R22.11). It is final.
-  cancelledAt     DateTime? @db.Timestamptz(3)
+  cancelledAt      DateTime? @db.Timestamptz(3)
   /// The passengers read it. The migration also has: a reason exactly when cancelled.
-  cancelReason    String?
-  cancelledById   Int?
+  cancelReason     String?
+  cancelledById    Int?
   /// The organizer has removed this day of a holiday train. Nobody had a seat.
   /// The row stays, because bookings that have ended point to it.
-  removedAt       DateTime? @db.Timestamptz(3)
+  removedAt        DateTime? @db.Timestamptz(3)
+  /// The last stop that the train has reached, from the button of the TTE (R8.5).
+  /// 0 = it has left its first station. Empty = it has not started.
+  currentStopIndex Int?
 
   cancelledBy User?               @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
   // Restrict: a train that has trips cannot be deleted.
@@ -144,6 +147,7 @@ model Coach {
   bookingSeats BookingSeat[]
   reservations SeatReservation[]
   standing     StandingCount[]
+  upgrades     SeatUpgrade[]
   // The migration also has: code and position are unique in one trip, without
   // the removed coaches. So the name XTRA-KA can be used again.
 
@@ -238,6 +242,8 @@ model User {
   /// Only for counter staff: what they sold, and the cash they paid back.
   soldBookings   Booking[]      @relation("SoldBookings")
   paidRefunds    Refund[]
+  /// Only for a TTE: the changes to a seat that were paid in cash.
+  upgrades       SeatUpgrade[]
 }
 
 /// Every refresh adds a new row. The rows of one login share the sessionId.
@@ -406,6 +412,7 @@ model Booking {
   trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Restrict)
   seats    BookingSeat[]
   payments Payment[]
+  upgrades SeatUpgrade[]
   emails   EmailOutbox[]
   feedback Feedback?
   // The migration also has: a CONFIRMED booking always has a PNR.
@@ -459,6 +466,47 @@ model SeatReservation {
 
 /// How many people stand in a coach on one part of the route (R12.2). WHY a number,
 /// and no row for each place: nobody has "standing place 3". A CHECK allows 0 to 5.
+model SeatUpgrade {
+  id            Int           @id @default(autoincrement())
+  bookingId     Int
+  /// The new seat. While the passenger pays, SeatReservation has it too.
+  coachId       Int
+  seatNumber    Int
+  /// From this stop on, the passenger has the seat.
+  fromStopIndex Int
+  status        UpgradeStatus
+  pricePaisa    Int
+  createdAt     DateTime      @db.Timestamptz(3)
+  /// The passenger must pay before this moment.
+  expiresAt     DateTime      @db.Timestamptz(3)
+  /// When it was done, or given up. The migration has: empty only for HELD.
+  endedAt       DateTime?     @db.Timestamptz(3)
+  /// The TTE who took the cash. Empty = paid online.
+  doneById      Int?
+
+  booking  Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  coach    Coach     @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  doneBy   User?     @relation(fields: [doneById], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  // The migration also has: only one HELD or DONE for each booking.
+  @@index([bookingId])
+  // "Which ones are over?", asked every minute
+  @@index([status, expiresAt])
+  // "What has this TTE taken today?"
+  @@index([doneById, endedAt])
+}
+
+enum UpgradeStatus {
+  /// The seat waits for the payment.
+  HELD
+  DONE
+  /// Nobody has paid in time.
+  EXPIRED
+  /// The passenger has given it back.
+  RELEASED
+}
+
 model StandingCount {
   coachId      Int
   segmentIndex Int
@@ -535,6 +583,8 @@ enum PaymentProvider {
 model Payment {
   id             Int             @id @default(autoincrement())
   bookingId      Int
+  /// Empty = it pays for the ticket. Else for the change to a seat.
+  upgradeId      Int?
   /// From the page of the user. The same key always means the same payment (R10.3).
   idempotencyKey String
   /// Who takes the money. We must ask the same company about the result.
@@ -555,9 +605,11 @@ model Payment {
   finishedAt     DateTime?       @db.Timestamptz(3)
 
   // Restrict: a booking with money can never be deleted.
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  upgrade SeatUpgrade? @relation(fields: [upgradeId], references: [id], onDelete: Restrict)
   refund  Refund?
-  // The migration also has: only one PAID payment for each booking.
+  // The migration also has: only one PAID payment for each ticket, and for each
+  // change to a seat.
 
   @@unique([bookingId, idempotencyKey])
   // "All payments without a result", asked every minute
@@ -587,6 +639,9 @@ enum EmailType {
   REFUND_PAID
   /// The railway has cancelled the whole trip.
   TRIP_CANCELLED
+  /// "A seat is free for you", at most one for each station (BR-22).
+  UPGRADE_OFFER
+  UPGRADE_DONE
 }
 
 enum EmailStatus {
@@ -605,6 +660,8 @@ model EmailOutbox {
   id        Int         @id @default(autoincrement())
   bookingId Int
   type      EmailType
+  /// Only for UPGRADE_OFFER: at which stop the seat was free. 0 for all others.
+  stopIndex Int         @default(0)
   toEmail   String
   /// Not before this moment. After a failed try, it is the time of the next one.
   sendAfter DateTime    @db.Timestamptz(3)
@@ -616,7 +673,7 @@ model EmailOutbox {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   // THE GUARD against two equal emails (R11.4)
-  @@unique([bookingId, type])
+  @@unique([bookingId, type, stopIndex])
   // "Which emails must go out now?", asked every minute
   @@index([status, sendAfter])
 }

@@ -6,6 +6,7 @@ const TRIP_WITH_STOPS = {
   specialOccasion: true,
   cancelledAt: true,
   cancelReason: true,
+  currentStopIndex: true,
   train: {
     select: {
       number: true,
@@ -165,7 +166,7 @@ async function countSeatsByClass(db, tripIds) {
 }
 
 /**
- * Says if the trip is cancelled or removed, and makes sure that the answer stays
+ * Says if the trip is cancelled or removed, and where the train is, and makes sure that the answer stays
  * true until the end of the transaction.
  *
  * WHY "FOR SHARE": many buyers may hold this lock together, so they do not wait
@@ -174,15 +175,17 @@ async function countSeatsByClass(db, tripIds) {
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {number} id
- * @returns {Promise<{ isCancelled: boolean, isRemoved: boolean }>}
+ * @returns {Promise<{ isCancelled: boolean, isRemoved: boolean, currentStopIndex: number | null }>}
  */
 async function lockTrip(tx, id) {
   const [trip] = await tx.$queryRaw`
-    SELECT "cancelledAt", "removedAt" FROM "Trip" WHERE id = ${id} FOR SHARE`;
+    SELECT "cancelledAt", "removedAt", "currentStopIndex"
+    FROM "Trip" WHERE id = ${id} FOR SHARE`;
 
   return {
     isCancelled: trip.cancelledAt !== null,
     isRemoved: trip.removedAt !== null,
+    currentStopIndex: trip.currentStopIndex,
   };
 }
 
@@ -224,6 +227,42 @@ async function markCancelled(db, id, data) {
 }
 
 /**
+ * The train has reached its next stop. The question and the change are one step, so
+ * of two TTEs only one changes something.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number} id
+ * @param {{ from: number | null, to: number }} stops
+ * @returns {Promise<boolean>} false when somebody else was faster
+ */
+async function moveToStop(tx, id, { from, to }) {
+  const { count } = await tx.trip.updateMany({
+    where: { id, currentStopIndex: from, cancelledAt: null, removedAt: null },
+    data: { currentStopIndex: to },
+  });
+
+  return count === 1;
+}
+
+/**
+ * Finds the trips that leave their first station in a period.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {{ from: Date, until: Date }} period
+ */
+function findTripsByDeparture(db, { from, until }) {
+  return db.trip.findMany({
+    where: {
+      departureAt: { gte: from, lte: until },
+      cancelledAt: null,
+      removedAt: null,
+    },
+    orderBy: [{ departureAt: 'asc' }, { id: 'asc' }],
+    select: TRIP_WITH_STOPS,
+  });
+}
+
+/**
  * Finds one trip for the admin.
  *
  * @param {import('@prisma/client').PrismaClient} db
@@ -258,9 +297,11 @@ module.exports = {
   findCancelledIds,
   findTripForAdmin,
   findTripWithCoaches,
+  findTripsByDeparture,
   findTripsWithStops,
   insertCoaches,
   insertNewTrips,
   lockTrip,
   markCancelled,
+  moveToStop,
 };

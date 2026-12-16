@@ -33,12 +33,14 @@ const {
 } = require('./services/seatAvailability.service');
 const { createRefundService } = require('./services/refund.service');
 const { createSeatSale } = require('./services/seatSale.service');
+const { createSeatUpgradeService } = require('./services/seatUpgrade.service');
 const { createSeatMapService } = require('./services/seatMap.service');
 const { createTicketService } = require('./services/ticket.service');
 const { createTrainInfoService } = require('./services/trainInfo.service');
 const {
   createTripCancellationService,
 } = require('./services/tripCancellation.service');
+const { createTteService } = require('./services/tte.service');
 const { createTripSearchService } = require('./services/tripSearch.service');
 const {
   createVerificationService,
@@ -149,9 +151,11 @@ function createServices({
     events,
     now,
   });
+  const seatUpgradeService = createSeatUpgradeService({ prisma, events, now });
   const paymentService = createPaymentService({
     prisma,
     bookingLifecycle,
+    seatUpgradeService,
     gateways: paymentGateways,
     events,
     rateLimiter,
@@ -209,6 +213,14 @@ function createServices({
   const emailOutboxService = createEmailOutboxService({
     prisma,
     emailSender,
+    seatUpgradeService,
+    websiteUrl,
+    now,
+  });
+  const tteService = createTteService({
+    prisma,
+    seatUpgradeService,
+    smsSender,
     websiteUrl,
     now,
   });
@@ -232,10 +244,12 @@ function createServices({
     recentSearchService,
     refundService,
     seatMapService,
+    seatUpgradeService,
     ticketService,
     trainInfoService,
     tripCancellationService,
     tripSearchService,
+    tteService,
     verificationService,
   };
 }

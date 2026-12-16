@@ -7,6 +7,7 @@ const {
   REFUND_PAYOUT_MINUTES,
 } = require('../../src/config/business');
 const { loadEnv } = require('../../src/config/loadEnv');
+const { addDays, toServiceDate } = require('../../src/domain/serviceDate');
 const { createServices } = require('../../src/container');
 const { startHoldTimers } = require('../../src/realtime/holdTimers');
 const { startSeatUpdates } = require('../../src/realtime/seatUpdates');
@@ -76,6 +77,46 @@ async function startE2eServer() {
       data: { sendAfter: new Date() },
     });
     res.sendStatus(204);
+  });
+  /**
+   * A browser test cannot wait until tomorrow, so these standing passengers change to
+   * the same train some days ago. By its timetable, it can be at every station now.
+   * The trip of tomorrow stays for the other tests.
+   */
+  app.post('/test/start-train', async (req, res) => {
+    const bookings = await prisma.booking.findMany({
+      where: {
+        user: { email: { in: req.query.emails.split(',') } },
+        status: 'CONFIRMED',
+      },
+      include: { trip: true, seats: { include: { coach: true } } },
+    });
+    const day = addDays(toServiceDate(new Date()), -5);
+    await generateTrips(prisma, day, 1);
+    const trip = await prisma.trip.findFirstOrThrow({
+      where: { trainId: bookings[0].trip.trainId, serviceDate: day },
+      include: { coaches: true },
+    });
+    for (const { id, seats, fromStopIndex, toStopIndex } of bookings) {
+      const { id: coachId } = trip.coaches.find(
+        ({ code }) => code === seats[0].coach.code,
+      );
+      await prisma.booking.update({
+        where: { id },
+        data: {
+          tripId: trip.id,
+          seats: { updateMany: { where: {}, data: { coachId } } },
+        },
+      });
+      for (let i = fromStopIndex; i < toStopIndex; i += 1) {
+        await prisma.standingCount.upsert({
+          where: { coachId_segmentIndex: { coachId, segmentIndex: i } },
+          create: { coachId, segmentIndex: i, used: 1 },
+          update: { used: { increment: 1 } },
+        });
+      }
+    }
+    res.json({ tripId: trip.id });
   });
   /** No test waits 10 minutes: the refunds of this user are paid back now. */
   app.post('/test/pay-refunds', async (req, res) => {

@@ -123,7 +123,13 @@ describe('feedback after the journey (R11.2 to R11.6)', () => {
       mails.filter(({ subject }) => subject.startsWith('How was'));
     const getRow = (bookingId) =>
       prisma.emailOutbox.findUnique({
-        where: { bookingId_type: { bookingId, type: 'FEEDBACK_REQUEST' } },
+        where: {
+          bookingId_type_stopIndex: {
+            bookingId,
+            type: 'FEEDBACK_REQUEST',
+            stopIndex: 0,
+          },
+        },
       });
 
     it('comes exactly 1 hour after the arrival, once', async () => {
@@ -227,7 +233,8 @@ describe('feedback after the journey (R11.2 to R11.6)', () => {
       // The email that was sent before keeps its address.
       const sent = await prisma.emailOutbox.findUnique({
         where: {
-          bookingId_type: {
+          bookingId_type_stopIndex: {
+            stopIndex: 0,
             bookingId: booking.id,
             type: 'PURCHASE_CONFIRMATION',
           },

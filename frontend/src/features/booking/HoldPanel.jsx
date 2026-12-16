@@ -21,8 +21,7 @@ const LAST_SECONDS = 5;
 /** A company that does not answer may be back soon, so we look again. */
 const LIST_MS = 30_000;
 
-function getTexts({ status, payment, refunds, isStanding }) {
-  const place = isStanding ? 'Your standing place is' : 'Your seats are';
+function getTexts({ status, payment, refunds }, place, hint) {
   if (status === 'PENDING_PAYMENT') {
     return {
       title: 'Your payment is not finished',
@@ -46,7 +45,7 @@ function getTexts({ status, payment, refunds, isStanding }) {
   }
   return {
     title: `${place} held for you`,
-    text: 'When you go to the payment, you get 2 more minutes, once.',
+    text: hint,
     button: 'Proceed to payment',
   };
 }
@@ -56,10 +55,22 @@ function getTexts({ status, payment, refunds, isStanding }) {
  *
  * @param {object} props
  * @param {object} props.booking
+ * @param {string} [props.path] - the address of what is held, for the page and for the server
+ * @param {string} [props.place] - the first words of the texts, for example "Seat KA-1 is"
+ * @param {string} [props.hint] - what else the user must know before the payment
+ * @param {string} [props.releaseText]
  * @param {() => void} props.onChange - Use a function that stays the same.
  * @param {import('react').ReactNode} props.children - between the message and the bar at the bottom
  */
-export default function HoldPanel({ booking, onChange, children }) {
+export default function HoldPanel({
+  booking,
+  path = `/bookings/${booking.id}`,
+  place = booking.isStanding ? 'Your standing place is' : 'Your seats are',
+  hint = 'When you go to the payment, you get 2 more minutes, once.',
+  releaseText = booking.isStanding ? 'Release the place' : 'Release seats',
+  onChange,
+  children,
+}) {
   const navigate = useNavigate();
   const secondsLeft = useCountdown(booking.remainingMs, onChange);
   const [error, setError] = useState(null);
@@ -67,7 +78,7 @@ export default function HoldPanel({ booking, onChange, children }) {
   // The same key = the same try. After a lost answer, a second click must not
   // start a second payment (R10.3). Another company is always a new try.
   const key = useRef(null);
-  const { title, text, button } = getTexts(booking);
+  const { title, text, button } = getTexts(booking, place, hint);
 
   const { data, error: listError, reload } = useApi('/payments/providers');
   const [choice, setChoice] = useState(null);
@@ -101,7 +112,7 @@ export default function HoldPanel({ booking, onChange, children }) {
     setError(null);
     setIsSending(true);
     try {
-      return await authorizedRequest(`/bookings/${booking.id}/${action}`, {
+      return await authorizedRequest(`${path}/${action}`, {
         method: 'POST',
         ...options,
       });
@@ -131,7 +142,7 @@ export default function HoldPanel({ booking, onChange, children }) {
     });
     if (answer) {
       // The back button of the browser must not say "we are confirming".
-      navigate(`/bookings/${booking.id}`, { replace: true });
+      navigate(path, { replace: true });
       goTo(answer.paymentUrl);
     }
   }
@@ -166,7 +177,7 @@ export default function HoldPanel({ booking, onChange, children }) {
           onClick={release}
           className="mt-4 min-h-11 cursor-pointer rounded-md border-2 border-red-700 bg-white px-6 py-2 font-medium text-red-700"
         >
-          {booking.isStanding ? 'Release the place' : 'Release seats'}
+          {releaseText}
         </button>
       </section>
       {canPay &&

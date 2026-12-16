@@ -28,6 +28,7 @@ function createJobs({
   bookingLifecycle,
   paymentService,
   refundService,
+  seatUpgradeService,
   tripCancellationService,
   emailOutboxService,
   now,
@@ -42,6 +43,11 @@ function createJobs({
           console.log(`Holds ended: ${count}`);
         }
       },
+    },
+    {
+      name: 'end seat changes that nobody has paid',
+      schedule: '* * * * *',
+      run: () => seatUpgradeService.expireOverdue(),
     },
     {
       // R10.5: a message of the payment service can get lost.

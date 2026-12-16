@@ -71,6 +71,11 @@ export default function BookingRow({ booking, names }) {
           </Link>
         </p>
       )}
+      {booking.canUpgrade && (
+        <Link to={`/bookings/${id}/upgrade`} className={LINK}>
+          Look for a free seat
+        </Link>
+      )}
       {cancelPhase === 'OPEN' && (
         <Link to={`/bookings/${id}/cancel`} className={LINK}>
           Cancel ticket

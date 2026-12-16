@@ -11,6 +11,7 @@ import CancelPage from '../features/booking/CancelPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
 import StandingPage from '../features/booking/StandingPage';
+import UpgradePage from '../features/booking/UpgradePage';
 import RefundPage from '../features/counter/RefundPage';
 import SaleTicketPage from '../features/counter/SaleTicketPage';
 import SellPage from '../features/counter/SellPage';
@@ -25,16 +26,18 @@ import HolidayTrainsPage from '../features/organizer/HolidayTrainsPage';
 import ProfilePage from '../features/profile/ProfilePage';
 import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
-import ComingSoonPage from '../features/staff/ComingSoonPage';
 import TripsPage from '../features/staff/TripsPage';
 import TicketPage from '../features/ticket/TicketPage';
 import VerifyTicketPage from '../features/ticket/VerifyTicketPage';
 import TrainInfoPage from '../features/trains/TrainInfoPage';
+import CashPage from '../features/tte/CashPage';
+import TrainListPage from '../features/tte/TrainListPage';
+import TrainPage from '../features/tte/TrainPage';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
 import { ROLE_PAGES } from './rolePages';
 
-/** The pages of one role that are ready. */
-const READY_PAGES = {
+/** The pages in the header of one role. */
+const PAGES = {
   '/admin': <AdminPage />,
   '/admin/trips': <TripsPage area="admin" />,
   '/admin/feedback': <FeedbackListPage />,
@@ -44,6 +47,8 @@ const READY_PAGES = {
   '/counter': <SellPage />,
   '/counter/refunds': <RefundPage />,
   '/counter/sales': <TodayPage />,
+  '/tte': <TrainListPage />,
+  '/tte/cash': <CashPage />,
 };
 
 /** The route table: which page belongs to which URL, and who may open it. */
@@ -69,6 +74,7 @@ export default function AppRoutes() {
           <Route path="/bookings/:id" element={<BookingPage />} />
           <Route path="/bookings/:id/cancel" element={<CancelPage />} />
           <Route path="/bookings/:id/ticket" element={<TicketPage />} />
+          <Route path="/bookings/:id/upgrade" element={<UpgradePage />} />
           <Route path="/bookings/:id/feedback" element={<FeedbackPage />} />
           <Route path="/verify-ticket" element={<VerifyTicketPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -85,16 +91,13 @@ export default function AppRoutes() {
             />
             <Route path="/counter/sales/:id" element={<SaleTicketPage />} />
           </Route>
+          <Route element={<RoleRoute role="TTE" />}>
+            <Route path="/tte/trips/:tripId" element={<TrainPage />} />
+          </Route>
           {Object.entries(ROLE_PAGES).map(([role, pages]) => (
             <Route key={role} element={<RoleRoute role={role} />}>
-              {pages.map(({ path, title }) => (
-                <Route
-                  key={path}
-                  path={path}
-                  element={
-                    READY_PAGES[path] ?? <ComingSoonPage title={title} />
-                  }
-                />
+              {pages.map(({ path }) => (
+                <Route key={path} path={path} element={PAGES[path]} />
               ))}
             </Route>
           ))}

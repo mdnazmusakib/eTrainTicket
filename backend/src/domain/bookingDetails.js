@@ -24,6 +24,7 @@ function describeBooking({
   toStopIndex,
   seats,
   trip,
+  upgrades = [],
 }) {
   const { stops, ...train } = trip.train;
   const { departureAt, arrivalAt } = describeJourney(
@@ -46,6 +47,9 @@ function describeBooking({
       farePaisa: seat.basePaisa + seat.serviceChargePaisa,
       serviceChargePaisa: seat.serviceChargePaisa,
     })),
+    // Paid on the train, to change a standing ticket to a seat (BR-22).
+    upgradePaisa:
+      upgrades.find(({ status }) => status === 'DONE')?.pricePaisa ?? 0,
   };
 }
 
@@ -83,6 +87,7 @@ function describePassenger({ name, nid, phone }) {
 module.exports = {
   describeBooking,
   describePassenger,
+  formatPlaceLabel,
   getPassenger,
   maskEmail,
   maskNumber,
