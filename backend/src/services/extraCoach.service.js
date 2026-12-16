@@ -2,7 +2,11 @@ const { MAX_EXTRA_COACHES } = require('../config/business');
 const { getCoachClass } = require('../domain/coachClasses');
 const { buildExtraCoaches, listDates } = require('../domain/extraCoaches');
 const { runsAsNightTrain } = require('../domain/nightTrain');
-const { runsOnDate, toServiceDate } = require('../domain/serviceDate');
+const {
+  runsOnDate,
+  toDayText,
+  toServiceDate,
+} = require('../domain/serviceDate');
 const {
   ConflictError,
   NotFoundError,
@@ -15,9 +19,6 @@ const tripRepository = require('../repositories/trip.repository');
 // WHY longer than Prisma's 2 and 5 seconds: the job that creates trips may have
 // the lock of the train for some seconds.
 const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
-
-/** @example toDay(new Date('2026-12-20T00:00:00Z')) // '2026-12-20' */
-const toDay = (serviceDate) => serviceDate.toISOString().slice(0, 10);
 
 const unique = (items) => [...new Set(items)];
 
@@ -61,6 +62,12 @@ function createExtraCoachService({ prisma, bookingLifecycle, events, now }) {
     if (!train) {
       throw new ValidationError({ trainNumber: 'is not a train' });
     }
+    if (train.isSpecial) {
+      throw new ValidationError({
+        trainNumber:
+          'is a holiday train. For more seats, create a second holiday train',
+      });
+    }
     if (getCoachClass(classCode).hasBerths && !runsAsNightTrain(train)) {
       throw new ValidationError({
         class: 'has berths, and these are only for night trains',
@@ -83,10 +90,10 @@ function createExtraCoachService({ prisma, bookingLifecycle, events, now }) {
     }
 
     const tripByDay = new Map(
-      trips.map((trip) => [toDay(trip.serviceDate), trip]),
+      trips.map((trip) => [toDayText(trip.serviceDate), trip]),
     );
     for (const date of dates) {
-      const day = toDay(date);
+      const day = toDayText(date);
       const count = countExtraCoaches(date, tripByDay.get(day), plans);
       if (count + coachCount > MAX_EXTRA_COACHES) {
         throw new ConflictError(
@@ -219,14 +226,14 @@ function createExtraCoachService({ prisma, bookingLifecycle, events, now }) {
       train: plan.train,
       class: plan.classCode,
       coachCount: plan.coachCount,
-      firstDate: toDay(plan.firstDate),
-      lastDate: toDay(plan.lastDate),
+      firstDate: toDayText(plan.firstDate),
+      lastDate: toDayText(plan.lastDate),
       isRemoved: plan.removedAt !== null,
       codes: unique(plan.coaches.map(({ code }) => code)),
       busyDates: unique(
         plan.coaches
           .filter(({ reservations }) => reservations.length > 0)
-          .map(({ trip }) => toDay(trip.serviceDate)),
+          .map(({ trip }) => toDayText(trip.serviceDate)),
       ),
     }));
   }

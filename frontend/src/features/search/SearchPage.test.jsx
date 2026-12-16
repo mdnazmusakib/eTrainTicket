@@ -64,6 +64,24 @@ describe('SearchPage', () => {
     expect(tokens).toEqual(['token-1']);
   });
 
+  it('shows which train is a holiday train (BR-40)', async () => {
+    const special = {
+      ...DAY_TRAIN,
+      id: 5,
+      train: { ...DAY_TRAIN.train, number: 901, nameEn: 'Eid Special' },
+      isHoliday: true,
+    };
+    openSearch(
+      {},
+      { 'GET /trips': () => [200, { trips: [DAY_TRAIN, special] }] },
+    );
+
+    const holiday = await trainCard('Eid Special (901)');
+    expect(holiday.getByText('Holiday train')).toBeInTheDocument();
+    const normal = await trainCard('Subarna Express (701)');
+    expect(normal.queryByText('Holiday train')).not.toBeInTheDocument();
+  });
+
   it('shows XTRA coaches as their own line, with a link to their seats (BR-40)', async () => {
     const classes = [...DAY_TRAIN.classes, seats('SHOVAN', 33800, 56, true)];
     openSearch(

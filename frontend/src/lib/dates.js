@@ -73,6 +73,13 @@ export function formatDay(day) {
   return DAY_FORMAT.format(new Date(day));
 }
 
+/** @returns {string} for example "Sun, 20 Dec 2026 to Tue, 22 Dec 2026" */
+export function formatPeriod(firstDate, lastDate) {
+  return firstDate === lastDate
+    ? formatDay(firstDate)
+    : `${formatDay(firstDate)} to ${formatDay(lastDate)}`;
+}
+
 /**
  * @param {string} moment for example "2026-12-20T01:00:00.000Z"
  * @param {string} day the day of the search

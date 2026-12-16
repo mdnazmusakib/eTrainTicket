@@ -206,6 +206,7 @@ describe('stations, trains and trip search', () => {
         // 07:00 in Dhaka
         departureAt: '2026-12-15T01:00:00.000Z',
         arrivalAt: expect.any(String),
+        isHoliday: false,
         isCancelled: false,
         classes: expect.any(Array),
       });

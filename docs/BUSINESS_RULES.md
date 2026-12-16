@@ -558,6 +558,23 @@ Proposed by me and confirmed by Sakib on 2026-12-16:
 - More than 48 hours before departure, XTRA seats have their own station quotas (BR-18), separate from the normal seats of the class.
 - One period has at most 30 days.
 
+Holiday trains, decided by Sakib on 2026-12-16 (P8 part 2):
+
+| Question | Choice (Sakib, 2026-12-16) | Other options |
+|---|---|---|
+| Can a holiday train get XTRA coaches? | **No.** Its seats already cost the XTRA price. For more passengers, the organizer creates a second holiday train. This is an exception to "all trains". | Yes, with the same price |
+| Does it run on the weekly off day of the copied train? | **Yes, on every day of its period.** | No |
+| How many coaches? | **1 to 21 in total.** 21 is the size of a normal night train (BR-42). | No limit |
+| Does "Train information" show it? | **Yes, with the label "Holiday train" and its period, until the last day.** | Only the search |
+| Berth coaches? | **Only if it is a night train with its new times (BR-16).** | |
+| The name? | **The organizer types it in English and in Bangla.** | |
+| Is a number used again? | **No.** So an old ticket never shows the wrong train. 99 holiday trains in total. | |
+| Can it be edited? | **No.** The organizer removes it and creates a new one. | |
+
+- A holiday train is a copy of a **normal** train. At least 2 of its stations stay, in the same order.
+- The distances start again at 0 at the first station that stays. The fare uses the new route (BR-24).
+- The 20% or 30% is added once (BR-43), in the order of BR-24.
+
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
 Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.

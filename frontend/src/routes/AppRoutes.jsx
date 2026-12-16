@@ -16,6 +16,7 @@ import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
 import TestPaymentPage from '../features/payment/TestPaymentPage';
 import ExtraCoachesPage from '../features/organizer/ExtraCoachesPage';
+import HolidayTrainsPage from '../features/organizer/HolidayTrainsPage';
 import ProfilePage from '../features/profile/ProfilePage';
 import SearchPage from '../features/search/SearchPage';
 import SmsPage from '../features/sms/SmsPage';
@@ -33,6 +34,7 @@ const READY_PAGES = {
   '/admin/trips': <TripsPage area="admin" />,
   '/admin/feedback': <FeedbackListPage />,
   '/organizer': <ExtraCoachesPage />,
+  '/organizer/holiday-trains': <HolidayTrainsPage />,
   '/organizer/trips': <TripsPage area="organizer" />,
 };
 

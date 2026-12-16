@@ -7,6 +7,7 @@ export const ROLE_PAGES = {
   ],
   ORGANIZER: [
     { path: '/organizer', title: 'XTRA coaches' },
+    { path: '/organizer/holiday-trains', title: 'Holiday trains' },
     { path: '/organizer/trips', title: 'Trips' },
   ],
   // These portals come in the next parts of phase P8.

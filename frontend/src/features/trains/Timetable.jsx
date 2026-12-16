@@ -1,4 +1,5 @@
 import TrainRating from '../../components/TrainRating';
+import { formatPeriod } from '../../lib/dates';
 
 // The position is the number in our data: 0 = Sunday.
 const OFF_DAYS = [
@@ -64,7 +65,7 @@ function Fact({ name, children }) {
  * @param {object} props.train - The answer of GET /api/trains/:number.
  */
 export default function Timetable({ train }) {
-  const { number, nameEn, nameBn, offDay, rating, stops } = train;
+  const { number, nameEn, nameBn, offDay, holiday, rating, stops } = train;
   const first = stops[0];
   const last = stops.at(-1);
 
@@ -77,6 +78,11 @@ export default function Timetable({ train }) {
         <p lang="bn" className="text-slate-700">
           {nameBn}
         </p>
+        {holiday && (
+          <p className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-sm font-medium text-amber-950">
+            Holiday train
+          </p>
+        )}
         <TrainRating rating={rating} />
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Fact name="Route">
@@ -88,11 +94,17 @@ export default function Timetable({ train }) {
           <Fact name="Distance">
             {last.km} km, {stops.length} stations
           </Fact>
-          <Fact name="Off day">
-            {offDay === null
-              ? 'Runs every day'
-              : `Does not run on ${OFF_DAYS[offDay]}`}
-          </Fact>
+          {holiday ? (
+            <Fact name="Runs only">
+              {formatPeriod(holiday.firstDate, holiday.lastDate)}
+            </Fact>
+          ) : (
+            <Fact name="Off day">
+              {offDay === null
+                ? 'Runs every day'
+                : `Does not run on ${OFF_DAYS[offDay]}`}
+            </Fact>
+          )}
         </dl>
       </header>
       <table className="w-full text-left tabular-nums">

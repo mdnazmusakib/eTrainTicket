@@ -38,13 +38,14 @@ model Train {
   isNightComputed Boolean
   /// The organizer's own choice. null = use isNightComputed (BR-16).
   isNightOverride Boolean?
-  /// true for one-off trains an organizer adds (BR-10).
+  /// true for the holiday trains of an organizer (BR-10). Their numbers are 901 to 999.
   isSpecial       Boolean  @default(false)
 
   stops           TrainStop[]
   trips           Trip[]
   rating          TrainRating?
   extraCoachPlans ExtraCoachPlan[]
+  holiday         HolidayTrain?
 }
 
 /// One stop of one train. Times are minutes after midnight, so 07:00 = 420.
@@ -97,13 +98,16 @@ model Trip {
   serviceDate     DateTime  @db.Date
   /// The exact moment it leaves its origin.
   departureAt     DateTime  @db.Timestamptz(3)
-  /// true = Eid or another holiday: tickets cannot be cancelled (BR-40).
+  /// true = a trip of a holiday train: a higher price, and no refunds (BR-40, BR-43).
   specialOccasion Boolean   @default(false)
   /// Set when the railway has cancelled this trip (R22.11). It is final.
   cancelledAt     DateTime? @db.Timestamptz(3)
   /// The passengers read it. The migration also has: a reason exactly when cancelled.
   cancelReason    String?
   cancelledById   Int?
+  /// The organizer has removed this day of a holiday train. Nobody had a seat.
+  /// The row stays, because bookings that have ended point to it.
+  removedAt       DateTime? @db.Timestamptz(3)
 
   cancelledBy User?             @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
   // Restrict: a train that has trips cannot be deleted.
@@ -165,6 +169,35 @@ model ExtraCoachPlan {
 
   // "The plans of this train"
   @@index([trainId, lastDate])
+}
+
+/// A train that runs only for a period (R2.3, BR-40). Its name, number and stops are
+/// in Train and TrainStop, like for every other train.
+model HolidayTrain {
+  trainId   Int       @id
+  /// Both days count. They are days on which the train leaves its first station.
+  firstDate DateTime  @db.Date
+  lastDate  DateTime  @db.Date
+  createdAt DateTime  @db.Timestamptz(3)
+  /// The organizer has ended it. Days with passengers still run.
+  removedAt DateTime? @db.Timestamptz(3)
+
+  train   Train               @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  coaches HolidayTrainCoach[]
+
+  // "Which holiday trains run now or later?"
+  @@index([lastDate])
+}
+
+/// How many coaches of one class a holiday train has.
+model HolidayTrainCoach {
+  trainId   Int
+  classCode CoachClass
+  count     Int
+
+  holidayTrain HolidayTrain @relation(fields: [trainId], references: [trainId], onDelete: Cascade)
+
+  @@id([trainId, classCode])
 }
 
 /// Every user has exactly one role (BR-05).

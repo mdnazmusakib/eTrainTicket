@@ -210,6 +210,7 @@ function createBookingService({
         routeKm: stopKms.at(-1),
         classCode,
         isExtra,
+        isHoliday: trip.specialOccasion,
       }),
     };
   }
@@ -291,8 +292,18 @@ function createBookingService({
     }
 
     // Asked again: the admin may have cancelled the trip since planHold.
-    if (await tripRepository.lockAndCheckCancelled(tx, tripId)) {
+    const { isCancelled, isRemoved } = await tripRepository.lockTrip(
+      tx,
+      tripId,
+    );
+    if (isCancelled) {
       throw new ConflictError('SALE_CANCELLED', NOT_ON_SALE.CANCELLED);
+    }
+    if (isRemoved) {
+      throw new ConflictError(
+        'TRIP_REMOVED',
+        'This train does not run on this day any more. Please choose another train.',
+      );
     }
     const areCoachesThere = await bookingRepository.lockCoaches(
       tx,

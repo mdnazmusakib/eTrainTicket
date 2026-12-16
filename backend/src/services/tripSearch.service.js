@@ -11,6 +11,7 @@ const tripRepository = require('../repositories/trip.repository');
  * @typedef {object} SavedJourney
  * @property {number} tripId
  * @property {{ number: number, nameEn: string, nameBn: string }} train
+ * @property {boolean} isHoliday a holiday train: a higher price, and no refunds
  * @property {string} originDepartureAt when the train leaves its origin
  * @property {string} departureAt when it leaves the passenger's station
  * @property {string} arrivalAt when it reaches the destination
@@ -63,7 +64,7 @@ function createTripSearchService({
     });
 
     const journeys = trips
-      .map(({ id, serviceDate, departureAt, train }) => {
+      .map(({ id, serviceDate, departureAt, specialOccasion, train }) => {
         const { stops, ...trainInfo } = train;
         // null for trains in the other direction.
         const journey = findJourney({ serviceDate, stops }, from, to);
@@ -72,6 +73,7 @@ function createTripSearchService({
           journey && {
             tripId: id,
             train: trainInfo,
+            isHoliday: specialOccasion,
             originDepartureAt: departureAt,
             ...journey,
           }
@@ -101,13 +103,14 @@ function createTripSearchService({
   /** Adds the fares and the rating, and leaves out what only the backend needs. */
   function toSearchResult(journey, getRating) {
     const { tripId, train, departureAt, arrivalAt, classes, phase } = journey;
-    const { stopKms, fromIndex, toIndex } = journey;
+    const { stopKms, fromIndex, toIndex, isHoliday } = journey;
 
     return {
       id: tripId,
       train: { ...train, rating: getRating(train.number) },
       departureAt,
       arrivalAt,
+      isHoliday,
       isCancelled: phase === 'CANCELLED',
       classes: classes.map(({ code, isExtra, freeSeats }) => ({
         code,
@@ -117,6 +120,7 @@ function createTripSearchService({
           routeKm: stopKms.at(-1),
           classCode: code,
           isExtra,
+          isHoliday,
         }).totalPaisa,
         freeSeats,
       })),

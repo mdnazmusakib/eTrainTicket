@@ -132,7 +132,7 @@ Prisma cannot write the `WHERE`, so it is in the migration by hand.
 
 ## 10. Good to know
 
-- The search keeps its list for up to 1 minute. A new XTRA coach can appear there 1 minute later. The seat page is always up to date.
+- The search keeps its list for up to 30 seconds. A new XTRA coach can appear there 30 seconds later. The seat page is always up to date.
 - After a removal, coaches with passengers stay. The plan stays in the list, and Remove can be pressed again later.
 
 ## 11. Questions for you

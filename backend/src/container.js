@@ -13,6 +13,9 @@ const {
   createBookingLifecycle,
 } = require('./services/bookingLifecycle.service');
 const { createEmailOutboxService } = require('./services/emailOutbox.service');
+const {
+  createHolidayTrainService,
+} = require('./services/holidayTrain.service');
 const { createExtraCoachService } = require('./services/extraCoach.service');
 const { createFeedbackService } = require('./services/feedback.service');
 const { createPaymentService } = require('./services/payment.service');
@@ -107,6 +110,7 @@ function createServices({
     prisma,
     cache,
     feedbackService,
+    now,
   });
   const seatAvailabilityService = createSeatAvailabilityService({
     prisma,
@@ -165,6 +169,12 @@ function createServices({
     events,
     now,
   });
+  const holidayTrainService = createHolidayTrainService({
+    prisma,
+    bookingLifecycle,
+    events,
+    now,
+  });
   const seatMapService = createSeatMapService({
     prisma,
     bookingLifecycle,
@@ -188,6 +198,7 @@ function createServices({
     emailOutboxService,
     events,
     extraCoachService,
+    holidayTrainService,
     feedbackService,
     paymentGateways,
     paymentService,

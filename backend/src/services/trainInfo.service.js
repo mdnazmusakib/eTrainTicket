@@ -1,6 +1,9 @@
 const { CACHE_SECONDS } = require('../config/business');
-const { formatStopTime } = require('../domain/stopTime');
+const { isHolidayNumber } = require('../domain/holidayTrain');
+const { toDayText, toServiceDate } = require('../domain/serviceDate');
+const { toStopInfo } = require('../domain/stopTime');
 const { NotFoundError, ValidationError } = require('../lib/errors');
+const holidayTrainRepository = require('../repositories/holidayTrain.repository');
 const stationRepository = require('../repositories/station.repository');
 const trainRepository = require('../repositories/train.repository');
 
@@ -12,8 +15,11 @@ const trainRepository = require('../repositories/train.repository');
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../lib/cache').createCache>} needs.cache
  * @param {ReturnType<import('./feedback.service').createFeedbackService>} needs.feedbackService
+ * @param {() => Date} needs.now
  */
-function createTrainInfoService({ prisma, cache, feedbackService }) {
+function createTrainInfoService({ prisma, cache, feedbackService, now }) {
+  const getTime = () => ({ now: now(), today: toServiceDate(now()) });
+
   /** @returns {Promise<{ code: string, nameEn: string, nameBn: string }[]>} sorted by English name */
   function listStations() {
     return cache.getOrLoad('stations', CACHE_SECONDS.TIMETABLE, () =>
@@ -35,26 +41,43 @@ function createTrainInfoService({ prisma, cache, feedbackService }) {
   }
 
   /** @returns {Promise<{ number: number, nameEn: string, nameBn: string }[]>} sorted by number */
-  function listTrains() {
-    return cache.getOrLoad('trains', CACHE_SECONDS.TIMETABLE, () =>
-      trainRepository.findTrains(prisma),
-    );
+  async function listTrains() {
+    // WHY holiday trains are not from the cache: they come and go, and the cache
+    // keeps the trains for 1 hour.
+    const [trains, holidayTrains] = await Promise.all([
+      cache.getOrLoad('trains', CACHE_SECONDS.TIMETABLE, () =>
+        trainRepository.findTrains(prisma),
+      ),
+      holidayTrainRepository.findCurrentNames(prisma, getTime()),
+    ]);
+
+    // Their numbers are the highest, so the order is right.
+    return [...trains, ...holidayTrains];
   }
 
-  /** Shows one stop as people read it, for example "00:50+1". */
-  function toStopInfo({
-    station,
-    km,
-    arriveMin,
-    arriveDayOffset,
-    departMin,
-    departDayOffset,
-  }) {
+  /**
+   * When a holiday train runs.
+   *
+   * @param {number} number
+   * @returns {Promise<{ firstDate: string, lastDate: string } | null>} null for a normal train
+   * @throws {NotFoundError} when its time is over
+   */
+  async function getHoliday(number) {
+    if (!isHolidayNumber(number)) {
+      return null;
+    }
+    const period = await holidayTrainRepository.findCurrentPeriod(
+      prisma,
+      number,
+      getTime(),
+    );
+    if (!period) {
+      throw new NotFoundError('There is no train with this number.');
+    }
+
     return {
-      ...station,
-      km,
-      arrival: formatStopTime(arriveMin, arriveDayOffset),
-      departure: formatStopTime(departMin, departDayOffset),
+      firstDate: toDayText(period.firstDate),
+      lastDate: toDayText(period.lastDate),
     };
   }
 
@@ -82,10 +105,11 @@ function createTrainInfoService({ prisma, cache, feedbackService }) {
    * @throws {NotFoundError}
    */
   async function getTrain(number) {
+    const holiday = await getHoliday(number);
     const train = await getTimetable(number);
     const getRating = await feedbackService.getRatings([number]);
 
-    return { ...train, rating: getRating(number) };
+    return { ...train, holiday, rating: getRating(number) };
   }
 
   return { checkStations, getTrain, listStations, listTrains };

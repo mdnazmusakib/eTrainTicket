@@ -66,8 +66,8 @@ async function replaceStops(tx, trainIds, stops) {
 }
 
 /**
- * Finds what trip generation needs to know about every regular train. Special
- * trains are left out: an organizer plans their trips (BR-10).
+ * Finds what trip generation needs to know about every regular train. Holiday
+ * trains are left out: they run only in their period (BR-10).
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @returns {Promise<{ id: number, offDay: number | null, isNightComputed: boolean, isNightOverride: boolean | null, departMin: number }[]>}
@@ -95,11 +95,14 @@ async function findRegularTrains(db) {
 }
 
 /**
+ * All trains without the holiday trains.
+ *
  * @param {import('@prisma/client').PrismaClient} db
  * @returns {Promise<{ number: number, nameEn: string, nameBn: string }[]>} sorted by number
  */
 function findTrains(db) {
   return db.train.findMany({
+    where: { isSpecial: false },
     orderBy: { number: 'asc' },
     select: { number: true, nameEn: true, nameBn: true },
   });
@@ -135,6 +138,35 @@ function findTimetable(db, number) {
 }
 
 /**
+ * Finds the stops of a normal train, so that a holiday train can copy them.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {number} number
+ * @returns {Promise<object[] | null>} in route order. null when there is no normal train with this number
+ */
+async function findStopsToCopy(db, number) {
+  const train = await db.train.findUnique({
+    where: { number, isSpecial: false },
+    select: {
+      stops: {
+        orderBy: { stopIndex: 'asc' },
+        select: {
+          stationId: true,
+          km: true,
+          arriveMin: true,
+          arriveDayOffset: true,
+          departMin: true,
+          departDayOffset: true,
+          station: { select: { code: true, nameEn: true, nameBn: true } },
+        },
+      },
+    },
+  });
+
+  return train && train.stops;
+}
+
+/**
  * Locks one train for a change of its XTRA coaches, and reads it.
  *
  * WHY "NO KEY": only other changes, and the job that creates trips, must wait.
@@ -167,6 +199,7 @@ function lockForTripGeneration(tx, ids) {
 module.exports = {
   findRegularTrains,
   findStops,
+  findStopsToCopy,
   findTimetable,
   findTrains,
   lockForTripGeneration,

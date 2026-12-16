@@ -46,12 +46,12 @@ function sumSeatsByClass(coaches) {
   return [...lines.values()];
 }
 
-function getFare({ stopKms, fromIndex, toIndex }, classCode, isExtra) {
+function getFare({ stopKms, fromIndex, toIndex }, classCode, surcharge) {
   return calculateFare({
     km: stopKms[toIndex] - stopKms[fromIndex],
     routeKm: stopKms.at(-1),
     classCode,
-    isExtra,
+    ...surcharge,
   }).totalPaisa;
 }
 
@@ -162,7 +162,10 @@ function createSeatMapService({
         code: line.code,
         isExtra: line.isExtra,
         freeSeats: line.freeSeats,
-        farePaisa: getFare(journey, line.code, line.isExtra),
+        farePaisa: getFare(journey, line.code, {
+          isExtra: line.isExtra,
+          isHoliday: trip.specialOccasion,
+        }),
       })),
       // All coaches of one class look the same, so the layout is sent only once.
       layout: {
