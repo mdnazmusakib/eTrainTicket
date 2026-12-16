@@ -2,6 +2,7 @@ const {
   CODE_MINUTES,
   FEEDBACK_DAYS,
   REFUND_PAYOUT_MINUTES,
+  UPGRADE,
 } = require('../config/business');
 
 const FOOTER =
@@ -225,6 +226,78 @@ function tripCancelledEmail({
 }
 
 /**
+ * The SMS when a seat is free for a standing passenger (BR-22). It names no seat,
+ * because nobody holds one.
+ *
+ * @param {{ train: { nameEn: string, number: number }, to: object, freeFrom: object, hasAccount: boolean }} input freeFrom = the next stop of the train
+ */
+function seatFreeSms({ train, to, freeFrom, hasAccount }) {
+  const how = hasAccount
+    ? 'Open My bookings and click "Look for a free seat", or ask the TTE.'
+    : 'Ask the TTE on the train.';
+
+  return `eTrainTicket: A seat is free on ${train.nameEn} (${train.number}) from ${freeFrom.nameEn} to ${to.nameEn}, for ${formatTaka(UPGRADE.PRICE_PAISA)}. ${how} First come, first served.`;
+}
+
+/**
+ * The email when a seat is free for a standing passenger.
+ *
+ * @param {{ name: string, train: object, to: object, freeFrom: object, upgradeUrl: string }} input
+ */
+function seatFreeEmail({ name, train, to, freeFrom, upgradeUrl }) {
+  return {
+    subject: `A seat is free: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `You have a standing ticket. A seat is free now from ${freeFrom.nameEn} to ${to.nameEn}. It costs ${formatTaka(UPGRADE.PRICE_PAISA)} more.`,
+      `Take it here: ${upgradeUrl}`,
+      'Or ask the TTE on the train. First come, first served.',
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * The SMS after the change to a seat (BR-22).
+ *
+ * @param {{ train: { nameEn: string, number: number }, to: object, seats: { label: string }[], seatFrom: object }} input
+ */
+function upgradeDoneSms({ train, to, seats, seatFrom }) {
+  return `eTrainTicket: You have seat ${seats[0].label} on ${train.nameEn} (${train.number}) now, from ${seatFrom.nameEn} to ${to.nameEn}. Your PNR is the same.`;
+}
+
+/**
+ * The email after the change to a seat.
+ *
+ * @param {{ name: string, pnr: string, train: object, to: object, seats: { label: string }[], seatFrom: object, upgradePaisa: number, ticketUrl: string }} input
+ */
+function upgradeDoneEmail({
+  name,
+  pnr,
+  train,
+  to,
+  seats,
+  seatFrom,
+  upgradePaisa,
+  ticketUrl,
+}) {
+  return {
+    subject: `You have a seat now: ${train.nameEn} (${train.number})`,
+    text: [
+      `Hello ${name},`,
+      `Your standing ticket is now a ticket with a seat, from ${seatFrom.nameEn} to ${to.nameEn}.`,
+      [
+        `PNR: ${pnr} (the same as before)`,
+        `Seat: ${seats[0].label}`,
+        `Paid for the change: ${formatTaka(upgradePaisa)}`,
+      ].join('\n'),
+      `Open your new ticket: ${ticketUrl}`,
+      FOOTER,
+    ].join('\n\n'),
+  };
+}
+
+/**
  * The email after the money went back (R22.12).
  *
  * @param {ReturnType<import('../domain/bookingDetails').describeBooking> & { name: string, amountPaisa: number, bookingUrl: string }} input
@@ -249,7 +322,11 @@ module.exports = {
   codeSms,
   feedbackEmail,
   refundPaidEmail,
+  seatFreeEmail,
+  seatFreeSms,
   ticketEmail,
   tripCancelledEmail,
   tripCancelledSms,
+  upgradeDoneEmail,
+  upgradeDoneSms,
 };

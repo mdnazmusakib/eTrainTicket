@@ -3,8 +3,6 @@ const { setTimeout: sleep } = require('node:timers/promises');
 
 const {
   PAYMENT_CHECK_HOURS,
-  PAYMENT_CLOSE_MINUTES,
-  PAYMENT_EXTRA_MINUTES,
   PAYMENT_RECHECK_HOURS,
   RATE_LIMITS,
 } = require('../config/business');
@@ -12,6 +10,7 @@ const { createCompanyPause } = require('../lib/companyPause');
 const {
   ConflictError,
   NoAnswerError,
+  NotFoundError,
   PaymentNotStartedError,
   SeatsGoneError,
   TooManyRequestsError,
@@ -21,6 +20,8 @@ const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const refundRepository = require('../repositories/refund.repository');
 const tripRepository = require('../repositories/trip.repository');
+const upgradeRepository = require('../repositories/upgrade.repository');
+const { createPayables, getClosingTime } = require('./payables');
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -35,27 +36,6 @@ const PAGE_WAIT = { tries: 44, pauseMs: 250 };
 /** This money is already counted. FAILED is not here: money may still come. */
 const hasMoney = ({ status }) => ['PAID', 'REFUNDED'].includes(status);
 
-/**
- * Why a booking cannot take money any more, or undefined.
- *
- * @param {LockedBooking} booking
- * @param {{ isCancelled: boolean, isRemoved: boolean }} trip
- */
-function getRefundReason({ status, pnr }, { isCancelled, isRemoved }) {
-  // It was paid before, also when the ticket is cancelled now.
-  if (pnr) {
-    return 'SECOND_PAYMENT';
-  }
-  if (isCancelled) {
-    return 'CANCELLED_BY_RAILWAY';
-  }
-  if (status === 'CANCELLED') {
-    return 'RELEASED';
-  }
-  // The organizer removes a day only after the time of this booking was over.
-  return isRemoved ? 'LATE_PAYMENT_NO_SEAT' : undefined;
-}
-
 const addMinutes = (date, minutes) =>
   new Date(date.getTime() + minutes * MINUTE_MS);
 
@@ -63,18 +43,15 @@ const addMinutes = (date, minutes) =>
 const toLog = (error) =>
   error instanceof NoAnswerError ? error.message : error;
 
-/** The payment page closes before the seats are free again (BR-09). */
-const getClosingTime = ({ expiresAt }) =>
-  addMinutes(expiresAt, -PAYMENT_CLOSE_MINUTES);
-
 /**
  * @typedef {import('@prisma/client').Payment} Payment
- * @typedef {import('./bookingLifecycle.service').LockedBooking} LockedBooking
+ * @typedef {import('./payables').Target} Target
  * @typedef {import('@prisma/client').Prisma.TransactionClient} Tx
  */
 
 /**
- * Creates the service that takes money for bookings (R10).
+ * Creates the service that takes money for bookings (R10), and for the change to a
+ * seat (BR-22). What is different for the two is in payables.js.
  *
  * WHY the payment service is never asked inside a transaction: a slow answer
  * would keep a lock and a database connection, and all other users wait (AD-51).
@@ -82,6 +59,7 @@ const getClosingTime = ({ expiresAt }) =>
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
+ * @param {ReturnType<import('./seatUpgrade.service').createSeatUpgradeService>} needs.seatUpgradeService
  * @param {ReturnType<import('../adapters/payment/createPaymentGateways').createPaymentGateways>} needs.gateways by the name of the company
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} needs.rateLimiter
@@ -90,12 +68,19 @@ const getClosingTime = ({ expiresAt }) =>
 function createPaymentService({
   prisma,
   bookingLifecycle,
+  seatUpgradeService,
   gateways,
   events,
   rateLimiter,
   now,
 }) {
   const pause = createCompanyPause({ now });
+  const payables = createPayables({
+    prisma,
+    bookingLifecycle,
+    seatUpgradeService,
+    now,
+  });
 
   /**
    * WHY nobody is paused when all are down: the user must be able to try. After
@@ -128,108 +113,80 @@ function createPaymentService({
    * first one.
    *
    * @param {Payment} payment
-   * @param {(tx: Tx, booking: LockedBooking, fresh: Payment) => Promise<void>} work
+   * @template T
+   * @param {(tx: Tx, item: object, fresh: Payment) => Promise<T>} work item = what the payment is for
+   * @returns {Promise<T>}
    */
-  function withLock({ id, bookingId }, work) {
+  function withLock(payment, work) {
     return prisma.$transaction(async (tx) => {
-      const booking = await bookingRepository.lockBooking(tx, bookingId);
-      await work(tx, booking, await paymentRepository.findById(tx, id));
-    });
-  }
+      const item = await payables.of(payment).lock(tx, payment);
 
-  /**
-   * Only the first start adds time (BR-09). With 2 more minutes after every
-   * failed try, someone could keep a seat forever.
-   *
-   * @throws {ConflictError} when the payment page would already be closed
-   */
-  function getPaymentTime(booking) {
-    if (!booking.paymentStartedAt) {
-      return {
-        paymentStartedAt: now(),
-        // Added to the old end, not to "now": waiting before the click gives
-        // nobody more time.
-        expiresAt: addMinutes(booking.expiresAt, PAYMENT_EXTRA_MINUTES),
-      };
-    }
-    if (getClosingTime(booking) <= now()) {
-      throw new ConflictError(
-        'TOO_LATE_TO_PAY',
-        'There is not enough time left for a payment. Please choose your seats again.',
-      );
-    }
-    return {};
+      return work(tx, item, await paymentRepository.findById(tx, payment.id));
+    });
   }
 
   /**
    * Saves a new payment, or finds the one that this request must not repeat.
    *
+   * @param {number} userId
+   * @param {Target} target
+   * @param {{ idempotencyKey: string, provider: string }} choice
+   * @returns {Promise<{ payment: Payment, expiresAt?: Date }>} expiresAt only for a new one: the end of the hold
    * @throws {ConflictError} when the user may still pay with another company. Two open pages could take the money twice.
    */
-  function savePayment(userId, bookingId, { idempotencyKey, provider }) {
-    return bookingLifecycle.withOwnHold(
-      userId,
-      bookingId,
-      async (tx, booking) => {
-        const existing = await paymentRepository.findReusable(
-          tx,
-          bookingId,
-          idempotencyKey,
-        );
-        if (existing) {
-          if (
-            existing.idempotencyKey !== idempotencyKey &&
-            existing.provider !== provider
-          ) {
-            throw new ConflictError(
-              'PAYMENT_IN_PROGRESS',
-              'Your other payment is still being checked. Please wait a moment, and do not pay twice.',
-            );
-          }
-          return { payment: existing };
-        }
+  function savePayment(userId, target, { idempotencyKey, provider }) {
+    const payable = payables.of(target);
 
-        const changes = getPaymentTime(booking);
-        await bookingLifecycle.transition(
-          tx,
-          booking,
-          'PENDING_PAYMENT',
-          changes,
-        );
-        const payment = await paymentRepository.insertPayment(tx, {
-          bookingId,
-          idempotencyKey,
-          provider,
-          // Nobody can guess it. SSLCommerz allows at most 30 characters.
-          tranId: randomBytes(12).toString('hex'),
-          amountPaisa: await paymentRepository.sumPrice(tx, bookingId),
-          createdAt: now(),
-        });
-        return { payment, startedBooking: { ...booking, ...changes } };
-      },
-    );
+    return payable.withOwn(userId, target, async (tx, item) => {
+      const existing = await paymentRepository.findReusable(
+        tx,
+        target,
+        idempotencyKey,
+      );
+      if (existing) {
+        if (
+          existing.idempotencyKey !== idempotencyKey &&
+          existing.provider !== provider
+        ) {
+          throw new ConflictError(
+            'PAYMENT_IN_PROGRESS',
+            'Your other payment is still being checked. Please wait a moment, and do not pay twice.',
+          );
+        }
+        return { payment: existing };
+      }
+
+      const expiresAt = await payable.begin(tx, item);
+      const payment = await paymentRepository.insertPayment(tx, {
+        ...target,
+        idempotencyKey,
+        provider,
+        // Nobody can guess it. SSLCommerz allows at most 30 characters.
+        tranId: randomBytes(12).toString('hex'),
+        amountPaisa: await payable.getPrice(tx, item),
+        createdAt: now(),
+      });
+      return { payment, expiresAt };
+    });
   }
 
   /**
    * @returns {Promise<string>} the address of the new payment page
    * @throws {PaymentNotStartedError} when the payment service does not answer
    */
-  async function openPage(payment, booking, ip) {
-    const { provider } = payment;
+  async function openPage(payment, expiresAt, ip) {
+    const { provider, bookingId } = payment;
+    const payable = payables.of(payment);
     const gateway = gateways[provider];
     try {
-      const { user, trip, _count } = await paymentRepository.findOrder(
-        prisma,
-        booking.id,
-      );
-      const { number, nameEn } = trip.train;
+      const order = await paymentRepository.findOrder(prisma, bookingId);
       const { url, reference } = await gateway.createSession({
         tranId: payment.tranId,
         amountPaisa: payment.amountPaisa,
-        closesAt: getClosingTime(booking),
-        returnUrl: `/bookings/${booking.id}?payment=return`,
-        customer: { ...user, ip },
-        productName: `Train ticket: ${nameEn} (${number}), tickets: ${_count.seats}`,
+        closesAt: getClosingTime(expiresAt),
+        returnUrl: `${payable.getPage(bookingId)}?payment=return`,
+        customer: { ...order.user, ip },
+        productName: payable.writeName(order),
       });
       pause.clear(provider);
       await paymentRepository.updatePayment(prisma, payment.id, {
@@ -273,10 +230,10 @@ function createPaymentService({
    * old page is given up when nobody has paid there. Money that still comes
    * there is found by the job, and goes back.
    */
-  async function leaveOtherCompany(userId, bookingId, provider) {
+  async function leaveOtherCompany(userId, target, provider) {
     const open = await paymentRepository.findOpenElsewhere(prisma, {
+      ...target,
       userId,
-      bookingId,
       provider,
     });
     if (!open) {
@@ -302,16 +259,23 @@ function createPaymentService({
    * @param {string} choice.idempotencyKey a new one for every try, made by the website
    * @param {import('@prisma/client').PaymentProvider} choice.provider
    * @param {string} choice.ip of the user, only passed on to the company
+   * @param {number | null} [upgradeId] to pay for a change to a seat, and not for the ticket
    * @returns {Promise<string>} the address of the payment page
    * @throws {NotFoundError | ConflictError | PaymentNotStartedError | ValidationError}
    */
-  async function start(userId, bookingId, { idempotencyKey, provider, ip }) {
+  async function start(
+    userId,
+    bookingId,
+    { idempotencyKey, provider, ip },
+    upgradeId = null,
+  ) {
+    const target = { bookingId, upgradeId };
     if (!gateways[provider]) {
       throw new ValidationError({ provider: 'is not available' });
     }
     const answered = await paymentRepository.findByKey(prisma, {
+      ...target,
       userId,
-      bookingId,
       idempotencyKey,
     });
     if (answered) {
@@ -322,31 +286,43 @@ function createPaymentService({
     if (
       listProviders().unavailable.includes(provider) &&
       !(await paymentRepository.hasOpenPage(prisma, {
+        ...target,
         userId,
-        bookingId,
         provider,
       }))
     ) {
       throw new PaymentNotStartedError(gateways[provider].name);
     }
-    await leaveOtherCompany(userId, bookingId, provider);
+    await leaveOtherCompany(userId, target, provider);
 
-    const { payment, startedBooking } = await savePayment(userId, bookingId, {
+    const { payment, expiresAt } = await savePayment(userId, target, {
       idempotencyKey,
       provider,
     });
-    if (!startedBooking) {
+    if (!expiresAt) {
       return waitForPage(payment);
     }
-    events.emit('hold.saved', startedBooking);
-    return openPage(payment, startedBooking, ip);
+    if (!upgradeId) {
+      const { tripId } = await bookingRepository.findTripId(prisma, bookingId);
+      events.emit('hold.saved', { tripId, expiresAt });
+    }
+    return openPage(payment, expiresAt, ip);
   }
 
-  /** The user can try again. After the end, the job ends the booking. */
-  async function holdAgain(tx, booking) {
-    if (booking.status === 'PENDING_PAYMENT' && booking.expiresAt > now()) {
-      await bookingLifecycle.transition(tx, booking, 'HELD');
+  /**
+   * The passenger pays for the seat that is held for the change (BR-22).
+   *
+   * @param {number} userId
+   * @param {number} bookingId
+   * @param {object} choice like in start()
+   */
+  async function startForUpgrade(userId, bookingId, choice) {
+    const upgrade = await upgradeRepository.findNewest(prisma, bookingId);
+    if (!upgrade) {
+      throw new NotFoundError('No seat is held for this ticket.');
     }
+    // start() checks the owner, and if the seat is still held.
+    return start(userId, bookingId, choice, upgrade.id);
   }
 
   /**
@@ -356,7 +332,7 @@ function createPaymentService({
    * @param {'FAILED' | 'CANCELLED' | 'NOT_STARTED'} status
    */
   function endWithoutMoney(payment, status) {
-    return withLock(payment, async (tx, booking, fresh) => {
+    return withLock(payment, async (tx, item, fresh) => {
       if (fresh.status !== 'PENDING') {
         return;
       }
@@ -364,38 +340,30 @@ function createPaymentService({
         status,
         finishedAt: now(),
       });
-      await holdAgain(tx, booking);
+      await payables.of(payment).letTryAgain(tx, item);
     });
   }
 
-  /** @throws {SeatsGoneError} when the time was over, and the seats are gone */
-  async function confirm(tx, booking) {
-    if (booking.status === 'HELD') {
-      // The payment service said "failed" first, and "paid" later.
-      await bookingLifecycle.transition(tx, booking, 'PENDING_PAYMENT');
-      booking = { ...booking, status: 'PENDING_PAYMENT' };
-    }
-    await bookingLifecycle.transition(tx, booking, 'CONFIRMED');
-  }
-
   /**
-   * The money is here. It pays for the booking, or it goes back.
+   * The money is here. It pays for the ticket or the seat, or it goes back.
    *
    * @param {Payment} payment
    * @param {string} valId
-   * @param {import('@prisma/client').RefundReason} [refundReason] when we already know that it cannot pay for the booking
+   * @param {import('@prisma/client').RefundReason} [refundReason] when we already know that it cannot pay for it
+   * @returns {Promise<boolean>} true only for the one message that has paid for it
    */
   function takeMoney(payment, valId, refundReason) {
-    return withLock(payment, async (tx, booking, fresh) => {
+    return withLock(payment, async (tx, item, fresh) => {
       if (hasMoney(fresh)) {
-        return;
+        return false;
       }
-      const trip = await tripRepository.lockTrip(tx, booking.tripId);
-      const reason = getRefundReason(booking, trip) ?? refundReason;
+      const payable = payables.of(payment);
+      const trip = await tripRepository.lockTrip(tx, item.booking.tripId);
+      const reason = payable.getRefundReason(item, trip) ?? refundReason;
       const finishedAt = now();
 
       if (!reason) {
-        await confirm(tx, booking);
+        await payable.confirm(tx, item);
       }
       await paymentRepository.updatePayment(tx, payment.id, {
         status: reason ? 'REFUNDED' : 'PAID',
@@ -409,8 +377,10 @@ function createPaymentService({
           amountPaisa: payment.amountPaisa,
           createdAt: finishedAt,
         });
-        await holdAgain(tx, booking);
+        await payable.letTryAgain(tx, item);
       }
+
+      return !reason;
     });
   }
 
@@ -419,8 +389,13 @@ function createPaymentService({
    * @param {{ valId: string, isRisky?: boolean }} result
    */
   async function takeMoneyOrRefund(payment, { valId, isRisky }) {
+    let isPaid = false;
     try {
-      await takeMoney(payment, valId, isRisky ? 'RISKY_PAYMENT' : undefined);
+      isPaid = await takeMoney(
+        payment,
+        valId,
+        isRisky ? 'RISKY_PAYMENT' : undefined,
+      );
     } catch (error) {
       if (!(error instanceof SeatsGoneError)) {
         throw error;
@@ -433,6 +408,9 @@ function createPaymentService({
       payment.bookingId,
     );
     events.emit('seats.changed', { tripId });
+    if (isPaid) {
+      await payables.of(payment).afterPaid(payment.bookingId);
+    }
   }
 
   /**
@@ -499,7 +477,7 @@ function createPaymentService({
    *
    * @param {string} tranId
    * @param {boolean} hasGivenUp the user comes from "failed" or "cancelled". We believe it only when nobody has tried to pay. Money that comes later still counts.
-   * @returns {Promise<number | null>} the booking
+   * @returns {Promise<string | null>} the page that shows the result
    */
   async function finishReturn(tranId, hasGivenUp) {
     const payment = await paymentRepository.findByTranId(prisma, tranId);
@@ -517,7 +495,7 @@ function createPaymentService({
         console.error(`Payment ${tranId} was not checked:`, toLog(error));
       }
     }
-    return payment.bookingId;
+    return `${payables.of(payment).getPage(payment.bookingId)}?payment=return`;
   }
 
   /** @param {Payment} payment */
@@ -530,9 +508,9 @@ function createPaymentService({
     const status = await settle(payment.tranId);
     const isOld = now() - payment.createdAt >= PAYMENT_CHECK_HOURS * HOUR_MS;
 
+    const { expiresAt } = payment.upgrade ?? payment.booking;
     // Nobody has tried to pay, and the time is over.
-    const isLeft =
-      status === 'NOT_TRIED' && getClosingTime(payment.booking) <= now();
+    const isLeft = status === 'NOT_TRIED' && getClosingTime(expiresAt) <= now();
 
     if (isLeft || (status === 'PENDING' && isOld)) {
       await endWithoutMoney(payment, 'CANCELLED');
@@ -570,6 +548,7 @@ function createPaymentService({
     receiveMessage,
     settle,
     start,
+    startForUpgrade,
   };
 }
 

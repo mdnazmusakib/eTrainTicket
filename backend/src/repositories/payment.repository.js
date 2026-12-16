@@ -6,12 +6,12 @@
 
 /**
  * @param {Db} db
- * @param {{ userId: number, bookingId: number, idempotencyKey: string }} search
+ * @param {{ userId: number, bookingId: number, upgradeId: number | null, idempotencyKey: string }} search
  * @returns {Promise<Payment | null>} null also for the booking of another user
  */
-function findByKey(db, { userId, bookingId, idempotencyKey }) {
+function findByKey(db, { userId, bookingId, upgradeId, idempotencyKey }) {
   return db.payment.findFirst({
-    where: { bookingId, idempotencyKey, booking: { userId } },
+    where: { bookingId, upgradeId, idempotencyKey, booking: { userId } },
   });
 }
 
@@ -20,25 +20,26 @@ function findByKey(db, { userId, bookingId, idempotencyKey }) {
  * key, or the user can still pay it.
  *
  * @param {Tx} tx
- * @param {number} bookingId
+ * @param {{ bookingId: number, upgradeId: number | null }} target
  * @param {string} idempotencyKey
  * @returns {Promise<Payment | null>}
  */
-function findReusable(tx, bookingId, idempotencyKey) {
+function findReusable(tx, target, idempotencyKey) {
   return tx.payment.findFirst({
-    where: { bookingId, OR: [{ idempotencyKey }, { status: 'PENDING' }] },
+    where: { ...target, OR: [{ idempotencyKey }, { status: 'PENDING' }] },
   });
 }
 
 /**
  * @param {Db} db
- * @param {{ userId: number, bookingId: number, provider: import('@prisma/client').PaymentProvider }} search
+ * @param {{ userId: number, bookingId: number, upgradeId: number | null, provider: import('@prisma/client').PaymentProvider }} search
  * @returns {Promise<Payment | null>} a payment without a result at another company
  */
-function findOpenElsewhere(db, { userId, bookingId, provider }) {
+function findOpenElsewhere(db, { userId, bookingId, upgradeId, provider }) {
   return db.payment.findFirst({
     where: {
       bookingId,
+      upgradeId,
       booking: { userId },
       status: 'PENDING',
       provider: { not: provider },
@@ -48,13 +49,14 @@ function findOpenElsewhere(db, { userId, bookingId, provider }) {
 
 /**
  * @param {Db} db
- * @param {{ userId: number, bookingId: number, provider: import('@prisma/client').PaymentProvider }} search
+ * @param {{ userId: number, bookingId: number, upgradeId: number | null, provider: import('@prisma/client').PaymentProvider }} search
  * @returns {Promise<boolean>} can the user go back to an open page of this company?
  */
-async function hasOpenPage(db, { userId, bookingId, provider }) {
+async function hasOpenPage(db, { userId, bookingId, upgradeId, provider }) {
   const count = await db.payment.count({
     where: {
       bookingId,
+      upgradeId,
       booking: { userId },
       status: 'PENDING',
       provider,
@@ -80,7 +82,7 @@ function findByTranId(db, tranId) {
  *
  * @param {Db} db
  * @param {{ createdUntil: Date, endedAfter: Date }} times
- * @returns {Promise<(Payment & { booking: { expiresAt: Date } })[]>} the oldest first
+ * @returns {Promise<(Payment & { booking: { expiresAt: Date }, upgrade: { expiresAt: Date } | null })[]>} the oldest first
  */
 function findToCheck(db, { createdUntil, endedAfter }) {
   return db.payment.findMany({
@@ -94,7 +96,10 @@ function findToCheck(db, { createdUntil, endedAfter }) {
         },
       ],
     },
-    include: { booking: { select: { expiresAt: true } } },
+    include: {
+      booking: { select: { expiresAt: true } },
+      upgrade: { select: { expiresAt: true } },
+    },
     orderBy: { createdAt: 'asc' },
   });
 }
@@ -134,7 +139,7 @@ async function sumPrice(db, bookingId) {
 
 /**
  * @param {Tx} tx
- * @param {Pick<Payment, 'bookingId' | 'idempotencyKey' | 'provider' | 'tranId' | 'amountPaisa' | 'createdAt'>} data
+ * @param {Pick<Payment, 'bookingId' | 'upgradeId' | 'idempotencyKey' | 'provider' | 'tranId' | 'amountPaisa' | 'createdAt'>} data
  */
 function insertPayment(tx, data) {
   return tx.payment.create({ data });
@@ -150,13 +155,16 @@ function updatePayment(db, id, data) {
 }
 
 /**
- * The payment that has paid for a ticket. There is never more than one.
+ * The payment that has paid for a ticket, not the one for a change to a seat. There is
+ * never more than one.
  *
  * @param {Db} db
  * @param {number} bookingId
  */
 function findPaid(db, bookingId) {
-  return db.payment.findFirstOrThrow({ where: { bookingId, status: 'PAID' } });
+  return db.payment.findFirstOrThrow({
+    where: { bookingId, upgradeId: null, status: 'PAID' },
+  });
 }
 
 module.exports = {

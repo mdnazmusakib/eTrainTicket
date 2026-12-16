@@ -4,12 +4,14 @@
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
  * @param {ReturnType<import('../services/refund.service').createRefundService>} services.refundService
+ * @param {ReturnType<import('../services/seatUpgrade.service').createSeatUpgradeService>} services.seatUpgradeService
  */
 function createBookingController({
   bookingService,
   feedbackService,
   paymentService,
   refundService,
+  seatUpgradeService,
 }) {
   return {
     async hold(req, res) {
@@ -55,6 +57,36 @@ function createBookingController({
       const id = Number(req.params.id);
       const booking = await bookingService.release(req.user.id, id);
       res.status(200).json({ booking });
+    },
+
+    async getUpgrade(req, res) {
+      const id = Number(req.params.id);
+      const upgrade = await seatUpgradeService.getOffer(req.user.id, id);
+      res.status(200).json({ upgrade });
+    },
+
+    async holdUpgrade(req, res) {
+      const id = Number(req.params.id);
+      await seatUpgradeService.hold(req.user.id, id);
+      const upgrade = await seatUpgradeService.getOffer(req.user.id, id);
+      res.status(201).json({ upgrade });
+    },
+
+    async releaseUpgrade(req, res) {
+      const id = Number(req.params.id);
+      await seatUpgradeService.release(req.user.id, id);
+      const upgrade = await seatUpgradeService.getOffer(req.user.id, id);
+      res.status(200).json({ upgrade });
+    },
+
+    async payUpgrade(req, res) {
+      const id = Number(req.params.id);
+      const paymentUrl = await paymentService.startForUpgrade(req.user.id, id, {
+        idempotencyKey: req.get('Idempotency-Key'),
+        provider: req.body.provider,
+        ip: req.ip,
+      });
+      res.status(201).json({ paymentUrl });
     },
 
     async requestCancelCode(req, res) {

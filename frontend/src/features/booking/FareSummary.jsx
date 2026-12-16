@@ -8,12 +8,14 @@ import { countTickets, formatFare } from './bookingText';
  * @param {{ farePaisa: number, serviceChargePaisa: number }[]} props.seats
  * @param {number} props.totalPaisa
  * @param {boolean} [props.isStanding]
+ * @param {number} [props.upgradePaisa] - for the change from standing to a seat
  * @param {string} [props.note] - what the user must know before the payment
  */
 export default function FareSummary({
   seats,
   totalPaisa,
   isStanding = false,
+  upgradePaisa = 0,
   note,
 }) {
   const servicePaisa = seats.reduce(
@@ -23,9 +25,13 @@ export default function FareSummary({
   const rows = [
     [
       `Fare for ${countTickets(seats.length, isStanding)}`,
-      formatFare(totalPaisa - servicePaisa),
+      formatFare(totalPaisa - servicePaisa - upgradePaisa),
     ],
     ['Service charge', formatFare(servicePaisa)],
+    // Paid on the train (BR-22).
+    ...(upgradePaisa > 0
+      ? [['Change to a seat', formatFare(upgradePaisa)]]
+      : []),
   ];
 
   return (

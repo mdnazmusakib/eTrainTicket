@@ -27,15 +27,12 @@ function createPaymentRoutes({ paymentService }) {
   // makes a normal GET of it, so a reload does not ask "send the form again?".
   router.all('/:tranId/return/:result', async (req, res) => {
     const { tranId, result } = req.params;
-    const bookingId = await paymentService.finishReturn(
+    const page = await paymentService.finishReturn(
       tranId,
       GAVE_UP.includes(result),
     );
 
-    res.redirect(
-      303,
-      bookingId ? `/bookings/${bookingId}?payment=return` : '/bookings',
-    );
+    res.redirect(303, page ?? '/bookings');
   });
 
   // The server of the payment company sends a message (IPN). After an error, it

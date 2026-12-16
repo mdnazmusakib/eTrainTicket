@@ -9,6 +9,9 @@ const { createSeatSale } = require('../../src/services/seatSale.service');
 const {
   createBookingLifecycle,
 } = require('../../src/services/bookingLifecycle.service');
+const {
+  createSeatUpgradeService,
+} = require('../../src/services/seatUpgrade.service');
 const { createPaymentService } = require('../../src/services/payment.service');
 const {
   IN_SIX_DAYS,
@@ -59,6 +62,11 @@ describe('rules of the booking tables', () => {
     const paymentService = createPaymentService({
       prisma: client,
       bookingLifecycle,
+      seatUpgradeService: createSeatUpgradeService({
+        prisma: client,
+        events,
+        now,
+      }),
       gateways: { TEST: createTestGateway({ now, isProduction: false }) },
       events,
       now,
@@ -138,6 +146,28 @@ describe('rules of the booking tables', () => {
       await expect(
         prisma.dailyTicketCount.create({ data: { ...day, count: 5 } }),
       ).rejects.toThrow('DailyTicketCount_count_check');
+    });
+
+    it('two seats for one standing ticket (BR-22)', async () => {
+      const { id } = await createServices().hold(users[0].id, holdInput([1]));
+      const insert = (seatNumber, change) =>
+        prisma.seatUpgrade.create({
+          data: {
+            bookingId: id,
+            coachId: trip.coaches[0].id,
+            seatNumber,
+            fromStopIndex: 1,
+            status: 'HELD',
+            pricePaisa: 5_000,
+            createdAt: currentTime,
+            expiresAt: currentTime,
+            ...change,
+          },
+        });
+      await insert(1, { status: 'EXPIRED', endedAt: currentTime });
+      await insert(2, { status: 'DONE', endedAt: currentTime });
+
+      await expect(insert(3)).rejects.toMatchObject({ code: 'P2002' });
     });
 
     it('more seats than the quota of a station (R7.8)', async () => {

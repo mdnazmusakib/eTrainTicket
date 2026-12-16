@@ -50,6 +50,20 @@ async function payRefunds(request, email) {
   });
 }
 
+/**
+ * These standing passengers are on the train 899 now. It left Chattogram half an hour
+ * ago, and the next stop is Feni.
+ */
+async function startTrain(request, people) {
+  const emails = people.map(({ email }) => email).join(',');
+  const response = await request.post(
+    'http://127.0.0.1:3100/test/start-train',
+    { params: { emails } },
+  );
+
+  expect(response.status()).toBe(204);
+}
+
 async function readCode(request, email) {
   const { text } = await readLastMail(request, email);
 
@@ -149,5 +163,6 @@ module.exports = {
   readLastMail,
   register,
   registerAndVerify,
+  startTrain,
   verifyEmail,
 };

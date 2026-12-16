@@ -178,7 +178,8 @@ async function countSeatsByClass(db, tripIds) {
  */
 async function lockTrip(tx, id) {
   const [trip] = await tx.$queryRaw`
-    SELECT "cancelledAt", "removedAt" FROM "Trip" WHERE id = ${id} FOR SHARE`;
+    SELECT "cancelledAt", "removedAt"
+    FROM "Trip" WHERE id = ${id} FOR SHARE`;
 
   return {
     isCancelled: trip.cancelledAt !== null,
@@ -224,6 +225,24 @@ async function markCancelled(db, id, data) {
 }
 
 /**
+ * Finds the trips that leave their first station in a period.
+ *
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {{ from: Date, until: Date }} period
+ */
+function findTripsByDeparture(db, { from, until }) {
+  return db.trip.findMany({
+    where: {
+      departureAt: { gte: from, lte: until },
+      cancelledAt: null,
+      removedAt: null,
+    },
+    orderBy: [{ departureAt: 'asc' }, { id: 'asc' }],
+    select: TRIP_WITH_STOPS,
+  });
+}
+
+/**
  * Finds one trip for the admin.
  *
  * @param {import('@prisma/client').PrismaClient} db
@@ -258,6 +277,7 @@ module.exports = {
   findCancelledIds,
   findTripForAdmin,
   findTripWithCoaches,
+  findTripsByDeparture,
   findTripsWithStops,
   insertCoaches,
   insertNewTrips,

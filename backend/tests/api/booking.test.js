@@ -107,6 +107,9 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         payment: null,
         paymentProvider: null,
         refunds: [],
+        // Only a passenger who stands on the train can get a seat there.
+        canUpgrade: false,
+        upgradePaisa: 0,
         trip: {
           id: tomorrow.tripId,
           train: {

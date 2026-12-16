@@ -399,3 +399,18 @@ Full explanation: [docs/learn/32-password-eye/explanation.md](learn/32-password-
 - **A button in a form sends the form,** if it does not say `type="button"`
 - **An icon has no words:** `aria-label` gives the button a name for screen readers
 - **One component for all forms:** the state "shown or hidden" lives in the field, not in each page
+
+## Task 33 (2026-12-17): TTE pages and the change to a seat (P8 part 5)
+
+Full explanation: [docs/learn/33-tte-and-upgrades/explanation.md](learn/33-tte-and-upgrades/explanation.md)
+
+- **Calculate, do not save:** the timetable and the clock already say where a train is. A saved position must be moved by somebody, and can be wrong
+- **Idempotent job:** it runs every minute, but the key (one row for each booking) lets each message go out only once, also with two servers
+- **Day offset:** a stop at 00:30 on the next day is "30 minutes, day 1". Forget the day, and the night trains are wrong
+- **Say what you have chosen:** the TTE sends the seat, and the server checks it again after the lock
+- **Look again after the lock:** the second person waits, and then asks again which seat is free
+- **Locks always in the same order:** otherwise two requests can wait for each other forever (deadlock)
+- **Strategy pattern:** one difficult way (the money) and small steps that can be changed (ticket or 50 taka)
+- **Partial unique index:** a unique rule for some rows only. Many old tries, but one that counts
+- **Do not save what you can ask:** a saved "free seat" gets old. A question to the database is always true
+- **Ask before a step that nobody can undo:** the first click asks, the second one does it

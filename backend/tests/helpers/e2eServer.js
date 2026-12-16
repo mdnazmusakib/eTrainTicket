@@ -7,6 +7,7 @@ const {
   REFUND_PAYOUT_MINUTES,
 } = require('../../src/config/business');
 const { loadEnv } = require('../../src/config/loadEnv');
+const { toMoment, toServiceDate } = require('../../src/domain/serviceDate');
 const { createServices } = require('../../src/container');
 const { startHoldTimers } = require('../../src/realtime/holdTimers');
 const { startSeatUpdates } = require('../../src/realtime/seatUpdates');
@@ -34,6 +35,10 @@ const ADMIN = {
   nid: '1000000000',
   password: 'only-for-browser-tests',
 };
+
+const DAY_MINUTES = 24 * 60;
+/** No real train has this number. */
+const RUNNING_TRAIN = 899;
 
 /**
  * No limits here: all browser tests come from one IP address, so they would
@@ -75,6 +80,104 @@ async function startE2eServer() {
       where: { type: 'FEEDBACK_REQUEST', booking: bookings },
       data: { sendAfter: new Date() },
     });
+    res.sendStatus(204);
+  });
+  /**
+   * A browser test cannot wait until tomorrow. So there is a new train with the same
+   * route that left half an hour ago, and these standing passengers change to it. The
+   * trains of the other tests stay as they are.
+   */
+  app.post('/test/start-train', async (req, res) => {
+    const bookings = await prisma.booking.findMany({
+      where: {
+        user: { email: { in: req.query.emails.split(',') } },
+        status: 'CONFIRMED',
+      },
+      include: {
+        trip: {
+          include: { train: { include: { stops: true } }, coaches: true },
+        },
+      },
+    });
+    const { train, coaches } = bookings[0].trip;
+    const left = new Date(Date.now() - 30 * 60_000);
+    const serviceDate = toServiceDate(left);
+    const startMin = Math.floor((left - toMoment(serviceDate, 0)) / 60_000);
+    const firstMin = train.stops.find(
+      ({ stopIndex }) => stopIndex === 0,
+    ).departMin;
+    /** The same time after the start, as minutes of a day and a day offset. */
+    const shift = (minutes, dayOffset) => {
+      if (minutes === null) {
+        return [null, null];
+      }
+      const moved = minutes + dayOffset * DAY_MINUTES - firstMin + startMin;
+      return [moved % DAY_MINUTES, Math.floor(moved / DAY_MINUTES)];
+    };
+    const { id: trainId } = await prisma.train.create({
+      data: {
+        number: RUNNING_TRAIN,
+        nameEn: 'Running Express',
+        nameBn: train.nameBn,
+        isNightComputed: false,
+        stops: {
+          create: train.stops.map(({ stopIndex, stationId, km, ...times }) => {
+            const [arriveMin, arriveDayOffset] = shift(
+              times.arriveMin,
+              times.arriveDayOffset,
+            );
+            const [departMin, departDayOffset] = shift(
+              times.departMin,
+              times.departDayOffset,
+            );
+            return {
+              stopIndex,
+              stationId,
+              km,
+              arriveMin,
+              arriveDayOffset,
+              departMin,
+              departDayOffset,
+            };
+          }),
+        },
+      },
+    });
+    const trip = await prisma.trip.create({
+      data: {
+        trainId,
+        serviceDate,
+        departureAt: toMoment(serviceDate, startMin),
+        coaches: {
+          create: coaches.map(({ classCode, code, position, seatCount }) => ({
+            classCode,
+            code,
+            position,
+            seatCount,
+          })),
+        },
+      },
+      include: { coaches: true },
+    });
+    for (const { id, fromStopIndex, toStopIndex } of bookings) {
+      const { id: coachId } = trip.coaches.find(
+        ({ classCode }) => classCode === 'SHOVAN',
+      );
+      await prisma.booking.update({
+        where: { id },
+        data: {
+          tripId: trip.id,
+          seats: { updateMany: { where: {}, data: { coachId } } },
+        },
+      });
+      for (let i = fromStopIndex; i < toStopIndex; i += 1) {
+        await prisma.standingCount.upsert({
+          where: { coachId_segmentIndex: { coachId, segmentIndex: i } },
+          create: { coachId, segmentIndex: i, used: 1 },
+          update: { used: { increment: 1 } },
+        });
+      }
+    }
     res.sendStatus(204);
   });
   /** No test waits 10 minutes: the refunds of this user are paid back now. */

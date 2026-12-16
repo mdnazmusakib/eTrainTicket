@@ -126,7 +126,7 @@ Database    commits all or nothing
 
 - **`app.js` vs `server.js`.** `app.js` only builds the Express app, so Supertest can test it without opening a port. `server.js` starts listening, attaches Socket.IO and starts cron jobs.
 - **Composition root (`container.js`).** Services are created by factory functions that receive what they need, for example `createBookingService({ prisma, seatLock, bookingLifecycle, events, now })`. `createServices()` in `container.js` builds and connects all of them. `createApp(services)` adds only HTTP. So the API, the live updates and the jobs use the same services (AD-44), and tests pass another clock or mailer. This is plain Dependency Inversion without any library (AD-03).
-- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_EXTRA_MINUTES = 2`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, upgrade offer 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
+- **Config.** `config/env.js` validates `process.env` with Zod at startup and stops the app if something is missing (fail fast). Business constants (`RATE_PER_KM`, `DEFAULT_COACH_COUNTS`, `HOLD_MINUTES = 8`, `PAYMENT_EXTRA_MINUTES = 2`, `QUOTA_CUTOFF = 0.65`, `SERVICE_CHARGE_PAISA = 2000`, standing limit 5, seat change 50 taka and 5 min) live in `config/business.js`, copied exactly from BUSINESS_RULES.md, each with its BR number in a comment.
 - **Validation.** Every request body, query and params object is checked by a Zod schema in `validate()` middleware before the controller runs. Services may re-check business conditions (for example "from stop is before to stop on this train").
 - **Jobs (node-cron, BR-37).** Each job is a tiny file that calls one service method, so the same logic is tested without cron:
 
@@ -135,13 +135,13 @@ Database    commits all or nothing
 | expire holds | every minute | `bookingLifecycle.expireOverdue()` |
 | poll pending payments | every minute | `paymentService.checkOpenPayments()` (R10.5) |
 | send emails | every minute | `emailOutbox.sendDue()` (R11) |
-| expire upgrade offers | every minute | `upgradeService.expireOffers()` |
+| end seat changes that nobody has paid | every minute | `seatUpgradeService.expireOverdue()` (R8.6) |
 | generate trips | daily 03:00 Asia/Dhaka, and at every server start | `generateTrips(prisma, now)` (BR-13) |
 | cancel the bookings of cancelled trips | every minute | `tripCancellationService.cancelBookings()` (R22.11) |
 | pay refunds back (simulated) | every minute | `refundService.payDue()` (BR-41) |
 
   Built (`src/jobs/index.js`): expire holds and generate trips (P4), ask for open payments (P5), send emails (P6), cancel the bookings of cancelled trips and pay refunds back (P7). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
-- **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11). The room `user:<userId>` comes with the upgrade offers (P8).
+- **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11).
 - **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
 
 ## 6. Frontend architecture
@@ -192,7 +192,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + holiday trains of the organizer (BR-10, BR-16). **CHECK: `isSpecial` exactly for the numbers 901 to 999** |
 | | `HolidayTrain`, `HolidayTrainCoach` | `trainId` PK, `firstDate`, `lastDate`, `createdAt`, `removedAt` / `trainId`, `classCode`, `count` | the period and the coaches of a holiday train (R2.3, AD-77). **CHECK: the period is in the right order, 1 to 21 coaches of a class** |
 | | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
-| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `specialOccasion`, `cancelledAt`, `cancelReason`, `cancelledById`, `removedAt`, `currentStopIndex` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. CHECK: a reason exactly when cancelled. `specialOccasion` = a trip of a holiday train; only these can have `removedAt` (AD-79). Built: all but `currentStopIndex` (AD-20) |
+| Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `specialOccasion`, `cancelledAt`, `cancelReason`, `cancelledById`, `removedAt` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. CHECK: a reason exactly when cancelled. `specialOccasion` = a trip of a holiday train; only these can have `removedAt` (AD-79). Where the train is now is not saved: the timetable says it (AD-93) |
 | | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`..., `XTRA-KA`), `position`, `planId`, `removedAt`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`) **of the coaches that are not removed** (partial unique indexes). `planId` not null = XTRA coach (AD-72, AD-73) |
 | | `ExtraCoachPlan` | `trainId`, `classCode`, `coachCount`, `firstDate`, `lastDate`, `createdAt`, `removedAt` | XTRA coaches of a train for a period (R25.1, AD-72). **CHECK: 1 to 5 coaches, at most 30 days** |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
@@ -205,12 +205,13 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `QuotaAllocation` | `tripId`, `class`, `isExtra`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `isExtra`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
 | | `StandingCount` | `coachId`, `segmentIndex`, `used` | PK (`coachId`, `segmentIndex`), **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
 | | `StandingPassenger` | `tripId`, `nid` (person key) | **PK (`tripId`, `nid`)**: one standing ticket for each person on a trip (BR-21) |
-| Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
+| Money | `Payment` | `bookingId`, `upgradeId` (null = for the ticket), `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking, and one per change to a seat** (partial unique indexes) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa`, `deductionPaisa`, `status` (PENDING or PAID), `paidAt` | BR-11, BR-41. **CHECK: the refund is above 0, the deduction is not below 0, and PAID always has a `paidAt`** |
-| Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
+| Messages | `EmailOutbox` | `bookingId`, `type`, `stopIndex`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4). `stopIndex` is 0, but for `SEAT_FREE` it is the stop from where the seat was free |
+| | `SeatNotice` | `bookingId`, `stopIndex`, `createdAt` | key `bookingId` = one message "a seat is free" for each journey (AD-95). `stopIndex` = from where the seat was free |
 | | `EmailLog` | `userId`, `toEmail`, `subject`, `text`, `status` (SENT or FAILED), `createdAt` | what was really sent, for the page `/email` (AD-64). Codes are hidden in `text`. Index (`userId`, `id`) |
 | | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
-| | `UpgradeOffer` | `tripId`, `coachId`, `seatNumber`, `fromSegment`, `toSegment`, `expiresAt`, `status`, `acceptedBy` | BR-22 |
+| | `SeatUpgrade` | `bookingId`, `coachId`, `seatNumber`, `fromStopIndex`, `status` (HELD, DONE, EXPIRED, RELEASED), `pricePaisa`, `createdAt`, `expiresAt`, `endedAt`, `doneById` (the TTE, only for cash) | BR-22. **One HELD or DONE row per booking** (partial unique index). CHECK: `endedAt` exactly when it is over |
 | Feedback | `Feedback` | `bookingId` unique, `stars` (CHECK 1..5 or null), `review`, `complaint`, `createdAt` | ratings final (BR-27); **CHECK: not everything empty**, texts at most 1,000 letters. No `trainId`: the booking knows its train |
 | | `TrainRating` | `trainId` PK, `starsSum`, `ratingCount` | updated in the same transaction as the feedback (AD-61); **CHECK: the sum is 1 to 5 times the count** |
 | Helpers | `RecentSearch` | `userId`, from, to, class, date | last 5 (BR-35) |
@@ -277,7 +278,7 @@ This is the heart of the system. It has to survive two people clicking the same 
 
   Why delete instead of keeping a status column on the row? Because then a **plain** unique constraint is enough. With a status column we would need a "partial" unique index (only for active rows), which Prisma's schema cannot express and which is harder to explain. (AD-06)
 
-### 8.2 The five guards (what stops what)
+### 8.2 The six guards (what stops what)
 
 | Risk | Guard in the database | How it fails | R / BR |
 |---|---|---|---|
@@ -286,6 +287,7 @@ This is the heart of the system. It has to survive two people clicking the same 
 | Last seat of a station quota sold twice | `QuotaAllocation` CHECK `used <= total`, changed in the same way | no row changed → 409 `QUOTA_FULL` | R7.8 |
 | 6th standing passenger in a coach segment | `StandingCount` CHECK `used <= 5`, one `INSERT ... ON CONFLICT DO UPDATE ... WHERE used < 5` over all the passenger's segments | fewer rows changed than segments → 409 `STANDING_FULL` | BR-21, R12.3 |
 | Two standing tickets for one person on a trip | PRIMARY KEY of `StandingPassenger` | no row added → 409 `STANDING_TWICE` | BR-21 |
+| One passenger changes to a seat twice (online and cash) | unique `SeatUpgrade` (`bookingId`) of the HELD and DONE rows | the lock on the booking answers 409 `PAYING_ONLINE` or `HAS_SEAT`; the index is the last guard | BR-22, R8.6 |
 
 Why counters with CHECK constraints for the three limits? Two parallel requests for **different seats** never collide on the seat unique constraint, so the "count" rules need their own guard. An atomic `UPDATE count = count + n` makes the second request wait for the first one's row lock, then it sees the new value, and the CHECK refuses anything above the limit. The database itself says "no", so even a bug in our code cannot sell a 5th ticket. (AD-07)
 
@@ -376,10 +378,15 @@ The passenger is never charged without a seat. The database allows only one `PAI
 - **API:** `POST /api/bookings/standing` and `POST /api/counter/sales/standing`. The search and the seat map have the field `standing` with `phase`, `farePaisa` and `freePlaces`, or null.
 - Late money (BR-15) gets the place in the same coach again, or everything goes back.
 
-**Still the old plan, for P8 part 5.** The rules changed on 2026-12-15: the upgrade costs 50 taka, and only while the train is running (BUSINESS_RULES.md, section 4). This part is updated when part 5 is planned.
+**Built in P8 part 5 (2026-12-17): the change from standing to a seat**
 
-- The TTE presses "train arrived at stop k" (CLAUDE.md section 10). The service updates `Trip.currentStopIndex`, finds SHOVAN seats with no reservation from segment `k` onward, and creates one `UpgradeOffer` per vacant seat for the standing passengers whose remaining journey fits. Upgrades stay in SHOVAN because class upgrades are out of scope (BR-07).
-- The offer goes to all those passengers at once (in-app notification + simulated SMS, 5 minutes). **First accept wins:** accepting locks the offer row; if it is still OPEN, the service inserts reservations for the remaining segments (the unique constraint guards the seat), reduces `StandingCount`, and updates the `BookingSeat`. The second person to accept sees "offer already taken". Free of charge (U3); the daily count does not change (still one ticket).
+- **Where the train is:** `getTrainPosition()` in `domain/trainPosition.js` calculates it from the stop times in the database, with the day offsets, in Dhaka time. It gives the current stop, the next stop, and `seatsFrom`: the first stop from which a seat can be given away. Nobody presses a button, and nothing is saved (AD-93). The pages of the TTE ask again every 20 seconds.
+- **A free seat** is asked for when it is needed (`findFreeSeats`): SHOVAN, no XTRA coach, free from `seatsFrom` to the destination, own coach first. No offer is saved, so no offer can be old (AD-89). Online, the system takes the first one. The TTE chooses one, and the choice is checked again after the locks (AD-94).
+- **Online:** the first click holds the seat for 5 minutes (`SeatUpgrade` HELD and rows in `SeatReservation`), then the passenger pays 50 taka. **Cash:** the TTE does both in one transaction.
+- **Guards:** the key of `SeatReservation` for the seat, and `SeatUpgrade_one_active_key` for the passenger: never online and cash together. `lockCoaches` lets two people look one after the other.
+- **After the payment:** the same `Booking` and PNR. `isStanding` becomes false, the `BookingSeat` gets the seat, and the standing place is free for the rest of the route. It stays one ticket for the 4 per day. The email goes into the outbox in the transaction, and the SMS goes out after it.
+- **"A seat is free":** a job asks every minute (`seatNotice.service.js`). For each running train between two stops, it looks at the standing passengers who have not got the message yet. When a seat is free, it saves a `SeatNotice` and the email in one transaction, and then sends the SMS. It holds no seat (AD-95).
+- **Late money** gets the same seat if it is still free. If not, only the 50 taka go back, and the standing ticket stays.
 
 ### 8.8 Reading availability (no locks, never cached)
 
@@ -449,7 +456,7 @@ sequenceDiagram
 
 Three channels, one rule: **business code never calls Socket.IO, email or SMS directly.**
 
-1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `upgrade.offered`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie. Built in P4: `events/eventBus.js` with `seats.changed` and `hold.saved`.
+1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie. Built in P4: `events/eventBus.js` with `seats.changed` and `hold.saved`.
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
@@ -548,6 +555,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | **Factory** | 8 layouts with gaps for doors/washrooms must become exact seat grids and coach sets | `seatLayouts.buildCoachGrid(class)`, `coachComposition.buildCoaches(isNight)` | hand-written seat lists: 1,021 seats to type and check |
 | **Observer (event bus)** | booking code should not know about Socket.IO or notifications | `events/` | calling Socket.IO inside services: mixes concerns, breaks unit tests |
 | **Outbox (simple)** | emails must be sent once, never undo a booking, survive restarts, and one must wait exactly 1 hour | `EmailOutbox` + job | sending inside the request: lost on failure or restart, duplicates on retry |
+| **Strategy** | a payment is for a ticket or for the change to a seat. The way of the money is the same and difficult (second clicks, late money), only small steps are different | `services/payables.js`, used by `payment.service.js` | `if (upgradeId)` in every step: easy to forget one. Or a second payment service: two copies become different |
 | **Unit of Work (via Prisma)** | several repository writes must succeed or fail together | `prisma.$transaction(tx => ...)` with `tx` passed down | separate writes: half-finished bookings |
 
 ### Patterns we deliberately do **not** use (yet)
@@ -578,7 +586,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
-| AD-20 | Tables and columns are added with the feature that uses them. `Trip.currentStopIndex` does not exist yet (agreed by Sakib, 2026-12-14; list updated 2026-12-16) | 7.1, 7.7 |
+| AD-20 | Tables and columns are added with the feature that uses them. (agreed by Sakib, 2026-12-14). | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
 | AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
@@ -646,6 +654,14 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-85 | A standing ticket is a normal `Booking` with `isStanding` and an empty seat number. Alternative: an own table; but then payment, refund, emails and the ticket check need everything twice (2026-12-16) | 8.7 |
 | AD-86 | A sale of a standing ticket locks all SHOVAN coaches of the trip. So people are spread evenly, and nobody is refused while another coach has places. Alternative: no lock, and a new try in the next coach; faster with very many buyers, but more code (2026-12-16) | 8.7 |
 | AD-87 | "One for each person" is an own table with the key (trip, person). It has a row only while the ticket is active. Alternative: a unique index on `Booking`; but the NID of an online buyer is in `User`, and an index cannot read two tables (2026-12-16) | 8.7 |
+| AD-88 | **Replaced by AD-93.** "Arrived" was a button of the TTE (2026-12-17) | 8.7 |
+| AD-89 | A free seat is asked for at the moment when it is needed, and no table of offers exists. Alternative: save one offer for each seat; but then offers get old, and the same truth is in two places (2026-12-17) | 8.7 |
+| AD-90 | One payment service for tickets and for the change to a seat (Strategy, `payables.js`). Alternative: an own service for the 50 taka; but late money and second clicks need everything twice (2026-12-17) | 10, 16 |
+| AD-91 | `EmailOutbox` has the stop of "a seat is free", so a late email can be stopped when the train is further. It is not part of the key any more: the message comes once for each journey (Sakib, 2026-12-16) | 11 |
+| AD-92 | After an unpaid hold, the passenger waits 5 minutes before the next one. Without it, somebody could keep a seat for free the whole way. They can still pay the TTE. Confirmed by Sakib (2026-12-16) | 8.7 |
+| AD-93 | The timetable says where a train is, and it is calculated for each request (Sakib, 2026-12-16). Alternatives: a button of the TTE, but then it stands still when nobody presses; or a job that saves the stop every minute, but then the same truth is in two places and can be old. Cost: a late train is not known | 8.7 |
+| AD-94 | The TTE sends the seat that they have chosen, and the server checks it after the locks. The page shows free seats without a lock, so a seat can be gone: then the answer is 409, and the TTE chooses again. Alternative: lock the seat while the TTE looks; but then a closed page keeps a seat (2026-12-17) | 8.7 |
+| AD-95 | The message "a seat is free" has its own small table, and a row is saved before the SMS goes out. Alternative: only the email row; but a customer of the counter has no email, and would get the SMS every minute. When the server stops between the row and the SMS, one SMS is lost. This is better than sending it twice (2026-12-17) | 8.7, 11 |
 
 ## 18. Open points
 

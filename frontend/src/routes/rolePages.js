@@ -15,6 +15,8 @@ export const ROLE_PAGES = {
     { path: '/counter/refunds', title: 'Refunds' },
     { path: '/counter/sales', title: "Today's sales" },
   ],
-  // This portal comes in the last part of phase P8.
-  TTE: [{ path: '/tte', title: 'TTE portal' }],
+  TTE: [
+    { path: '/tte', title: 'TTE portal' },
+    { path: '/tte/cash', title: "Today's cash" },
+  ],
 };

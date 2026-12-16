@@ -162,7 +162,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-19 | Quota cutoff (R7.4) | 65% of route distance, stored in config. | Middle of the document's 60–70%. |
 | BR-20 | Quota vs seat reuse (R7.5, R8.2) | Segment reuse only happens after the 48-hour open pool. | Consistent with R7. |
 | BR-21 | Standing scope (R8.4, R12) | Standing tickets are sold when SHOVAN seats are sold out for the passenger's segment; limit 5 per SHOVAN coach per segment. **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Consistent with R12. |
-| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). **Changed by Sakib on 2026-12-15: see "Standing tickets" in section 4.** | Simple; no payment needed on a moving train. |
+| BR-22 | Upgrade offers (R8.6) | Offer sent to all standing passengers at once; the first to accept wins (DB lock); offer valid 5 minutes; in-app notification + simulated SMS. **No extra charge** for the upgrade, re-confirmed by Sakib after the standing price became 50% (U3: option A). **Changed by Sakib on 2026-12-15 (50 taka) and on 2026-12-16 (no 5-minute offer): see "TTE and the change to a seat" and its correction in section 4.** | Simple; no payment needed on a moving train. |
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. Changing the class clears the chosen seats (confirmed 2026-12-15). | Matches the screenshots' flow. |
 | BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code (PNR) + QR with a link that contains it (2026-12-15); only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
@@ -647,6 +647,67 @@ Proposed by Claude, and not objected to by Sakib when part 4 was accepted (2026-
 
 - When a payment comes too late (BR-15), the passenger gets a place only in the same coach. If it is full, all the money goes back.
 - The payment companies get the text "tickets: 2" in place of "seats: 2".
+
+### TTE and the change to a seat: BR-07, BR-22, BR-26 (2026-12-16, P8 part 5)
+
+| Question | Options | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|---|
+| Who gets the seat when people pay online? | A) the first click holds it for 5 minutes to pay. B) the first payment wins, the others get their money back | **A** | Nobody pays for nothing. It works like the normal seat hold. |
+| How long is an offer open? | A) until somebody takes the seat, or it is no longer free up to the destination. B) 5 minutes | **A** | On a train, people read a message late. This replaces the 5 minutes of BR-22. |
+| Who can press "Arrived"? | A) every TTE, for every train. B) the organizer gives each train a TTE | **A** | Less pages and rules. |
+| From when can it be pressed? | A) from the time in the timetable, or later. B) at any time of the day | **A** | One wrong click must not start the cheap change too early. |
+| Which passengers can the TTE see? | A) all of the train, seat by seat, with hidden NID and phone, and a search by PNR. B) only one, after typing the PNR | **A** | The TTE must find the standing passengers. |
+| Can the new seat be in an XTRA coach? | A) no. B) yes | **A** | XTRA seats cost 20% more. |
+
+Also approved by Sakib on 2026-12-16 with the plan:
+
+- The change always costs 50 taka, without the 20 taka service charge.
+- It starts when the train has left its first station, and only for passengers who are on the train now.
+- The seat must be free from the current station to the destination of the passenger.
+- It stays one ticket with the same PNR, and counts as one for the 4 per day (BR-08).
+- The system chooses the seat. It looks in the coach of the passenger first.
+- A passenger gets at most one message for each station, and only when a seat is free for them.
+- Only the next station can be pressed. The TTE cannot skip one or go back, and the page asks first.
+- A customer of the counter has no account. They get only the SMS, and pay the TTE in cash.
+- When the 50 taka come too late and the seat is gone, all 50 go back. The standing ticket stays.
+- The TTE sees the cash that they took today.
+- When nobody presses "Arrived", there are no offers for this train.
+
+**Added while building (2026-12-17).** Sakib kept the first one. The other two are replaced by the correction below:
+
+- After a hold without a payment, the passenger waits 5 minutes before they can hold a seat again. Otherwise somebody could click every 5 minutes and sit there for free. They can still pay the TTE.
+- The list of the TTE shows trains from 2 hours before the start until 3 hours after the planned end. A train that has reached its last station is not in the list any more.
+- The pages also show where the train should be by the timetable (idea of Sakib, 2026-12-17). It is only information. Free seats and messages still start only when a TTE presses the button (answer 4A).
+
+### Correction: the timetable moves the train (Sakib, 2026-12-16, after P8 part 5)
+
+Sakib tried part 5 and changed it. **This replaces** the button "Arrived" (who, when, next station only), the messages about a free seat, and the times of the train list in the section above.
+
+| Question | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|
+| Who moves the train? | The timetable in the database, by itself. There is no button. The pages show "Current stop" and "Next stop" | The TTE sees every running train, and has nothing to press. |
+| Which messages go out? | Email and SMS after the change is done. No message that a seat is free. **Changed by Sakib on the same day: see "Messages when a seat is free"** | A standing passenger looks in "My bookings", or asks the TTE. |
+| Which trains does the TTE see? | From the planned start at the first station until the planned arrival at the last one | Only running trains. |
+| Holding a seat online | 5 minutes to pay. After a hold without a payment, 5 minutes of waiting | Nobody can keep a seat for free. |
+
+The details:
+
+- **The seat must be free from the next stop** to the last stop of the passenger. While the train stands at a stop, it must be free from this stop. Between two stops, the old passenger may still sit there.
+- So on the last part of a journey, no change is possible. A train without a stop in between has only this last part.
+- **Online:** the system chooses the seat, own coach first.
+- **With the TTE:** they find the passenger by NID, by PNR or in the list, choose a free seat, and take 50 taka in cash.
+- The passenger gets an email and an SMS with the new seat. A customer of the counter has no account, so they get only the SMS.
+- A real train can be late, but the system does not know it. This is fine for a simulation.
+
+### Messages when a seat is free: BR-22 (Sakib, 2026-12-16, after the correction)
+
+Sakib wants an email and an SMS when a seat is free, so nobody has to look at the website all the time. **This replaces** "No message that a seat is free" in the correction above.
+
+- After the train has left a stop, the system looks at every passenger who stands. It sends a message when a normal SHOVAN seat (no XTRA coach) is free from the next stop to their last station.
+- When a seat gets free only later on the way to the next stop, the message goes out then.
+- **One email and one SMS for each journey** (Sakib, 2026-12-16; before, it was one for each stop). Who has got it can look again in "My bookings". A customer of the counter has no account, so they get only the SMS.
+- The message holds no seat and names no seat. The first one who takes it gets it.
+- No message goes out when no seat is free, when the passenger gets off at the next stop, when they have a seat, or while they are paying for one.
 
 ## 5. Notes for other documents
 

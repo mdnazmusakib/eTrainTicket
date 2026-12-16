@@ -8,7 +8,7 @@
  * gets two refunds for one booking, the second email must not stop the payout.
  *
  * @param {Tx} tx the transaction of the booking: both are saved, or nothing
- * @param {{ bookingId: number, type: import('@prisma/client').EmailType, toEmail: string, sendAfter: Date }[]} data
+ * @param {{ bookingId: number, type: import('@prisma/client').EmailType, toEmail: string, sendAfter: Date, stopIndex?: number }[]} data stopIndex only for SEAT_FREE: the seat is free from there on
  */
 function insertEmails(tx, data) {
   return tx.emailOutbox.createMany({ data, skipDuplicates: true });

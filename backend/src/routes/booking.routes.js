@@ -39,6 +39,7 @@ function createBookingRoutes({
   paymentService,
   rateLimiter,
   refundService,
+  seatUpgradeService,
 }) {
   const router = express.Router();
   const controller = createBookingController({
@@ -46,6 +47,7 @@ function createBookingRoutes({
     feedbackService,
     paymentService,
     refundService,
+    seatUpgradeService,
   });
   const rateLimit = createRateLimit(rateLimiter);
   const checkId = validate(bookingIdSchema, 'params');
@@ -79,6 +81,23 @@ function createBookingRoutes({
     controller.startPayment,
   );
   router.post('/:id/release', checkId, controller.release);
+  // From a standing ticket to a seat, while the train is running (R8.5, R8.6).
+  router.get('/:id/upgrade', checkId, controller.getUpgrade);
+  router.post(
+    '/:id/upgrade',
+    rateLimit(RATE_LIMITS.HOLD),
+    checkId,
+    controller.holdUpgrade,
+  );
+  router.post('/:id/upgrade/release', checkId, controller.releaseUpgrade);
+  router.post(
+    '/:id/upgrade/payments',
+    rateLimit(RATE_LIMITS.PAYMENT),
+    checkId,
+    validate(idempotencyKeySchema, 'headers'),
+    validate(paymentSchema),
+    controller.payUpgrade,
+  );
   // A paid ticket: first the code by SMS, and then the cancellation (R22.12).
   router.post('/:id/cancel/code', checkId, controller.requestCancelCode);
   router.post(
