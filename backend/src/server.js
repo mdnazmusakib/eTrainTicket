@@ -6,18 +6,37 @@ const { readServerSettings } = require('./config/env');
 const { loadEnv } = require('./config/loadEnv');
 const { createServices } = require('./container');
 const { createJobs, startJobs } = require('./jobs');
-const { createMailer } = require('./lib/mailer');
+const { logger } = require('./lib/logger');
+const { createDemoMailer, createMailer } = require('./lib/mailer');
 const { createPrismaClient } = require('./lib/prisma');
 const { connectRedis } = require('./lib/redis');
 const { createRedisCacheStore } = require('./lib/redisCacheStore');
 const { createRedisLockStore } = require('./lib/redisLockStore');
 const { createRedisWindowStore } = require('./lib/redisWindowStore');
+const { createStopServer } = require('./lib/stopServer');
 const { startHoldTimers } = require('./realtime/holdTimers');
 const { startSeatUpdates } = require('./realtime/seatUpdates');
 
+// Node would print the whole error, also the personal data inside.
+process.on('uncaughtException', (error) => {
+  logger.error(
+    'The server stops, because of an error nobody has caught:',
+    error,
+  );
+  process.exit(1);
+});
+
 loadEnv();
-const { port, databaseUrl, jwtSecret, payment, redisUrl, smtp } =
-  readServerSettings(process.env);
+const {
+  isProduction,
+  port,
+  databaseUrl,
+  jwtSecret,
+  originSecret,
+  payment,
+  redisUrl,
+  smtp,
+} = readServerSettings(process.env);
 
 const prisma = createPrismaClient(databaseUrl);
 const now = () => new Date();
@@ -25,31 +44,44 @@ const redis = connectRedis(redisUrl);
 const services = createServices({
   prisma,
   jwtSecret,
-  mailer: createMailer(smtp),
+  mailer: smtp ? createMailer(smtp) : createDemoMailer(),
   windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
   cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
   lockStore: createRedisLockStore(redis, 'etrain:lock:'),
   paymentGateways: createPaymentGateways({
     settings: payment,
     now,
-    isProduction: process.env.NODE_ENV === 'production',
+    isProduction,
   }),
   websiteUrl: payment.websiteUrl,
   now,
 });
 
-const server = createApp(services).listen(port, (error) => {
+const server = createApp(services, { originSecret }).listen(port, (error) => {
   // WHY this check: Express 5 also calls this function when listening FAILS
   // (for example, the port is already in use). Without it we would log a false success.
   if (error) {
     throw error;
   }
 
-  console.log(`Server is running at http://localhost:${port}`);
-
-  // WHY here and not in container.js: tests build many apps, and none of them may
-  // start jobs.
-  startJobs(createJobs({ ...services, prisma, now }));
+  logger.info(
+    isProduction
+      ? `Server is running on port ${port}`
+      : `Server is running at http://localhost:${port}`,
+  );
 });
-startSeatUpdates({ ...services, httpServer: server });
+const io = startSeatUpdates({
+  ...services,
+  httpServer: server,
+  allowedOrigin: isProduction ? payment.websiteUrl : null,
+});
 startHoldTimers({ ...services, now });
+// WHY here and not in container.js: tests build many apps, and none of them may
+// start jobs.
+const stopJobs = startJobs(createJobs({ ...services, prisma, now }));
+
+const stopServer = createStopServer({ stopJobs, io, prisma, redis });
+// SIGTERM comes from the hosting company, SIGINT from Ctrl+C. WHY once: a second
+// Ctrl+C then ends the program at once.
+process.once('SIGTERM', stopServer);
+process.once('SIGINT', stopServer);

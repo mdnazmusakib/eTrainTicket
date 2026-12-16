@@ -1,3 +1,5 @@
+const { logger } = require('../lib/logger');
+
 /** A timer can ring a little too early. Then the hold would not be over yet. */
 const SAFETY_MS = 100;
 
@@ -22,7 +24,7 @@ function startHoldTimers({ events, bookingLifecycle, now }) {
       () => {
         bookingLifecycle
           .expireOverdue({ tripId })
-          .catch((error) => console.error('A hold timer failed:', error));
+          .catch((error) => logger.error('A hold timer failed:', error));
       },
       expiresAt - now() + SAFETY_MS,
     );

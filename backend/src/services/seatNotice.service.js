@@ -6,6 +6,7 @@ const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const seatNoticeRepository = require('../repositories/seatNotice.repository');
 const upgradeRepository = require('../repositories/upgrade.repository');
 const { findRunningTrips } = require('./runningTrips');
+const { logger } = require('../lib/logger');
 
 /**
  * Creates the service that tells standing passengers about a free seat (BR-22, R8.6).
@@ -102,9 +103,9 @@ function createSeatNoticeService({
         await tellPassenger(booking, seatsFrom);
       } catch (error) {
         // One problem must not stop the others.
-        console.error(
+        logger.error(
           `Free seat message for booking ${booking.id} failed:`,
-          error.message,
+          error,
         );
       }
     }

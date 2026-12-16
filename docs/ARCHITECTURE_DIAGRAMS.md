@@ -25,7 +25,7 @@ flowchart LR
   DB[("PostgreSQL on Supabase<br/>source of truth")]
   REDIS[("Redis: Upstash<br/>cache, rate limits, first-gate lock")]
   PAY["SSLCommerz and shurjoPay sandboxes"]
-  MAIL["SMTP: Ethereal (dev) / Brevo (demo)"]
+  MAIL["Ethereal, only on a PC"]
 
   FE --> STATIC
   FE -->|"HTTPS fetch + refresh cookie"| RW --> API

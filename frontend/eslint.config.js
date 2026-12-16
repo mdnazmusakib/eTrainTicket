@@ -18,12 +18,12 @@ export default [
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
       // This code runs in the browser, so fetch and document exist but process does not.
-      globals: globals.browser,
+      globals: { ...globals.browser, __LIVE_URL__: 'readonly' },
     },
   },
 
   {
-    files: ['**/*.test.{js,jsx}', 'tests/**/*.js'],
+    files: ['**/*.test.{js,jsx}', 'tests/**/*.{js,jsx}'],
     languageOptions: { globals: { ...globals.jest, ...globals.node } },
   },
 

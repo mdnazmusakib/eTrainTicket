@@ -1,16 +1,28 @@
 /**
- * Tells the caller that the API process is running and can answer requests.
+ * WHY so little detail in both answers: these addresses are public, so they must
+ * not show versions, errors or settings.
  *
- * WHY no service or repository: there is no business rule and no data here.
- * WHY so little detail: this endpoint is public, so it must not reveal
- * versions, uptime or environment values.
- *
- * @param {import('express').Request} req - Not used; Express always passes it first.
- * @param {import('express').Response} res - Used to send the answer.
- * @returns {void}
+ * @param {{ healthService: ReturnType<import('../services/health.service').createHealthService> }} services
  */
-function getHealth(req, res) {
-  res.status(200).json({ status: 'ok' });
+function createHealthController({ healthService }) {
+  return {
+    /**
+     * Is the server running? WHY without the database: the hosting company
+     * restarts a server that does not answer here, and a restart does not repair
+     * a database.
+     */
+    getHealth(req, res) {
+      res.status(200).json({ status: 'ok' });
+    },
+
+    /** Can it do its work? */
+    async getReady(req, res) {
+      const isReady = await healthService.isReady();
+      res
+        .status(isReady ? 200 : 503)
+        .json({ status: isReady ? 'ready' : 'not ready' });
+    },
+  };
 }
 
-module.exports = { getHealth };
+module.exports = { createHealthController };

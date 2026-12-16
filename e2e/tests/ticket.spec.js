@@ -77,7 +77,7 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
     await page.getByRole('link', { name: 'Emails' }).click();
     const sent = page.getByRole('main');
     await expect(sent.getByRole('listitem')).toHaveCount(2);
-    await expect(sent).toContainText('****** (only in your mailbox)');
+    await expect(sent).toContainText('Your verification code');
     await expect(sent).not.toContainText('How was your journey?');
     await expect(sent.getByText(`PNR: ${pnr}`)).toBeHidden();
 

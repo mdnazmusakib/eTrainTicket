@@ -2,6 +2,7 @@ const { Server } = require('socket.io');
 
 const { MAX_LIVE_CONNECTIONS } = require('../config/business');
 const { AppError } = require('../lib/errors');
+const { logger } = require('../lib/logger');
 
 const roomOf = (tripId) => `trip:${tripId}`;
 const userRoomOf = (userId) => `user:${userId}`;
@@ -18,13 +19,28 @@ const userRoomOf = (userId) => `user:${userId}`;
  * @param {import('node:http').Server} needs.httpServer
  * @param {ReturnType<import('../services/auth.service').createAuthService>} needs.authService
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
+ * @param {string | null} [needs.allowedOrigin] the address of our website. Online,
+ * the page opens this line directly to Render, because Vercel cannot pass it on.
+ * null = do not check: on a PC, Vite passes it on.
  * @returns {import('socket.io').Server}
  */
-function startSeatUpdates({ httpServer, authService, events }) {
+function startSeatUpdates({
+  httpServer,
+  authService,
+  events,
+  allowedOrigin = null,
+}) {
   const io = new Server(httpServer, {
     serveClient: false,
     // Our pages send only a small number. Larger messages are not from them.
     maxHttpBufferSize: 1_000,
+    ...(allowedOrigin && {
+      cors: { origin: allowedOrigin },
+      // WHY also this: "cors" does not count for WebSockets. A page cannot change
+      // its "Origin", the browser writes it.
+      allowRequest: ({ headers }, done) =>
+        done(null, headers.origin === allowedOrigin),
+    }),
   });
 
   // Only logged-in users, like the seat map itself. WHY a token and no cookie:
@@ -48,7 +64,7 @@ function startSeatUpdates({ httpServer, authService, events }) {
     } catch (error) {
       const isRefused = error instanceof AppError;
       if (!isRefused) {
-        console.error('The login of a live connection failed:', error);
+        logger.error('The login of a live connection failed:', error);
       }
       next(new Error(isRefused ? 'NOT_LOGGED_IN' : 'TRY_LATER'));
     }

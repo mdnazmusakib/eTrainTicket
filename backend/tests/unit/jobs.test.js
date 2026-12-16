@@ -73,7 +73,32 @@ describe('jobs (BR-37)', () => {
     await expect(schedule.mock.calls[0][1]()).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledWith(
       'Job "test" failed:',
-      expect.any(Error),
+      expect.stringContaining('simulated'),
     );
+  });
+
+  it('can be stopped: no new run, and the running one finishes', async () => {
+    const task = { stop: jest.fn() };
+    schedule.mockReturnValue(task);
+    let finishRun;
+    const run = () =>
+      new Promise((resolve) => {
+        finishRun = resolve;
+      });
+    const stopJobs = startJobs(
+      [{ name: 'test', schedule: '* * * * *', run }],
+      schedule,
+    );
+    let hasStopped = false;
+
+    const stopping = stopJobs().then(() => {
+      hasStopped = true;
+    });
+    await new Promise(setImmediate);
+
+    expect(task.stop).toHaveBeenCalledTimes(1);
+    expect(hasStopped).toBe(false);
+    finishRun();
+    await stopping;
   });
 });

@@ -22,6 +22,7 @@ const refundRepository = require('../repositories/refund.repository');
 const tripRepository = require('../repositories/trip.repository');
 const upgradeRepository = require('../repositories/upgrade.repository');
 const { createPayables, getClosingTime } = require('./payables');
+const { logger } = require('../lib/logger');
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -199,7 +200,7 @@ function createPaymentService({
         pause.addMiss(provider);
       }
       await endWithoutMoney(payment, 'NOT_STARTED');
-      console.error(
+      logger.error(
         `Payment ${payment.tranId} has no page. The seats are still held.`,
         toLog(error),
       );
@@ -245,7 +246,7 @@ function createPaymentService({
       }
     } catch (error) {
       // We know nothing, so the payment stays open and savePayment refuses.
-      console.error(`Payment ${open.tranId} was not checked:`, toLog(error));
+      logger.error(`Payment ${open.tranId} was not checked:`, toLog(error));
     }
   }
 
@@ -445,7 +446,7 @@ function createPaymentService({
         await takeMoneyOrRefund(payment, result);
       } else {
         // It stays open, so the job reports it again until a person looks.
-        console.error(
+        logger.error(
           `Payment ${tranId} is paid, but the number, amount or currency is wrong.`,
         );
       }
@@ -492,7 +493,7 @@ function createPaymentService({
     } catch (error) {
       // The user must not see an error page now. The job asks again.
       if (!(error instanceof TooManyRequestsError)) {
-        console.error(`Payment ${tranId} was not checked:`, toLog(error));
+        logger.error(`Payment ${tranId} was not checked:`, toLog(error));
       }
     }
     return `${payables.of(payment).getPage(payment.bookingId)}?payment=return`;
@@ -533,7 +534,7 @@ function createPaymentService({
         await checkOne(payment);
       } catch (error) {
         // One problem must not stop the others. The next run tries again.
-        console.error(
+        logger.error(
           `Payment ${payment.tranId} was not checked:`,
           toLog(error),
         );

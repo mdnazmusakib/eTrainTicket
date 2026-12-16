@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { SEAT_LOCK_MS } = require('../config/business');
 const { ConflictError } = require('./errors');
 const { withTimeout } = require('./withTimeout');
+const { logger } = require('./logger');
 
 /**
  * Keeps locks for some seconds. In the app, this is Redis.
@@ -26,7 +27,7 @@ const { withTimeout } = require('./withTimeout');
  */
 function createSeatLock({ store, timeoutMs = 1_000 }) {
   const warn = (error) =>
-    console.warn(`The seat lock does not work: ${error.message}`);
+    logger.warn(`The seat lock does not work: ${error.message}`);
 
   /**
    * Runs the work while the keys are locked.

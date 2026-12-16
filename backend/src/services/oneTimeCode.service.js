@@ -41,6 +41,7 @@ function createOneTimeCodeService({ prisma, secret, now, rateLimiter }) {
    * @param {string} [request.newValue] the new email or phone
    * @param {string} [request.email] where the code goes, when it is an email
    * @param {(code: string) => Promise<void>} request.deliver sends the code
+   * @returns {Promise<string>} the code
    * @throws {import('../lib/errors').TooManyRequestsError} after 3 codes in 10 minutes for this user, or 5 in an hour to this address (BR-32)
    */
   async function send({ userId, purpose, newValue = null, email, deliver }) {
@@ -60,6 +61,7 @@ function createOneTimeCodeService({ prisma, secret, now, rateLimiter }) {
     });
 
     await deliver(code);
+    return code;
   }
 
   /**

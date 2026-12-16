@@ -3,6 +3,7 @@ const request = require('supertest');
 
 const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
 const { createRateLimiter } = require('../../src/lib/rateLimiter');
+const { createClientIp } = require('../../src/middleware/clientIp');
 const { errorHandler } = require('../../src/middleware/errorHandler');
 const { createRateLimit } = require('../../src/middleware/rateLimit');
 const { requireVerified } = require('../../src/middleware/requireVerified');
@@ -34,11 +35,16 @@ describe('rate limits (R15)', () => {
     let prisma;
     let app;
 
-    // Unknown phone: 401 without the slow password check.
-    const login = () =>
-      request(app)
+    let logins = 0;
+    // Unknown phone: 401 without the slow password check. Always another one, because
+    // each phone number has an own limit (attacks.test.js).
+    const login = () => {
+      logins += 1;
+      const phone = `017${String(logins).padStart(8, '0')}`;
+      return request(app)
         .post('/api/auth/login')
-        .send({ phone: '01799999999', password: 'wrong-password' });
+        .send({ phone, password: 'wrong-password' });
+    };
     const register = () => request(app).post('/api/auth/register').send({});
 
     beforeAll(() => {
@@ -51,8 +57,8 @@ describe('rate limits (R15)', () => {
 
     afterAll(() => prisma.$disconnect());
 
-    it('answers login number 6 within a minute with 429', async () => {
-      expect(await statuses(5, login)).toEqual([401, 401, 401, 401, 401]);
+    it('answers login number 21 within a minute with 429', async () => {
+      expect(await statuses(20, login)).toEqual(Array(20).fill(401));
       wait(20 * SECOND);
 
       const response = await login();
@@ -62,28 +68,28 @@ describe('rate limits (R15)', () => {
       expect(response.headers['retry-after']).toBe('40');
     });
 
-    it('never allows more than 5 logins in any 60 seconds', async () => {
+    it('never allows more than 20 logins in any 60 seconds', async () => {
       await login();
       wait(59 * SECOND);
-      await statuses(4, login);
+      await statuses(19, login);
 
-      // A simple counter starts again here and allows 5 more at once.
+      // A simple counter starts again here and allows 20 more at once.
       wait(1 * SECOND);
 
       expect(await statuses(3, login)).toEqual([401, 429, 429]);
     });
 
-    it('lets exactly 5 of 10 logins pass when they arrive together', async () => {
-      const responses = await Promise.all(Array.from({ length: 10 }, login));
+    it('lets exactly 20 of 30 logins pass when they arrive together', async () => {
+      const responses = await Promise.all(Array.from({ length: 30 }, login));
 
       const refused = responses.filter(({ status }) => status === 429);
-      expect(refused).toHaveLength(5);
+      expect(refused).toHaveLength(10);
     });
 
-    it('allows 30 new access tokens per minute', async () => {
+    it('allows 120 new access tokens per minute', async () => {
       const refresh = () => request(app).post('/api/auth/refresh');
-      expect(await statuses(31, refresh)).toEqual([
-        ...Array(30).fill(401),
+      expect(await statuses(121, refresh)).toEqual([
+        ...Array(120).fill(401),
         429,
       ]);
 
@@ -91,9 +97,9 @@ describe('rate limits (R15)', () => {
       expect((await refresh()).status).toBe(401);
     });
 
-    it('allows 10 registrations per hour', async () => {
-      expect(await statuses(11, register)).toEqual([
-        ...Array(10).fill(400),
+    it('allows 30 registrations per hour', async () => {
+      expect(await statuses(31, register)).toEqual([
+        ...Array(30).fill(400),
         429,
       ]);
 
@@ -105,7 +111,11 @@ describe('rate limits (R15)', () => {
   describe('who is counted (R15.3)', () => {
     let app;
     const open = (ip, userId = '') =>
-      request(app).get('/').set('X-Forwarded-For', ip).set('X-User', userId);
+      request(app)
+        .get('/')
+        .set('X-Origin-Secret', 'test')
+        .set('X-Forwarded-For', ip)
+        .set('X-User', userId);
 
     beforeEach(() => {
       const rateLimit = createRateLimit(
@@ -113,8 +123,8 @@ describe('rate limits (R15)', () => {
       );
 
       app = express();
-      // Only for this test: lets a request choose its IP address.
-      app.set('trust proxy', true);
+      // With the secret, a request can say which visitor it comes from.
+      app.use(createClientIp('test'));
       app.use((req, res, next) => {
         const id = req.get('X-User');
         req.user = id ? { id } : undefined;

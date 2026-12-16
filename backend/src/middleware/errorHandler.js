@@ -1,4 +1,5 @@
 const { AppError } = require('../lib/errors');
+const { logger } = require('../lib/logger');
 
 /** Errors that Express itself finds while it reads the request body. */
 const BODY_ERRORS = {
@@ -38,7 +39,7 @@ function errorHandler(error, req, res, next) {
   }
 
   // A bug or a broken database. The details are for us, not for the user.
-  console.error(error);
+  logger.error(error);
   res.status(500).json({
     error: { code: 'SERVER_ERROR', message: 'Something went wrong.' },
   });

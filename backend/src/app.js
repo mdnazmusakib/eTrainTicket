@@ -3,12 +3,13 @@ const express = require('express');
 const helmet = require('helmet');
 
 const { NotFoundError } = require('./lib/errors');
+const { createClientIp } = require('./middleware/clientIp');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const { createBookingRoutes } = require('./routes/booking.routes');
 const { createCounterRoutes } = require('./routes/counter.routes');
-const healthRoutes = require('./routes/health.routes');
+const { createHealthRoutes } = require('./routes/health.routes');
 const { createOrganizerRoutes } = require('./routes/organizer.routes');
 const { createPaymentRoutes } = require('./routes/payment.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
@@ -23,42 +24,49 @@ const { createTravelRoutes } = require('./routes/travel.routes');
  * port.
  *
  * @param {ReturnType<import('./container').createServices>} services
+ * @param {{ originSecret?: string | null }} [settings]
  * @returns {import('express').Express}
  */
-function createApp({
-  adminService,
-  authService,
-  bookingService,
-  counterRefundService,
-  counterService,
-  extraCoachService,
-  holidayTrainService,
-  feedbackService,
-  paymentGateways,
-  paymentService,
-  profileService,
-  rateLimiter,
-  recentSearchService,
-  refundService,
-  seatMapService,
-  seatUpgradeService,
-  ticketService,
-  trainInfoService,
-  tripCancellationService,
-  tripSearchService,
-  tteService,
-  verificationService,
-}) {
+function createApp(
+  {
+    adminService,
+    authService,
+    bookingService,
+    counterRefundService,
+    counterService,
+    extraCoachService,
+    holidayTrainService,
+    feedbackService,
+    healthService,
+    paymentGateways,
+    paymentService,
+    profileService,
+    rateLimiter,
+    recentSearchService,
+    refundService,
+    seatMapService,
+    seatUpgradeService,
+    ticketService,
+    trainInfoService,
+    tripCancellationService,
+    tripSearchService,
+    tteService,
+    verificationService,
+  },
+  { originSecret = null } = {},
+) {
   const app = express();
 
   // Adds headers that switch on protections in the browser.
   app.use(helmet());
+  // Before all routes: their limits need the address.
+  app.use(createClientIp(originSecret));
   app.use(express.json());
   app.use(cookieParser());
 
   // WHY one shared prefix: every backend URL starts with /api, so it can never
   // clash with a frontend page URL.
-  app.use('/api', healthRoutes);
+  app.use('/api', createHealthRoutes({ healthService }));
   app.use(
     '/api/auth',
     createAuthRoutes({ authService, verificationService, rateLimiter }),

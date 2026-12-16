@@ -27,6 +27,18 @@
 | P8 | Staff portals and standing tickets | R1.8 to R1.12, R2.3, R8.4 to R8.6, R12, R25 | BR-05 to BR-07, BR-10, BR-21 to BR-23, BR-39, BR-40, BR-43 | **Standing tickets changed on 2026-12-15: 3 details to confirm** (BUSINESS_RULES.md, section 4) | Organizer one-off trains and extra coaches with surcharge; counter sales (cash, limit per NID, standing at 50% of SHOVAN fare) and counter refunds; TTE portal with live availability, masked passenger check, simulated "train arrived" button; standing tickets (5 per SHOVAN coach per segment, counted in the daily limit) and upgrade offers with concurrency tests. |
 | P9 | Hardening and delivery | R14, R15 (all endpoints), R16.5, R16.6, R17, R28.6, R29.4, R29.5 | BR-30 to BR-34, BR-47 to BR-49 | none (U5, U7, U8 answered) | Rate limits everywhere needed; caches reviewed; k6 load test results recorded; full Playwright E2E suite; CD deploys to Vercel + Render on merge to `main`; final README (badge, live URLs, fictional demo credentials) and ARCHITECTURE (diagram, patterns with reasons); R17 delivered with the confirmed Graphify tool. |
 
+### P9 in 5 parts (2026-12-17)
+
+| Part | What | Requirements | Status |
+|---|---|---|---|
+| 1 | Safe for the internet: real visitor address, logs without personal data, strict settings, clean stop, page files, no real emails | R15.2, DB5 | Built, waits for the check by Sakib |
+| 2 | Load test with k6, security test of the whole app | R16.5, R2.6 | Not started |
+| 3 | Online database (Supabase) and Redis (Upstash), backups, PostgreSQL update on the PC | DB2, DB3, DB4, DB6, DB7 | Not started |
+| 4 | Automatic deployment (Render, Vercel), live website, one real sandbox payment | R28.6, R29.2, R10.1, R10.4 | Not started |
+| 5 | Graphify, README, last full test and review | R17, R16, R23, R28, R29, R30 | Not started |
+
+Parts 3 and 4 have no email work any more (Sakib, 2026-12-16). Each part needs an own approval.
+
 Cross-cutting in every phase: R23 / R28.1 to R28.3 (layers, SOLID, justified patterns), R16 (tests for each task), R29.3 (Conventional Commits), docs updates (CLAUDE.md section 9).
 
 ## Proposed first tasks (small, one concept each)
@@ -69,7 +81,7 @@ The choices below were approved with the business rules on 2026-12-11. Each one 
 
 | Technology | Needed for | Phase | Status |
 |---|---|---|---|
-| Nodemailer + Ethereal (dev; tests use a fake sender); Brevo (demo) | R1.3, R11 | P2, P9 | Approved (BR-28): Brevo for the demo. P9 also sets up Gmail for real delivery, see BUSINESS_RULES section 4 |
+| Nodemailer + Ethereal (only on a PC, optional) | R1.3, R11 | P2 | Approved (BR-28). No Brevo and no Gmail any more: the app never sends real emails (Sakib, 2026-12-16) |
 | Socket.IO | R13, R8.6 | P4 | Approved (BR-29): `socket.io` and `socket.io-client` 4.8.4, added 2026-12-15 |
 | node-cron | R3.4, R10.5, R11.2 | P4 | Approved (BR-37) |
 | Redis client library (own `SET NX PX` lock, no `redlock`) | R14, R15, R3.3 | P2 | Approved (BR-31): `redis`, added 2026-12-14 for the rate limits |

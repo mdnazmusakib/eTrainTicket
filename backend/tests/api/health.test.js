@@ -1,6 +1,9 @@
 const request = require('supertest');
 
 const { createApp } = require('../../src/app');
+const { createPrismaClient } = require('../../src/lib/prisma');
+const { createHealthService } = require('../../src/services/health.service');
+const { createTestClient } = require('../helpers/testDatabase');
 
 // The health check needs no database and no real secret.
 const app = createApp({ jwtSecret: 'not-used-here', paymentGateways: {} });
@@ -51,5 +54,43 @@ describe('GET /api/health', () => {
 
     // Assert
     expect(response.status).toBe(404);
+  });
+});
+
+describe('GET /api/health/ready', () => {
+  /** @param {import('@prisma/client').PrismaClient} prisma */
+  async function ask(prisma, options) {
+    const healthService = createHealthService({ prisma, ...options });
+    const { status, body } = await request(
+      createApp({ healthService, paymentGateways: {} }),
+    ).get('/api/health/ready');
+    return { status, body };
+  }
+
+  it('says ready when the database answers', async () => {
+    const prisma = createTestClient();
+
+    expect(await ask(prisma)).toEqual({
+      status: 200,
+      body: { status: 'ready' },
+    });
+    await prisma.$disconnect();
+  });
+
+  it('says not ready when there is no database, and shows no details', async () => {
+    // Port 1: nothing listens there.
+    const prisma = createPrismaClient('postgresql://nobody@127.0.0.1:1/none');
+
+    expect(await ask(prisma)).toEqual({
+      status: 503,
+      body: { status: 'not ready' },
+    });
+    await prisma.$disconnect();
+  });
+
+  it('does not wait for a database that hangs', async () => {
+    const prisma = { $queryRaw: () => new Promise(() => {}) };
+
+    expect((await ask(prisma, { timeoutMs: 50 })).status).toBe(503);
   });
 });

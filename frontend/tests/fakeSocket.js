@@ -4,7 +4,7 @@
  */
 let sockets = [];
 
-export function io({ auth }) {
+export function io(url, { auth }) {
   const listeners = {};
   const socket = {
     active: true,

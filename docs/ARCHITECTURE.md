@@ -23,7 +23,7 @@ eTrainTicket is **two apps and four outside services**:
 | Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
 | Cache / limits / locks | Redis | Upstash (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
 | Payment | SSLCommerz and shurjoPay, both **sandbox** | external | Card / mobile payment page |
-| Email | Nodemailer: Ethereal (dev), Brevo SMTP (demo) (BR-28) | external | Confirmation and feedback emails |
+| Email | Saved in `EmailLog` and shown on `/email`. No real email is sent (BR-28). Nodemailer + Ethereal only on a PC, optional | in the app | Confirmation and feedback emails |
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
   API --> DB[(PostgreSQL Supabase)]
   API --> R[(Redis)]
   API --> PAY[SSLCommerz sandbox]
-  API --> MAIL[Brevo / Ethereal SMTP]
+  API --> MAIL[Ethereal, only on a PC]
   PAY -->|IPN webhook| API
 ```
 
@@ -142,7 +142,7 @@ Database    commits all or nothing
 
   Built (`src/jobs/index.js`): expire holds and generate trips (P4), ask for open payments (P5), send emails (P6), cancel the bookings of cancelled trips and pay refunds back (P7). All run once when the server starts, too. A job skips a run if its previous run is still busy (`noOverlap` of node-cron). All are safe on two servers at the same time, because the database decides.
 - **Real-time (Socket.IO, BR-29).** `realtime/seatUpdates.js` owns the Socket.IO server. The line needs the access token. A page sends `watch` with its trip, and joins the room `trip:<tripId>` (AD-45). `realtime/holdTimers.js` ends each hold right after its last second (AD-46). Both are started only by `server.js`. Services never call Socket.IO; they emit events (section 11).
-- **Logging.** A small `lib/logger.js` wrapper around `console` with JSON lines and a request id. A logging library can come later if you approve one. Never log passwords, tokens, OTPs, full NID or phone.
+- **Logging.** Everything goes through `lib/logger.js`. It hides emails, phone and NID numbers, tokens and database passwords, and prints only the last line of a database error, because the other lines have the values of the request (AD-97). ESLint does not allow `console` in `src/`.
 
 ## 6. Frontend architecture
 
@@ -399,7 +399,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
 **Authentication = who are you. Authorization = what may you do.**
 
 - **Register (R1.1, R1.2):** Zod checks formats (BR-03). Password hashed with bcrypt (cost 12). Unique email / phone / NID are DB constraints, so two parallel registrations with the same NID give one 201 and one 409.
-- **Verify (BR-01, BR-02):** email OTP sent for real (Ethereal / Brevo); SMS OTP simulated (written to `SmsLog`; each user reads only their own messages, AD-25). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
+- **Verify (BR-01, BR-02):** email OTP shown in a pop-up and on `/email` (no real email, AD-98); SMS OTP simulated (written to `SmsLog`; each user reads only their own messages, AD-25). OTPs are stored as a **hash with a secret key** (AD-22), work 10 minutes and allow 5 wrong tries, which the database counts. Unverified users can log in and search; `requireVerified` blocks booking.
 - **Login (R1.4, BR-04):** phone + password → a 15-minute **access token** (JWT with `sub`, `sid` and `version`; the role is not inside, AD-21, AD-26) returned in the JSON body, and a **refresh token** (random string) in an `httpOnly`, `Secure`, `SameSite=Lax` cookie with `Path=/api/auth`. The frontend keeps the access token **in memory only** (never `localStorage`, so injected scripts cannot read it after a page load).
 - **Refresh with rotation:** the DB stores only a hash of each refresh token. Each refresh issues a new one and revokes the old one. The old one works 10 more seconds, for two tabs or a lost answer (AD-28). If it is used after that, all of that user's logins end (stolen-token detection). Changing the password also ends all other logins (R21.2). Both raise `User.tokenVersion`, so old access tokens stop at once (AD-26).
 - **Same-origin API (AD-11).** The frontend (Vercel) and backend (Render) live on different domains. Some browsers block cookies set by a different site, which would silently break the refresh cookie. Choice: a **Vercel rewrite** sends `https://<app>.vercel.app/api/*` to the Render backend, so the browser sees one site and the cookie is first-party. Socket.IO cannot go through that rewrite, so it connects to Render directly and authenticates with the access token in its handshake (no cookie needed).
@@ -508,12 +508,12 @@ flowchart LR
 
 | Threat | Defence |
 |---|---|
-| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 5/min per IP and 10 wrong logins per 15 min per phone (BR-32); the same answer time for unknown phones |
+| Stolen passwords | bcrypt hashes; generic "wrong phone or password"; login rate limit 20/min per visitor address (AD-96) and 10 wrong logins per 15 min per phone (BR-32); the same answer time for unknown phones |
 | Stolen tokens | 15-min access JWT in memory; refresh token httpOnly + rotation + reuse detection; token version: all old tokens stop on a password change (AD-26) |
 | CSRF on the cookie | cookie only sent to `/api/auth`, `SameSite=Lax`, same-origin via rewrite; all other APIs use the `Authorization` header, which browsers never add automatically |
 | Bad input | Zod on every body, query and param; Prisma parameterised queries; `$queryRaw` only as a tagged template, never `$queryRawUnsafe` |
 | Seeing other people's data (IDOR) | ownership checks in services; 404 for not-owned; random PNRs |
-| Privacy | NID and phone masked in TTE / verify views and logs; fictional data only |
+| Privacy | NID and phone masked in TTE / verify views; `lib/logger.js` hides them in the logs (AD-97); fictional data only |
 | Fake payment callbacks | always re-validate with the gateway; amount and `tran_id` match; unique `valId`; idempotency keys |
 | Abuse / brute force | Redis sliding-window rate limits (login, OTP, hold, search, BR-32); OTP attempts counted |
 | Secrets in a public repo | env vars only; `.env.example`; no real credentials in README (BR-49) |
@@ -662,6 +662,13 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-93 | The timetable says where a train is, and it is calculated for each request (Sakib, 2026-12-16). Alternatives: a button of the TTE, but then it stands still when nobody presses; or a job that saves the stop every minute, but then the same truth is in two places and can be old. Cost: a late train is not known | 8.7 |
 | AD-94 | The TTE sends the seat that they have chosen, and the server checks it after the locks. The page shows free seats without a lock, so a seat can be gone: then the answer is 409, and the TTE chooses again. Alternative: lock the seat while the TTE looks; but then a closed page keeps a seat (2026-12-17) | 8.7 |
 | AD-95 | The message "a seat is free" has its own small table, and a row is saved before the SMS goes out. Alternative: only the email row; but a customer of the counter has no email, and would get the SMS every minute. When the server stops between the row and the SMS, one SMS is lost. This is better than sending it twice (2026-12-17) | 8.7, 11 |
+| AD-96 | Vercel sends a secret header (`X-Origin-Secret`), and only then the server believes the visitor address in `X-Forwarded-For` (`middleware/clientIp.js`). Alternative: `trust proxy` of Express; but Render has a public address, so anybody could go around Vercel with an invented address. Vercel writes the header with a `request.headers` transform in `vercel.json` and replaces one that a visitor sends (P9 part 4) (2026-12-17) | 13, 14 |
+| AD-97 | One own logger that hides personal data, and an ESLint rule against `console`. Alternative: `pino`, which can do more, but also needs rules for what to hide (2026-12-17) | 14 |
+| AD-98 | A mailer that sends nothing (`createDemoMailer`), and the code of a new account in the answer of the API. The interface `Mailer` stays, so a real mail company needs only one new function. Cost: the code proves nothing about the address (Sakib, 2026-12-16) | 8, 14 |
+| AD-99 | Each page is an own file (`React.lazy`). The first load is 287 KB and not 457 KB. Alternative: one file; but then a passenger loads the pages of the TTE and the admin. Cost: an old tab can ask for a file that is gone, so there is a "Reload" message (2026-12-17) | 15 |
+| AD-100 | On SIGTERM the server takes no new requests, answers the open ones, waits for the jobs, and then closes the database, at most 25 seconds (Render waits 30). Alternative: stop at once; but then somebody who pays during a new version gets an error (2026-12-17) | 13 |
+| AD-101 | The live line checks `Origin` itself (`allowRequest`). The setting `cors` alone does not count for WebSockets (2026-12-17) | 9, 14 |
+| AD-102 | Two health addresses: `/api/health` (is the server running?) and `/api/health/ready` (does the database answer?). Render asks the first one, because a restart does not repair a database (2026-12-17) | 13 |
 
 ## 18. Open points
 
@@ -672,7 +679,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 - **O-2. Free Render server sleeps after about 15 minutes idle,** so node-cron jobs do not run while it sleeps (feedback emails late, expiry relies on the lazy check). Options in P9: (A) accept it for the demo, (B) a scheduled GitHub Actions workflow that calls `/api/health` every ~10 minutes, (C) a paid instance. Recommendation: B.
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. `qrcode.react` is **approved and added (2026-12-15)**. Payment needs **no** SDK (built-in `fetch`).
 - **O-7. Time zone of the database. DONE (2026-12-16):** every connection of the app uses UTC (AD-60), and a migration corrected the old times. Check in P9 that the connection pooler of Supabase accepts this setting.
-- **O-6. Live updates online (P9).** Vercel cannot pass on WebSockets. The website must open the line to the address of the API directly, and the API must allow only our website there. With two API servers, Socket.IO also needs its Redis adapter.
+- **O-6. Live updates online. BUILT (2026-12-17), tested online in P9 part 4:** the website opens the line directly to Render (`LIVE_URL` when Vercel builds the website), and the server allows only our website there (AD-101). With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

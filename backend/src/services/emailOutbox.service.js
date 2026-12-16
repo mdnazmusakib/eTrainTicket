@@ -13,6 +13,7 @@ const {
 } = require('../lib/messages');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
+const { logger } = require('../lib/logger');
 
 const MINUTE_MS = 60_000;
 
@@ -147,7 +148,7 @@ function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
       });
     } catch (error) {
       // Without the address: logs must not have personal data.
-      console.error(
+      logger.error(
         `Email ${id} could not be sent, try ${attempts}.`,
         isLastTry ? 'We stop now.' : 'We try again later.',
         error.code ?? error.name,

@@ -13,23 +13,16 @@ const FOOTER =
  * A stranger must never get a text that someone else wrote.
  *
  * @param {{ code: string }} input
- * @returns savedText is for the page /email. WHY without the code: the code proves
- * that the mailbox belongs to the user. If the website showed it, everyone could
- * verify the address of a stranger (R1.3).
  */
 function codeEmail({ code }) {
-  const write = (shownCode) =>
-    [
-      'Hello,',
-      `Your code is ${shownCode}. It works for ${CODE_MINUTES} minutes.`,
-      'If you did not ask for it, you can ignore this email.',
-      FOOTER,
-    ].join('\n\n');
-
   return {
     subject: 'Your verification code',
-    text: write(code),
-    savedText: write('****** (only in your mailbox)'),
+    text: [
+      'Hello,',
+      `Your code is ${code}. It works for ${CODE_MINUTES} minutes.`,
+      'If you did not ask for it, you can ignore this email.',
+      FOOTER,
+    ].join('\n\n'),
   };
 }
 

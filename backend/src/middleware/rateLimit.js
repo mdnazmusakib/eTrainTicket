@@ -10,7 +10,7 @@ function createRateLimit(rateLimiter) {
   return (rule) => async (req, res, next) => {
     // R15.3: people in one house share an IP address, so a logged-in user is
     // counted alone. This needs the auth check before it.
-    const who = req.user ? `user:${req.user.id}` : `ip:${req.ip}`;
+    const who = req.user ? `user:${req.user.id}` : `ip:${req.clientIp}`;
 
     await rateLimiter.hit(rule, who);
     next();

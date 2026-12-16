@@ -18,6 +18,8 @@ export default {
   // still works on it, and every later test of the file fails too. A slow moment of
   // the PC is no bug. A test that really hangs still fails.
   testTimeout: 30_000,
+  // Vite writes this value into the code (see vite.config.js).
+  globals: { __LIVE_URL__: '' },
   // Tests never open a real live connection.
   moduleNameMapper: {
     '^socket\\.io-client$': '<rootDir>/tests/fakeSocket.js',

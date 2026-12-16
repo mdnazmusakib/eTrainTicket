@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-const { PASSWORD, createPerson, register, verifyEmail } = require('../helpers');
+const { PASSWORD, createPerson, readCode, register } = require('../helpers');
 
 // One long test on purpose: it is the way of a real new user, from start to end.
 test('a new user registers, verifies the email, logs out and logs in', async ({
@@ -20,8 +20,33 @@ test('a new user registers, verifies the email, logs out and logs in', async ({
     await page.getByLabel('Code').fill('000000');
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByRole('alert')).toContainText('The code is wrong');
+  });
 
-    await verifyEmail(page, request, person.email);
+  await test.step('a new code comes in a pop-up, and is also on the page "Emails"', async () => {
+    await page.getByRole('button', { name: 'Send a new code' }).click();
+    const popup = page.getByRole('dialog', { name: 'Your verification code' });
+    const code = await readCode(request, person.email);
+    await expect(popup).toContainText(code);
+    await page.screenshot({ path: testInfo.outputPath('code-popup.png') });
+    await popup.getByRole('button', { name: 'Close' }).click();
+
+    await header.getByRole('link', { name: 'Emails' }).click();
+    await page.getByText('Your verification code').first().click();
+    await expect(page.getByText(`Your code is ${code}.`)).toBeVisible();
+    await header.getByRole('link', { name: 'SMS' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'SMS messages' }),
+    ).toBeVisible();
+  });
+
+  await test.step('the code of the pop-up works', async () => {
+    await header.getByRole('link', { name: 'Verify email' }).click();
+    await page.getByRole('button', { name: 'Send a new code' }).click();
+    await page.getByRole('button', { name: 'Use this code' }).click();
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Your email is verified' }),
+    ).toBeVisible();
   });
 
   await test.step('stay logged in after a reload', async () => {

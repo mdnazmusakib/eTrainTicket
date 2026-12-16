@@ -6,6 +6,7 @@ const {
   getAddresses,
   toPaisa,
 } = require('./companyApi');
+const { logger } = require('../../lib/logger');
 
 /** The documentation v4 allows 50 characters for a name and an email address. */
 const MAX_LENGTH = 50;
@@ -148,7 +149,7 @@ function createSslcommerzGateway({
       return { status: tries.length ? toMeaning(tries.at(-1)) : 'NOT_TRIED' };
     }
     if (paid.length > 1) {
-      console.error(
+      logger.error(
         `Payment ${tranId} was paid ${paid.length} times. Only one of them is in our database.`,
       );
     }

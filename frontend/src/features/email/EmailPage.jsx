@@ -48,8 +48,8 @@ export default function EmailPage() {
     <>
       <PageHeading>Emails</PageHeading>
       <p className="mt-2">
-        Showing emails from the last 3 days. Choose one to read it. Verification
-        codes are only in your mailbox.
+        Showing emails from the last 3 days. Choose one to read it. This is a
+        simulation: no email goes to a real mailbox.
       </p>
       <PagedList
         path="/emails"

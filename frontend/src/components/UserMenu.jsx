@@ -46,6 +46,9 @@ export default function UserMenu() {
       <Link to="/email" className="underline">
         Emails
       </Link>
+      <Link to="/sms" className="underline">
+        SMS
+      </Link>
       <Link to="/profile" className="max-w-48 truncate underline">
         {user.name}
       </Link>

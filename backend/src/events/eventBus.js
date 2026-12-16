@@ -1,5 +1,7 @@
 const { EventEmitter } = require('node:events');
 
+const { logger } = require('../lib/logger');
+
 /**
  * Tells other parts of the app what has happened. So the booking code does not
  * need to know who listens: timers and open seat pages now, more later (AD-14).
@@ -25,7 +27,7 @@ function createEventBus() {
         try {
           listener(data);
         } catch (error) {
-          console.error(`A listener of "${name}" failed:`, error);
+          logger.error(`A listener of "${name}" failed:`, error);
         }
       });
     },

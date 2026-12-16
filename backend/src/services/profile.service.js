@@ -10,6 +10,7 @@ const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const smsLogRepository = require('../repositories/smsLog.repository');
 const userRepository = require('../repositories/user.repository');
 const { sendCodeEmail } = require('./verification.service');
+const { logger } = require('../lib/logger');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,7 +65,7 @@ function createProfileService({
         ...changeEmail({ name, what }),
       });
     } catch (error) {
-      console.error('A notice was not sent:', error.message);
+      logger.error('A notice was not sent:', error);
     }
   }
 

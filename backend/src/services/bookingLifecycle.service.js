@@ -16,6 +16,7 @@ const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const standingRepository = require('../repositories/standing.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
+const { logger } = require('../lib/logger');
 
 const MINUTE_MS = 60_000;
 
@@ -291,7 +292,7 @@ function createBookingLifecycle({ prisma, events, now }) {
       try {
         count += (await expireOne(id)) ? 1 : 0;
       } catch (error) {
-        console.error(`Booking ${id} could not be ended:`, error);
+        logger.error(`Booking ${id} could not be ended:`, error);
       }
     }
 

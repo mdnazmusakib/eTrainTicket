@@ -1,3 +1,6 @@
+import { globSync } from 'node:fs';
+import path from 'node:path';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
@@ -5,6 +8,14 @@ import { AuthProvider } from '../src/context/AuthContext';
 import AppRoutes from '../src/routes/AppRoutes';
 import { fakeBackend } from './fakeBackend';
 import { travelRoutes } from './travelData';
+
+// The app loads each page when it is needed. WHY all of them here, before the tests:
+// the first load translates the file, and on a slow PC that takes longer than a
+// test waits for a heading.
+const FEATURES = path.join(__dirname, '../src/features');
+globSync('**/*Page.jsx', { cwd: FEATURES }).forEach((file) =>
+  require(path.join(FEATURES, file)),
+);
 
 /** A fictional user, as the backend sends it. */
 export const RAHIM = {

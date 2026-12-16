@@ -21,6 +21,7 @@ const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const standingRepository = require('../repositories/standing.repository');
 const tripRepository = require('../repositories/trip.repository');
 const upgradeRepository = require('../repositories/upgrade.repository');
+const { logger } = require('../lib/logger');
 
 const MINUTE_MS = 60_000;
 
@@ -270,10 +271,7 @@ function createSeatUpgradeService({ prisma, events, smsSender, now }) {
         text: upgradeDoneSms(describeBooking(booking)),
       });
     } catch (error) {
-      console.error(
-        `SMS for booking ${bookingId} was not sent:`,
-        error.message,
-      );
+      logger.error(`SMS for booking ${bookingId} was not sent:`, error);
     }
   }
 
@@ -310,7 +308,7 @@ function createSeatUpgradeService({ prisma, events, smsSender, now }) {
         await tellOthers(bookingId);
       } catch (error) {
         // One problem must not stop the others.
-        console.error(`Seat change ${id} could not be ended:`, error.message);
+        logger.error(`Seat change ${id} could not be ended:`, error);
       }
     }
   }
