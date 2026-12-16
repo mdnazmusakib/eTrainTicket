@@ -109,9 +109,10 @@ export function countSeats(count) {
  *
  * @param {'NOT_OPEN' | 'QUOTA' | 'OPEN' | 'CLOSED' | 'CANCELLED'} phase
  * @param {number} freeSeats of the class
+ * @param {boolean} [isCounter] the counter sells until the train leaves (BR-06)
  * @returns {string | null}
  */
-export function getSaleNote(phase, freeSeats) {
+export function getSaleNote(phase, freeSeats, isCounter = false) {
   if (phase === 'NOT_OPEN') {
     return 'Tickets for this train are not on sale yet.';
   }
@@ -119,7 +120,9 @@ export function getSaleNote(phase, freeSeats) {
     return 'The railway has cancelled this train. Please choose another one.';
   }
   if (phase === 'CLOSED') {
-    return 'Online sales for this train have ended.';
+    return isCounter
+      ? 'This train has already left this station.'
+      : 'Online sales for this train have ended.';
   }
   if (phase === 'QUOTA') {
     return freeSeats === 0

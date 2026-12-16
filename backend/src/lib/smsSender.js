@@ -8,7 +8,7 @@ const smsLogRepository = require('../repositories/smsLog.repository');
  */
 function createSmsSender({ prisma, now }) {
   return {
-    /** @param {{ userId: number, phone: string, text: string }} sms */
+    /** @param {{ userId: number | null, phone: string, text: string }} sms userId is null for a customer without an account */
     async send({ userId, phone, text }) {
       await smsLogRepository.insertSms(prisma, {
         userId,

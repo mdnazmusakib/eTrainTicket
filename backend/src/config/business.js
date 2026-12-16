@@ -111,14 +111,17 @@ const MAX_HOLIDAY_COACHES = 21;
 /** A short journey pays for at least this part of the whole route (BR-24). */
 const MIN_DISTANCE_PERCENT = 60;
 
-/** Added to every ticket: 20 taka (BR-23). */
-const SERVICE_CHARGE_PAISA = 2_000;
+/** Added to every ticket: 20 taka, only for online users (BR-23; Sakib, 2026-12-16). */
+const SERVICE_CHARGE_PAISA = Object.freeze({ ONLINE: 2_000, COUNTER: 0 });
 
 /** From this moment on, every journey can be booked (BR-17). */
 const OPEN_POOL_HOURS = 48;
 
-/** Online sales end this long before the train leaves the passenger's station (BR-17). */
-const SALES_CLOSE_MINUTES = 30;
+/**
+ * Sales end this long before the train leaves the passenger's station (BR-17). The
+ * counter sells until the last moment (BR-06).
+ */
+const SALES_CLOSE_MINUTES = Object.freeze({ ONLINE: 30, COUNTER: 0 });
 
 /** How long chosen seats are kept, from the click on "Continue" (BR-09). */
 const HOLD_MINUTES = 8;
@@ -259,6 +262,8 @@ const RATE_LIMITS = Object.freeze({
     windowMs: 60_000,
   },
   HOLD: { name: 'hold', limit: 10, windowMs: MINUTE_MS },
+  // For one staff member. More than anybody can type.
+  COUNTER_SALE: { name: 'counter-sale', limit: 30, windowMs: MINUTE_MS },
   PAYMENT: { name: 'payment', limit: 10, windowMs: MINUTE_MS },
   // For one payment: how often a message or a browser makes us ask the company.
   PAYMENT_RESULT: { name: 'payment-result', limit: 10, windowMs: MINUTE_MS },

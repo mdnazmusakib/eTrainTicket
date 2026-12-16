@@ -8,16 +8,18 @@ import { addDays, formatDay, getSaleDays, isOnSale } from '../../lib/dates';
 import SearchForm from './SearchForm';
 import { toSearchUrl, toTripsPath } from './searchUrls';
 import TripCard from './TripCard';
+import { useSalesArea } from './useSalesArea';
 import { useTravelInfo } from './useTravelInfo';
 import PageHeading from '../../components/PageHeading';
 
 function DayButton({ day, children }) {
   const navigate = useNavigate();
+  const area = useSalesArea();
 
   return (
     <button
       disabled={!isOnSale(day.date)}
-      onClick={() => navigate(toSearchUrl(day))}
+      onClick={() => navigate(toSearchUrl(day, area))}
       className="cursor-pointer rounded-md border border-emerald-800 bg-white px-3 py-1 text-emerald-800 disabled:cursor-not-allowed disabled:border-slate-400 disabled:text-slate-500"
     >
       {children}
@@ -44,7 +46,8 @@ function ChangeSearch({ search, info }) {
 }
 
 function Results({ search, info }) {
-  const { data, error } = useApi(toTripsPath(search), authorizedRequest);
+  const area = useSalesArea();
+  const { data, error } = useApi(toTripsPath(search, area), authorizedRequest);
   const classNames = Object.fromEntries(
     info.coachClasses.map(({ code, displayName }) => [code, displayName]),
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { sellTicket } from '../../api/counter.api';
 import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
@@ -8,10 +9,13 @@ import LoadState from '../../components/LoadState';
 import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import { useCountdown } from '../../hooks/useCountdown';
+import { useSubmit } from '../../hooks/useSubmit';
 import { toDhakaDay } from '../../lib/dates';
 import { formatMinutes } from '../../lib/formatMinutes';
+import CustomerForm from '../counter/CustomerForm';
 import { getLineKey, getLineName } from '../search/classLines';
 import { toSearchUrl } from '../search/searchUrls';
+import { useSalesArea } from '../search/useSalesArea';
 import { useTravelInfo } from '../search/useTravelInfo';
 import {
   NOT_REFUNDABLE,
@@ -85,6 +89,8 @@ function ContinueBar({ seats, farePaisa, isSending, isWaiting, onContinue }) {
 function SeatChooser({ tripId, from, to, info }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const area = useSalesArea();
+  const isCounter = area !== '';
   const classCode = params.get('class') ?? '';
   const isExtra = params.get('xtra') === 'true';
   const line = { code: classCode, isExtra };
@@ -95,7 +101,7 @@ function SeatChooser({ tripId, from, to, info }) {
     ...(isExtra && { xtra: 'true' }),
   });
   const { data, error, lastData, reload } = useApi(
-    `/trips/${tripId}/seat-map?${query}`,
+    `${area}/trips/${tripId}/seat-map?${query}`,
     authorizedRequest,
   );
   const { viewers, isLive } = useLiveSeats(tripId, reload);
@@ -105,6 +111,34 @@ function SeatChooser({ tripId, from, to, info }) {
   const [message, setMessage] = useState(null);
   const [holdError, setHoldError] = useState(null);
   const [isSending, setIsSending] = useState(false);
+
+  /** The chosen seats, as the server wants them. */
+  const toChoice = (seats) => ({
+    tripId,
+    from: from.code,
+    to: to.code,
+    class: classCode,
+    seats: seats.map(({ coachId: id, seatNumber }) => ({
+      coachId: id,
+      seatNumber,
+    })),
+  });
+
+  // Only at the counter: the sale is the last step, without a hold (R1.9).
+  const saleForm = useSubmit(async (customer) => {
+    try {
+      const { booking } = await sellTicket({
+        ...toChoice(chosenSeats),
+        ...customer,
+      });
+      // replace: the back button must not open an old sale again.
+      navigate(`/counter/sales/${booking.id}`, { replace: true });
+    } catch (caught) {
+      // Shows which seat is gone.
+      reload();
+      throw caught;
+    }
+  });
 
   // While another class is loading, the train and the classes stay on the screen.
   const trip = (data ?? lastData)?.seatMap;
@@ -189,16 +223,7 @@ function SeatChooser({ tripId, from, to, info }) {
     try {
       const { booking } = await authorizedRequest('/bookings', {
         method: 'POST',
-        body: {
-          tripId,
-          from: from.code,
-          to: to.code,
-          class: classCode,
-          seats: seats.map(({ coachId: id, seatNumber }) => ({
-            coachId: id,
-            seatNumber,
-          })),
-        },
+        body: toChoice(seats),
       });
       navigate(`/bookings/${booking.id}`);
     } catch (caught) {
@@ -210,16 +235,14 @@ function SeatChooser({ tripId, from, to, info }) {
   }
 
   const day = toDhakaDay(new Date(trip.departureAt));
-  const saleNote = getSaleNote(trip.phase, freeSeats);
+  const saleNote = getSaleNote(trip.phase, freeSeats, isCounter);
   const top = (
     <>
       <Link
-        to={toSearchUrl({
-          from: from.code,
-          to: to.code,
-          date: day,
-          class: classCode,
-        })}
+        to={toSearchUrl(
+          { from: from.code, to: to.code, date: day, class: classCode },
+          area,
+        )}
         className="mb-1 inline-flex min-h-11 items-center text-emerald-800 underline"
       >
         Back to the trains
@@ -278,7 +301,11 @@ function SeatChooser({ tripId, from, to, info }) {
           {saleNote && <Note>{saleNote}</Note>}
           {!data.seatMap.isRefundable && (
             <Note>
-              <strong>{NOT_REFUNDABLE}</strong>
+              <strong>
+                {isCounter
+                  ? 'Please tell the customer: this ticket is not refundable.'
+                  : NOT_REFUNDABLE}
+              </strong>
             </Note>
           )}
           {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
@@ -316,20 +343,29 @@ function SeatChooser({ tripId, from, to, info }) {
               )}
             </p>
           )}
-          <ContinueBar
-            seats={free}
-            farePaisa={chosenClass.farePaisa}
-            isSending={isSending}
-            isWaiting={isWaiting}
-            onContinue={() => hold(free)}
-          />
+          {isCounter ? (
+            <CustomerForm
+              form={saleForm}
+              seats={free}
+              farePaisa={chosenClass.farePaisa}
+            />
+          ) : (
+            <ContinueBar
+              seats={free}
+              farePaisa={chosenClass.farePaisa}
+              isSending={isSending}
+              isWaiting={isWaiting}
+              onContinue={() => hold(free)}
+            />
+          )}
         </>
       )}
-      {lost.length > 0 && !isSending && (
+      {lost.length > 0 && !isSending && !saleForm.isSending && (
         <LostSeatsDialog
           lost={lost}
           free={free}
-          onContinue={() => hold(free)}
+          // At the counter, the customer must still pay for the others.
+          onContinue={() => (isCounter ? setChosenSeats(free) : hold(free))}
           onChooseAgain={() => setChosenSeats(free)}
         />
       )}

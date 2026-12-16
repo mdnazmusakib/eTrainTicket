@@ -10,6 +10,10 @@ import BookingPage from '../features/booking/BookingPage';
 import CancelPage from '../features/booking/CancelPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
+import RefundPage from '../features/counter/RefundPage';
+import SaleTicketPage from '../features/counter/SaleTicketPage';
+import SellPage from '../features/counter/SellPage';
+import TodayPage from '../features/counter/TodayPage';
 import EmailPage from '../features/email/EmailPage';
 import FeedbackPage from '../features/feedback/FeedbackPage';
 import HomePage from '../features/home/HomePage';
@@ -36,6 +40,9 @@ const READY_PAGES = {
   '/organizer': <ExtraCoachesPage />,
   '/organizer/holiday-trains': <HolidayTrainsPage />,
   '/organizer/trips': <TripsPage area="organizer" />,
+  '/counter': <SellPage />,
+  '/counter/refunds': <RefundPage />,
+  '/counter/sales': <TodayPage />,
 };
 
 /** The route table: which page belongs to which URL, and who may open it. */
@@ -66,6 +73,12 @@ export default function AppRoutes() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />
           <Route path="/email" element={<EmailPage />} />
+          {/* The next steps of a sale. They have no link in the header. */}
+          <Route element={<RoleRoute role="COUNTER_STAFF" />}>
+            <Route path="/counter/search" element={<SearchPage />} />
+            <Route path="/counter/trips/:tripId/seats" element={<SeatPage />} />
+            <Route path="/counter/sales/:id" element={<SaleTicketPage />} />
+          </Route>
           {Object.entries(ROLE_PAGES).map(([role, pages]) => (
             <Route key={role} element={<RoleRoute role={role} />}>
               {pages.map(({ path, title }) => (

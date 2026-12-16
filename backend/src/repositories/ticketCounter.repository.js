@@ -1,4 +1,5 @@
 const { MAX_TICKETS_PER_DAY } = require('../config/business');
+const { toPersonKey } = require('../domain/nid');
 
 /**
  * @typedef {import('@prisma/client').PrismaClient | import('@prisma/client').Prisma.TransactionClient} Db
@@ -15,7 +16,8 @@ const { MAX_TICKETS_PER_DAY } = require('../config/business');
 // whole transaction with an error. This way we get a friendly "no" instead.
 
 /**
- * Adds tickets to the day of one person (R4, BR-08).
+ * Adds tickets to the day of one person (R4, BR-08). The website and the counter
+ * use the same row, so there is only one limit.
  *
  * @param {Tx} tx
  * @param {{ nid: string, purchaseDate: Date }} day
@@ -25,7 +27,7 @@ const { MAX_TICKETS_PER_DAY } = require('../config/business');
 async function addTickets(tx, { nid, purchaseDate }, amount) {
   const changedRows = await tx.$executeRaw`
     INSERT INTO "DailyTicketCount" AS day ("nid", "purchaseDate", "count")
-    VALUES (${nid}, ${purchaseDate}::date, ${amount})
+    VALUES (${toPersonKey(nid)}, ${purchaseDate}::date, ${amount})
     ON CONFLICT ("nid", "purchaseDate")
     DO UPDATE SET "count" = day."count" + ${amount}
     WHERE day."count" + ${amount} <= ${MAX_TICKETS_PER_DAY}`;
@@ -40,23 +42,37 @@ async function addTickets(tx, { nid, purchaseDate }, amount) {
  */
 function removeTickets(tx, { nid, purchaseDate }, amount) {
   return tx.dailyTicketCount.update({
-    where: { nid_purchaseDate: { nid, purchaseDate } },
+    where: { nid_purchaseDate: { nid: toPersonKey(nid), purchaseDate } },
     data: { count: { decrement: amount } },
   });
 }
 
 /**
  * @param {Db} db
- * @param {{ userId: number, purchaseDate: Date }} day
+ * @param {{ nid: string, purchaseDate: Date }} day
  * @returns {Promise<number>}
  */
-async function countTickets(db, { userId, purchaseDate }) {
-  const [row] = await db.$queryRaw`
-    SELECT day."count" FROM "DailyTicketCount" day
-    JOIN "User" ON "User".nid = day.nid
-    WHERE "User".id = ${userId} AND day."purchaseDate" = ${purchaseDate}::date`;
+async function countTickets(db, { nid, purchaseDate }) {
+  const day = await db.dailyTicketCount.findUnique({
+    where: { nid_purchaseDate: { nid: toPersonKey(nid), purchaseDate } },
+    select: { count: true },
+  });
 
-  return row?.count ?? 0;
+  return day?.count ?? 0;
+}
+
+/**
+ * @param {Db} db
+ * @param {{ userId: number, purchaseDate: Date }} day
+ * @returns {Promise<number>} also what the counter has sold to the NID of this user
+ */
+async function countUserTickets(db, { userId, purchaseDate }) {
+  const { nid } = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { nid: true },
+  });
+
+  return countTickets(db, { nid, purchaseDate });
 }
 
 /**
@@ -150,6 +166,7 @@ function findUsedQuotas(db, tripIds, now) {
 module.exports = {
   addTickets,
   countTickets,
+  countUserTickets,
   findUsedQuotas,
   removeTickets,
   returnQuota,

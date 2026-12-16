@@ -73,7 +73,8 @@ describe('admin API (R1.6)', () => {
       expect(response.body.user).toEqual({
         id: rahim.id,
         name: rahim.name,
-        email: rahim.email,
+        // Only the first letter (DB5).
+        email: 'r***@example.com',
         phone: rahim.phone,
         role: 'USER',
         isVerified: true,

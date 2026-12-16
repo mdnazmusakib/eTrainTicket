@@ -367,3 +367,15 @@ Full explanation: [docs/learn/29-holiday-trains/explanation.md](learn/29-holiday
 - **Table lock:** for the rare case in which there is no row to lock yet. Reading goes on
 - **The question that locks (`SELECT ... FOR SHARE`):** after the wait, PostgreSQL checks the condition again
 - **One rule, one place:** the page asks the server for the new times and does not calculate them again
+
+## Task 30 (2026-12-16): ticket counter (P8 part 3)
+
+Full explanation: [docs/learn/30-ticket-counter/explanation.md](learn/30-ticket-counter/explanation.md)
+
+- **One limit for two ways to buy:** count for the person (NID), not for the account. Both ways write into the same row
+- **Read, then write is a race:** two requests read "0", and both write. One question that checks and adds stops this
+- **Share the guards:** the website and the counter call the same service, so no rule can be forgotten in one of them
+- **One table with a "channel":** the CHECK in the database says which columns each kind must have
+- **Transaction:** ticket, seats and cash are saved together, or nothing is saved
+- **No personal numbers in an address:** use POST, because addresses are written into logs
+- **A job cannot pay cash:** this refund waits for a person

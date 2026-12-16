@@ -13,6 +13,7 @@ const LOOKS = {
  * @param {string} props.button
  * @param {string} [props.doneText] - Shown after success.
  * @param {keyof typeof LOOKS} [props.look]
+ * @param {boolean} [props.isDisabled] - Something is missing before this form.
  * @param {import('react').ReactNode} [props.children] - The fields.
  */
 export default function SubmitForm({
@@ -20,6 +21,7 @@ export default function SubmitForm({
   button,
   doneText,
   look = 'normal',
+  isDisabled = false,
   children,
 }) {
   return (
@@ -37,7 +39,7 @@ export default function SubmitForm({
         </p>
       )}
       <button
-        disabled={form.isSending}
+        disabled={form.isSending || isDisabled}
         className={`mt-6 min-h-11 w-full cursor-pointer rounded-md px-4 py-2 font-medium disabled:cursor-default disabled:bg-slate-500 disabled:text-white ${LOOKS[look]}`}
       >
         {form.isSending ? 'Please wait...' : button}

@@ -8,6 +8,12 @@ const {
 const PAISA_PER_TAKA = 100;
 
 /**
+ * Where a ticket is sold: the website, or the counter in a station (BR-06).
+ *
+ * @typedef {import('@prisma/client').BookingChannel} BookingChannel
+ */
+
+/**
  * @typedef {object} Fare all amounts are whole numbers in paisa (1 taka = 100 paisa)
  * @property {number} basePaisa the price without the service charge, always whole taka
  * @property {number} serviceChargePaisa
@@ -30,6 +36,7 @@ const PAISA_PER_TAKA = 100;
  * @param {boolean} [journey.isExtra] a seat in an XTRA coach costs 20% or 30% more (BR-43)
  * @param {boolean} [journey.isHoliday] every seat of a holiday train costs the same more. It is never added twice
  * @param {boolean} [journey.isStanding] a standing ticket costs half
+ * @param {BookingChannel} [journey.channel] only online tickets have the service charge
  * @returns {Fare}
  * @throws {Error} when the class has no rate
  */
@@ -40,6 +47,7 @@ function calculateFare({
   isExtra = false,
   isHoliday = false,
   isStanding = false,
+  channel = 'ONLINE',
 }) {
   const rate = RATES_PAISA_PER_KM[classCode];
   if (!rate) {
@@ -55,10 +63,11 @@ function calculateFare({
   const baseTaka = Math.ceil((billable * rate * percent) / divisor);
 
   const basePaisa = baseTaka * PAISA_PER_TAKA;
+  const serviceChargePaisa = SERVICE_CHARGE_PAISA[channel];
   return {
     basePaisa,
-    serviceChargePaisa: SERVICE_CHARGE_PAISA,
-    totalPaisa: basePaisa + SERVICE_CHARGE_PAISA,
+    serviceChargePaisa,
+    totalPaisa: basePaisa + serviceChargePaisa,
   };
 }
 

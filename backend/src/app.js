@@ -7,6 +7,7 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const { createBookingRoutes } = require('./routes/booking.routes');
+const { createCounterRoutes } = require('./routes/counter.routes');
 const healthRoutes = require('./routes/health.routes');
 const { createOrganizerRoutes } = require('./routes/organizer.routes');
 const { createPaymentRoutes } = require('./routes/payment.routes');
@@ -27,6 +28,8 @@ function createApp({
   adminService,
   authService,
   bookingService,
+  counterRefundService,
+  counterService,
   extraCoachService,
   holidayTrainService,
   feedbackService,
@@ -73,6 +76,17 @@ function createApp({
       extraCoachService,
       holidayTrainService,
       tripCancellationService,
+    }),
+  );
+  app.use(
+    '/api/counter',
+    createCounterRoutes({
+      authService,
+      counterRefundService,
+      counterService,
+      rateLimiter,
+      seatMapService,
+      tripSearchService,
     }),
   );
   app.use('/api', createProfileRoutes({ authService, profileService }));

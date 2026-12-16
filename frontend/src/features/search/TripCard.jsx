@@ -4,6 +4,7 @@ import TrainRating from '../../components/TrainRating';
 import { formatDuration, formatTime } from '../../lib/dates';
 import { getLineKey, getLineName } from './classLines';
 import { toSeatsUrl } from './searchUrls';
+import { useSalesArea } from './useSalesArea';
 
 function seatText(count) {
   if (count === 0) {
@@ -31,6 +32,7 @@ function Tag({ children }) {
 export default function TripCard({ trip, search, classNames }) {
   const { train, departureAt, arrivalAt, classes, isCancelled, isHoliday } =
     trip;
+  const area = useSalesArea();
   const { date: day, class: chosenClass } = search;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
   const hasClass = classes.some(({ code }) => code === chosenClass);
@@ -64,7 +66,11 @@ export default function TripCard({ trip, search, classNames }) {
             {classes.map(({ code, isExtra, farePaisa, freeSeats }) => (
               <li key={getLineKey({ code, isExtra })}>
                 <Link
-                  to={toSeatsUrl(trip.id, { ...search, class: code, isExtra })}
+                  to={toSeatsUrl(
+                    trip.id,
+                    { ...search, class: code, isExtra },
+                    area,
+                  )}
                   className={`flex h-full w-full flex-col rounded-md border-2 p-2 text-left text-sm ${
                     code === chosenClass
                       ? 'border-emerald-800 bg-emerald-50'

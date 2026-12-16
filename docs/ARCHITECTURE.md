@@ -198,7 +198,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
-| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `arrivalAt`, `totalPaisa`, `pnr` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`. P6 adds `pnr` (**CHECK: a CONFIRMED booking always has one**) and `arrivalAt`. The others follow with their features |
+| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `arrivalAt`, `totalPaisa`, `pnr` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`. P6 adds `pnr` (**CHECK: a CONFIRMED booking always has one**) and `arrivalAt`. P8 adds `channel`, the customer and `soldById` (**CHECK: an account, or a customer and a seller, never both**). The others follow with their features |
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
 | Inventory | `SeatReservation` | `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard. No `tripId`, because a coach belongs to one trip (AD-39) |
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
@@ -431,7 +431,8 @@ sequenceDiagram
     J->>J: payBack(refundId) to the company (simulated)
     J->>D: Refund PAID, email saved
 ```
-- **Counter sales (BR-06):** the counter service reuses the same guards in one transaction and creates the booking directly as CONFIRMED with `channel = COUNTER` and a cash `Payment`. No gateway.
+- **Counter sales (BR-06):** the counter service reuses the same guards in one transaction and creates the booking directly as CONFIRMED with `channel = COUNTER` and a cash `Payment`. No gateway. The website and the counter share these guards in `seatSale.service.js` (AD-81). The limit of 4 is one row for each NID and day, for both (AD-82).
+- **Counter refunds (BR-39):** the ticket needs the PNR and the whole NID. `counterRefund.service.js` locks the booking, checks again, and saves the refund as PAID with `paidById`. After a cancelled train, the refund stays PENDING until staff pays it: the payout job leaves out `CASH`.
 
 ## 11. Notification architecture
 
@@ -627,6 +628,10 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-78 | The number of a holiday train comes after a table lock (`LOCK TABLE ... SHARE ROW EXCLUSIVE`), because the new row does not exist yet and cannot be locked. The unique number is the last guard. Alternative: try again after a unique error; but it is more code for something that happens a few times a year (2026-12-16) | 7.7 |
 | AD-79 | A removed day keeps its `Trip` row and gets `removedAt`. Bookings that have ended still point to it. A buyer holds the trip with `FOR SHARE`, the removal with `FOR UPDATE`: so one waits for the other. Alternative: use `cancelledAt`; but then the search shows "Cancelled by the railway" (2026-12-16) | 7.1 |
 | AD-80 | The page asks the server for the new times (`/holiday-trains/preview`). So the rule for times over midnight exists only once. Alternative: calculate in the browser; faster, but the two can become different (2026-12-16) | 6 |
+| AD-81 | The website and the counter use one service for the checks and the locks of a sale (`seatSale.service.js`). Alternative: own checks at the counter; less to move, but two copies become different (2026-12-16) | 10 |
+| AD-82 | The limit of 4 counts with a person key made from the NID: 17 digits (with the year of birth) count like the 13 digits without it. Alternative: the typed number; but then one person has two limits (2026-12-16) | 8.2 |
+| AD-83 | Counter tickets are rows in `Booking` with `channel`, and no account. Alternative: an own table; but then the seat map, the ticket check and the cancelled trains need everything twice (2026-12-16) | 7 |
+| AD-84 | `useSalesArea` reads from the address if the search and the seat page work for a passenger or for the counter. Alternative: own pages for the counter; but then the same seat map exists twice (2026-12-16) | 6 |
 
 ## 18. Open points
 

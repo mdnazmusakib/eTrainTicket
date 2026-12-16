@@ -9,58 +9,30 @@ const {
   describePassenger,
 } = require('../domain/bookingDetails');
 const { isHold } = require('../domain/bookingStateMachine');
-const { calculateFare } = require('../domain/fare');
 const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
-const { findJourney, getSegments } = require('../domain/journey');
 const { getCancellation, isRefundable } = require('../domain/refundPolicy');
-const { calculateQuotas } = require('../domain/quota');
-const { getSalesPhase } = require('../domain/salesWindow');
-const { formatSeatLabel } = require('../domain/seatLayouts');
 const { toServiceDate } = require('../domain/serviceDate');
-const {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} = require('../lib/errors');
+const { ConflictError, NotFoundError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
-const tripRepository = require('../repositories/trip.repository');
+const { TRANSACTION_OPTIONS } = require('./seatSale.service');
 
 const MINUTE_MS = 60_000;
-
-// WHY longer than Prisma's 2 and 5 seconds: when a sale opens, many people want
-// the same coach, and each one waits for the one before.
-const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 10_000 };
-
-const NOT_ON_SALE = {
-  NOT_OPEN: 'Tickets for this train are not on sale yet.',
-  CLOSED: 'Online sales for this train have ended.',
-  CANCELLED: 'The railway has cancelled this train.',
-};
-
-/**
- * @typedef {object} HoldInput checked by holdSchema
- * @property {number} tripId
- * @property {string} from station code
- * @property {string} to
- * @property {string} class
- * @property {{ coachId: number, seatNumber: number }[]} seats
- */
 
 /**
  * Creates the service for the bookings of a user (R3, R4, R7, R8).
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
- * @param {ReturnType<import('../lib/seatLock').createSeatLock>} needs.seatLock
+ * @param {ReturnType<import('./seatSale.service').createSeatSale>} needs.seatSale
  * @param {ReturnType<import('./bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('../events/eventBus').createEventBus>} needs.events
  * @param {() => Date} needs.now
  */
 function createBookingService({
   prisma,
-  seatLock,
+  seatSale,
   bookingLifecycle,
   events,
   now,
@@ -125,145 +97,17 @@ function createBookingService({
   }
 
   /**
-   * @returns {boolean} true when the seats come from the quota of the boarding station
-   * @throws {ConflictError} when this journey is not on sale now (R7)
-   */
-  function checkSale(trip, { departureAt, stopKms, toIndex }) {
-    const phase = getSalesPhase(
-      {
-        departureAt: trip.departureAt,
-        boardingAt: departureAt,
-        isCancelled: trip.cancelledAt !== null,
-      },
-      now(),
-    );
-    if (NOT_ON_SALE[phase]) {
-      throw new ConflictError(`SALE_${phase}`, NOT_ON_SALE[phase]);
-    }
-    const usesQuota = phase === 'QUOTA';
-    if (usesQuota && toIndex !== stopKms.length - 1) {
-      throw new ConflictError(
-        'ONLY_TO_LAST_STATION',
-        'Until 48 hours before departure, only tickets to the last station are sold.',
-      );
-    }
-
-    return usesQuota;
-  }
-
-  /**
-   * Reads the trip, and checks everything that other users cannot change. WHY
-   * before the transaction: locks should be as short as possible.
-   *
-   * @param {HoldInput} input
-   */
-  async function planHold({ tripId, from, to, class: classCode, seats }) {
-    const trip = await tripRepository.findTripWithCoaches(
-      prisma,
-      tripId,
-      classCode,
-    );
-    if (!trip) {
-      throw new NotFoundError('There is no such trip.');
-    }
-    const journey = findJourney(
-      { serviceDate: trip.serviceDate, stops: trip.train.stops },
-      from,
-      to,
-    );
-    if (!journey) {
-      throw new ValidationError({ to: 'is not on the way of this train' });
-    }
-    const coaches = new Map(trip.coaches.map((coach) => [coach.id, coach]));
-    const exists = ({ coachId, seatNumber }) =>
-      coaches.has(coachId) && seatNumber <= coaches.get(coachId).seatCount;
-    if (!seats.every(exists)) {
-      throw new ValidationError({ seats: 'has a seat that does not exist' });
-    }
-
-    // The coaches decide, not the user: XTRA coaches have another price.
-    const { isExtra } = coaches.get(seats[0].coachId);
-    if (seats.some(({ coachId }) => coaches.get(coachId).isExtra !== isExtra)) {
-      throw new ValidationError({
-        seats: 'must all be in normal coaches, or all in XTRA coaches',
-      });
-    }
-
-    const { arrivalAt, stopKms, fromIndex, toIndex } = journey;
-    const seatCount = trip.coaches
-      .filter((coach) => coach.isExtra === isExtra)
-      .reduce((sum, coach) => sum + coach.seatCount, 0);
-    return {
-      tripId,
-      classCode,
-      isExtra,
-      seats,
-      coaches,
-      fromIndex,
-      toIndex,
-      arrivalAt,
-      segments: getSegments(journey),
-      usesQuota: checkSale(trip, journey),
-      quota: calculateQuotas(stopKms, seatCount)[fromIndex],
-      fare: calculateFare({
-        km: stopKms[toIndex] - stopKms[fromIndex],
-        routeKm: stopKms.at(-1),
-        classCode,
-        isExtra,
-        isHoliday: trip.specialOccasion,
-      }),
-    };
-  }
-
-  /** @typedef {Awaited<ReturnType<typeof planHold>>} Plan */
-
-  /** @param {Plan} plan */
-  async function checkSeatsAreFree(
-    tx,
-    { seats, segments, coaches, classCode },
-  ) {
-    const [taken] = await bookingRepository.findTakenSeats(tx, seats, segments);
-
-    if (taken) {
-      const { code } = coaches.get(taken.coachId);
-      const label = formatSeatLabel(code, classCode, taken.seatNumber);
-      throw new ConflictError(
-        'SEAT_TAKEN',
-        `Seat ${label} is not free any more. Please choose another seat.`,
-      );
-    }
-  }
-
-  /** @param {Plan} plan */
-  async function takeStationSeats(tx, plan) {
-    const { tripId, classCode, isExtra, fromIndex, quota, seats } = plan;
-    const isTaken = await ticketCounterRepository.takeQuota(
-      tx,
-      { tripId, classCode, isExtra, boardingStopIndex: fromIndex },
-      quota,
-      seats.length,
-    );
-
-    if (!isTaken) {
-      throw new ConflictError(
-        'QUOTA_FULL',
-        'Your station does not have enough seats left. From 48 hours before departure, all free seats are sold together.',
-      );
-    }
-  }
-
-  /**
    * The steps of one hold in one transaction: an error in any step takes back all
    * steps before it. The locks always come in the same order: user, trip, coaches,
    * ticket count, quota.
    *
    * @param {import('@prisma/client').Prisma.TransactionClient} tx
    * @param {number} userId
-   * @param {Plan} plan
+   * @param {import('./seatSale.service').Plan} plan
    * @returns {Promise<number>} the id of the booking
    */
   async function saveHold(tx, userId, plan) {
-    const { tripId, classCode, seats, segments, usesQuota, fare } = plan;
+    const { tripId } = plan;
     const createdAt = now();
     const purchaseDate = toServiceDate(createdAt);
 
@@ -291,89 +135,29 @@ function createBookingService({
       );
     }
 
-    // Asked again: the admin may have cancelled the trip since planHold.
-    const { isCancelled, isRemoved } = await tripRepository.lockTrip(
-      tx,
-      tripId,
-    );
-    if (isCancelled) {
-      throw new ConflictError('SALE_CANCELLED', NOT_ON_SALE.CANCELLED);
-    }
-    if (isRemoved) {
-      throw new ConflictError(
-        'TRIP_REMOVED',
-        'This train does not run on this day any more. Please choose another train.',
-      );
-    }
-    const areCoachesThere = await bookingRepository.lockCoaches(
-      tx,
-      seats.map(({ coachId }) => coachId),
-    );
-    if (!areCoachesThere) {
-      throw new ConflictError(
-        'COACH_REMOVED',
-        'This coach is not on the train any more. Please choose another seat.',
-      );
-    }
-    await checkSeatsAreFree(tx, plan);
+    await seatSale.takeSeats(tx, plan, { nid, purchaseDate });
 
-    const isWithinLimit = await ticketCounterRepository.addTickets(
-      tx,
-      { nid, purchaseDate },
-      seats.length,
-    );
-    if (!isWithinLimit) {
-      throw new ConflictError(
-        'DAILY_LIMIT',
-        `You can buy at most ${MAX_TICKETS_PER_DAY} tickets per day, for all trains together.`,
-      );
-    }
-    if (usesQuota) {
-      await takeStationSeats(tx, plan);
-    }
-
-    return bookingRepository.insertBooking(
-      tx,
-      {
-        userId,
-        tripId,
-        classCode,
-        isExtra: plan.isExtra,
-        fromStopIndex: plan.fromIndex,
-        toStopIndex: plan.toIndex,
-        arrivalAt: plan.arrivalAt,
-        status: 'HELD',
-        purchaseDate,
-        usesQuota,
-        createdAt,
-        expiresAt: new Date(createdAt.getTime() + HOLD_MINUTES * MINUTE_MS),
-      },
-      seats.map(({ coachId, seatNumber }) => ({
-        coachId,
-        seatNumber,
-        basePaisa: fare.basePaisa,
-        serviceChargePaisa: fare.serviceChargePaisa,
-      })),
-      segments,
-    );
+    return seatSale.insertBooking(tx, plan, {
+      userId,
+      status: 'HELD',
+      purchaseDate,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + HOLD_MINUTES * MINUTE_MS),
+    });
   }
 
   /**
    * Keeps seats for a user for 8 minutes (R3.2, BR-09).
    *
    * @param {number} userId
-   * @param {HoldInput} input
+   * @param {import('./seatSale.service').SeatChoice} input
    * @throws {NotFoundError | ValidationError | ConflictError}
    */
   async function hold(userId, input) {
-    const plan = await planHold(input);
-    const { tripId, seats, segments } = plan;
+    const plan = await seatSale.planSale(input, 'ONLINE');
+    const { tripId } = plan;
 
-    // The same things that the database protects: one seat on one part of the route.
-    const lockKeys = seats.flatMap(({ coachId, seatNumber }) =>
-      segments.map((segment) => `seat:${coachId}:${seatNumber}:${segment}`),
-    );
-    const id = await seatLock.withLock(lockKeys, async () => {
+    const id = await seatSale.withSeatLock(plan, async () => {
       // The job runs only once a minute. Holds that are over must not stop this
       // user now (BR-37).
       await bookingLifecycle.expireOverdue({ tripId, userId });
@@ -446,7 +230,7 @@ function createBookingService({
       userId,
       now(),
     );
-    const ticketCount = await ticketCounterRepository.countTickets(prisma, {
+    const ticketCount = await ticketCounterRepository.countUserTickets(prisma, {
       userId,
       purchaseDate: toServiceDate(now()),
     });

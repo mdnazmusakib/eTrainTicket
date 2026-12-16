@@ -147,7 +147,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-03 | Input formats (R1.1) | Phone `^01[3-9]\d{8}$`; NID exactly 10, 13 or 17 digits; password at least 8 characters. Fictional data only. | Bangladesh formats; simple and testable. |
 | BR-04 | Sessions (R1.4, R21.2) | Short access JWT (15 min) + refresh token in an httpOnly cookie; refresh tokens revoked on password change. Built beginner-first. | Industry standard and safer. |
 | BR-05 | Roles (R1.6) | One role per user; every role can also do normal USER actions. | Simpler checks and tests. |
-| BR-06 | Counter sales (R1.9) | Payment recorded as cash, no gateway; no account required. The 4-per-day limit (BR-08) is tracked by NID and **shared between counter and online tickets** (U10). Standing tickets at the counter use the BR-23 price. | Matches a real counter; one person cannot exceed 4 by mixing channels. |
+| BR-06 | Counter sales (R1.9) | Payment recorded as cash, no gateway; no account required. The 4-per-day limit (BR-08) is tracked by NID and **shared between counter and online tickets** (U10). Standing tickets at the counter use the BR-23 price. **No service charge at the counter (Sakib, 2026-12-16), see section 4.** | Matches a real counter; one person cannot exceed 4 by mixing channels. |
 | BR-07 | TTE upgrades (R1.12) | Only standing → seat upgrades. Class upgrades are out of scope for now. | Keeps scope small. |
 | BR-09 | Hold time (R3.2, R10.2) | **8 minutes** from the click on "Continue". Starting the payment adds **2 minutes** to the time that is left, **once** (6:00 left becomes 8:00). So seats are kept for at most 10 minutes. Both in config. **Changed on 2026-12-15 (before: 15 minutes in total), and corrected by Sakib on the same day: 2 minutes are added, the time does not start again. See section 4.** The clock of the server decides; the exact end is too late. The payment page closes 1 minute before the end. | Seats are free again sooner, and everyone has enough time to pay. |
 | BR-10 | Trains vs organizer trips (R2.3) | Seeded templates create daily trips automatically; organizers can also create one-off special trains. | Uses the provided data and still meets R2. |
@@ -575,6 +575,36 @@ Holiday trains, decided by Sakib on 2026-12-16 (P8 part 2):
 - The distances start again at 0 at the first station that stays. The fare uses the new route (BR-24).
 - The 20% or 30% is added once (BR-43), in the order of BR-24.
 
+### Ticket counter: BR-06, BR-08, BR-39 (2026-12-16, P8 part 3)
+
+| Question | Choice (Sakib, 2026-12-16) | Other options |
+|---|---|---|
+| Does a counter ticket cost the 20 taka service charge? | **No. "The 20 taka is only for online users."** Train 701, CGP to DAC, SHOVAN: 351 taka at the counter, 371 taka online. | The same price everywhere |
+| Until when does the counter sell? | **Until the train leaves the station of the customer.** | 30 minutes before, like online |
+| Does the counter have its own seats? | **No. All seats are shared with the website,** with the same sale rules (BR-17 to BR-20). | A fixed part for the counter |
+| How does the customer prove that the ticket is theirs? | **The PNR of the printed ticket and the full NID. Both must fit.** | Also a code by SMS |
+| The railway cancels the train. How does the customer get 100% back? | **In cash at the counter. The refund waits until staff has paid it.** | Marked as paid after 10 minutes |
+
+**The limit of 4 tickets is one limit for each NID and day, for the website and the counter together** (Sakib, 2026-12-16). Who has bought 4 online gets none at the counter, and the other way round. Also 2 + 2, and also when both are bought at the same moment.
+
+Proposed by me and confirmed by Sakib on 2026-12-16:
+
+- Cash only. One sale is one train, one class and one customer. The NID of the customer counts for all seats, for example for children.
+- The same refund rules as online (BR-38), for the whole ticket. Holiday trains and XTRA coaches: no refund, and staff sees it before the sale.
+- Online tickets are refunded only online, counter tickets only at the counter (R22.8).
+- No 8-minute hold: the seats are sold with one click.
+- Every staff member can sell for every station at every time, and refund every counter ticket.
+- A counter ticket is not in "My bookings", also when the NID has an account.
+- No emails and no feedback request. When a train is cancelled, a simulated SMS is saved.
+- After the sale, NID and phone show only the last 4 digits. The admin page shows only the first letter of an email address.
+
+Details, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| An NID has 13 or 17 digits? | Both count as **one person.** The 17 digits are the year of birth and then the 13 digits. | Otherwise one person could buy 4 + 4 tickets. |
+| A person has an old NID (13 digits) and a new smart card (10 digits)? | They count as **two.** The numbers have nothing in common, and only the NID server of the government knows both. | Not possible in this project. |
+
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
 Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.
@@ -599,6 +629,7 @@ Details of standing tickets. My reading, **to confirm with Sakib when P8 is plan
 1. "1 day before" starts at 00:00 (Bangladesh time) on the day before the journey. Online, it ends with the normal sale. At the counter, it ends when the train leaves.
 2. "One for each person" means one standing ticket for each NID and journey. It also counts for the 4 tickets per day (BR-08).
 3. The 50 taka are paid online with the payment companies, or to the TTE as cash (simulated).
+4. At the counter, a standing ticket costs no service charge: 50% of the SHOVAN fare, at least 60 and at most 120 taka, without + 20. This follows from "the 20 taka is only for online users" (Sakib, 2026-12-16).
 
 ## 5. Notes for other documents
 
