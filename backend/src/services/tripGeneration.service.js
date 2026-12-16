@@ -1,5 +1,6 @@
 const { TRIP_DAYS } = require('../config/business');
 const { buildCoaches } = require('../domain/coachComposition');
+const { buildExtraCoaches } = require('../domain/extraCoaches');
 const { runsAsNightTrain } = require('../domain/nightTrain');
 const {
   addDays,
@@ -7,6 +8,7 @@ const {
   toMoment,
   toServiceDate,
 } = require('../domain/serviceDate');
+const extraCoachRepository = require('../repositories/extraCoach.repository');
 const trainRepository = require('../repositories/train.repository');
 const tripRepository = require('../repositories/trip.repository');
 
@@ -14,7 +16,7 @@ const tripRepository = require('../repositories/trip.repository');
 // second run at the same moment has to wait until the first one is finished.
 const TRANSACTION_OPTIONS = { maxWait: 30_000, timeout: 60_000 };
 
-/** Adds the missing trips of one date, each with its coaches. */
+/** Adds the missing trips of one date, each with its normal and XTRA coaches. */
 async function generateDay(prisma, serviceDate, trains) {
   const runningTrains = trains.filter((train) =>
     runsOnDate(train.offDay, serviceDate),
@@ -29,6 +31,14 @@ async function generateDay(prisma, serviceDate, trains) {
   // WHY one transaction per day: a trip is never visible without its coaches.
   // And if day 7 fails, days 1 to 6 stay, and the next run continues there.
   return prisma.$transaction(async (tx) => {
+    // WHY: an organizer may add XTRA coaches at this moment. Without the lock,
+    // the organizer would not see the new trip, and we would not see the plan.
+    await trainRepository.lockForTripGeneration(tx, [...coachesByTrain.keys()]);
+    const plans = await extraCoachRepository.findPlans(tx, {
+      firstDate: serviceDate,
+      lastDate: serviceDate,
+    });
+
     const newTrips = await tripRepository.insertNewTrips(
       tx,
       runningTrains.map((train) => ({
@@ -40,7 +50,17 @@ async function generateDay(prisma, serviceDate, trains) {
     const coachCount = await tripRepository.insertCoaches(
       tx,
       newTrips.flatMap(({ id, trainId }) =>
-        coachesByTrain.get(trainId).map((coach) => ({ ...coach, tripId: id })),
+        plans
+          .filter((plan) => plan.trainId === trainId)
+          .reduce(
+            // Each plan sees the coaches of the plans before it.
+            (coaches, plan) => [
+              ...coaches,
+              ...buildExtraCoaches(plan, coaches),
+            ],
+            coachesByTrain.get(trainId),
+          )
+          .map((coach) => ({ ...coach, tripId: id })),
       ),
     );
 

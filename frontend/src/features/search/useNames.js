@@ -1,10 +1,11 @@
+import { getLineName } from './classLines';
 import { useTravelInfo } from './useTravelInfo';
 
 /**
  * Codes -> the names that people read.
  *
  * @returns {{
- *   names?: (journey: { from: string, to: string, class: string }) => { from: string, to: string, className: string },
+ *   names?: (journey: { from: string, to: string, class: string, isExtra?: boolean }) => { from: string, to: string, className: string },
  *   error?: Error,
  * }} names is empty while the lists are loading
  */
@@ -20,10 +21,10 @@ export function useNames() {
     info.coachClasses.find((one) => one.code === code)?.displayName ?? code;
 
   return {
-    names: ({ from, to, class: classCode }) => ({
+    names: ({ from, to, class: classCode, isExtra }) => ({
       from: stationOf(from),
       to: stationOf(to),
-      className: classOf(classCode),
+      className: getLineName(classOf(classCode), isExtra),
     }),
   };
 }

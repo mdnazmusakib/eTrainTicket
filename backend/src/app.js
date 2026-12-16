@@ -8,6 +8,7 @@ const { createAdminRoutes } = require('./routes/admin.routes');
 const { createAuthRoutes } = require('./routes/auth.routes');
 const { createBookingRoutes } = require('./routes/booking.routes');
 const healthRoutes = require('./routes/health.routes');
+const { createOrganizerRoutes } = require('./routes/organizer.routes');
 const { createPaymentRoutes } = require('./routes/payment.routes');
 const { createProfileRoutes } = require('./routes/profile.routes');
 const { createRecentSearchRoutes } = require('./routes/recentSearch.routes');
@@ -26,6 +27,7 @@ function createApp({
   adminService,
   authService,
   bookingService,
+  extraCoachService,
   feedbackService,
   paymentGateways,
   paymentService,
@@ -60,6 +62,14 @@ function createApp({
       authService,
       adminService,
       feedbackService,
+      tripCancellationService,
+    }),
+  );
+  app.use(
+    '/api/organizer',
+    createOrganizerRoutes({
+      authService,
+      extraCoachService,
       tripCancellationService,
     }),
   );

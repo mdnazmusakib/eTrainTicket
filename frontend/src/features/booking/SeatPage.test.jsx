@@ -16,7 +16,7 @@ import {
   heading,
   open,
 } from '../../../tests/openApp';
-import { createSeatMap } from '../../../tests/travelData';
+import { createSeatMap, seats } from '../../../tests/travelData';
 
 const realFetch = global.fetch;
 const URL_OF_PAGE = '/trips/1/seats?from=CGP&to=DAC&class=SNIGDHA';
@@ -80,6 +80,73 @@ describe('SeatPage', () => {
     // All seats of JA are taken.
     expect(await screen.findByText('NEO selected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'JA 0 free' })).toBeEnabled();
+  });
+
+  describe('XTRA coaches (R25, BR-40)', () => {
+    const classes = [
+      seats('SHOVAN', 28500, 5),
+      seats('SHOVAN', 33800, 5, true),
+    ];
+    const XTRA_COACH = {
+      id: 31,
+      code: 'XTRA-KA',
+      seatCount: 5,
+      freeSeats: 5,
+      takenSeats: {},
+    };
+
+    it('shows their price and their coach, and says "not refundable" before the hold', async () => {
+      const backend = openSeats({
+        url: '/trips/1/seats?from=CGP&to=DAC&class=SHOVAN&xtra=true',
+        change: { classes, coaches: [XTRA_COACH], isRefundable: false },
+      });
+
+      await choose('XTRA-KA-1');
+
+      expect(
+        screen.getByRole('button', { name: /^Shovan XTRA/ }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: /^Shovan ৳/ })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(screen.getByText(/This ticket is not refundable/)).toBeVisible();
+      // The price of the bar at the bottom, and not only of the button.
+      expect(
+        screen.getByText('1 seat selected').parentElement,
+      ).toHaveTextContent('৳338');
+      expect(screen.getByText('Coach').nextSibling).toHaveTextContent(
+        /^XTRA-KA$/,
+      );
+      clickButton('Continue');
+      await waitFor(() =>
+        expect(backend.requests).toMatchObject([
+          { class: 'SHOVAN', seats: [{ coachId: 31, seatNumber: 1 }] },
+        ]),
+      );
+    });
+
+    it('a change from normal to XTRA starts again, and says why', async () => {
+      const queries = [];
+      open('/trips/1/seats?from=CGP&to=DAC&class=SHOVAN', {
+        ...asUser(RAHIM),
+        'GET /trips/1/seat-map': ({ query }) => {
+          queries.push(query.xtra);
+          return [200, { seatMap: { ...createSeatMap('SHOVAN'), classes } }];
+        },
+      });
+      await choose('KA-1');
+      expect(screen.queryByText(/not refundable/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Shovan XTRA/ }));
+
+      expect(
+        await screen.findByText(
+          'One booking cannot have normal and XTRA seats, so KA-1 is not selected any more.',
+        ),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(queries).toEqual([undefined, 'true']));
+    });
   });
 
   it('shows the four states with words, not only with colours (R26, BR-44)', async () => {

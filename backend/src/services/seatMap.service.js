@@ -2,6 +2,7 @@ const { MAX_TICKETS_PER_DAY } = require('../config/business');
 const { calculateFare } = require('../domain/fare');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
+const { isRefundable } = require('../domain/refundPolicy');
 const { buildCoachGrid, formatPlace } = require('../domain/seatLayouts');
 const { toServiceDate } = require('../domain/serviceDate');
 const { NotFoundError, ValidationError } = require('../lib/errors');
@@ -30,21 +31,27 @@ function getSeatState({ status, userId }, viewerId) {
   return userId === viewerId ? 'MINE' : 'IN_PROGRESS';
 }
 
-/** All seats of each class, in the order of the coaches. */
+/**
+ * All seats of each class, in the order of the coaches. XTRA coaches of a class
+ * are their own line, because they have another price (BR-40).
+ */
 function sumSeatsByClass(coaches) {
-  const totals = new Map();
-  for (const { classCode, seatCount } of coaches) {
-    totals.set(classCode, (totals.get(classCode) ?? 0) + seatCount);
+  const lines = new Map();
+  for (const { classCode, isExtra, seatCount } of coaches) {
+    const key = `${classCode}:${isExtra}`;
+    const line = lines.get(key) ?? { code: classCode, isExtra, seatCount: 0 };
+    lines.set(key, { ...line, seatCount: line.seatCount + seatCount });
   }
 
-  return [...totals].map(([code, seatCount]) => ({ code, seatCount }));
+  return [...lines.values()];
 }
 
-function getFare({ stopKms, fromIndex, toIndex }, classCode) {
+function getFare({ stopKms, fromIndex, toIndex }, classCode, isExtra) {
   return calculateFare({
     km: stopKms[toIndex] - stopKms[fromIndex],
     routeKm: stopKms.at(-1),
     classCode,
+    isExtra,
   }).totalPaisa;
 }
 
@@ -87,13 +94,15 @@ function createSeatMapService({
   }
 
   /**
-   * Shows all seats of one class for one journey (R3.1, R26).
+   * Shows all seats of one class for one journey (R3.1, R26): the normal coaches,
+   * or the XTRA coaches.
    *
    * @param {number} viewerId the user who looks at it
-   * @param {{ tripId: number, from: string, to: string, class: string }} input
+   * @param {{ tripId: number, from: string, to: string, class: string, isExtra: boolean }} input
    * @throws {NotFoundError | ValidationError}
    */
-  async function getSeatMap(viewerId, { tripId, from, to, class: classCode }) {
+  async function getSeatMap(viewerId, input) {
+    const { tripId, from, to, class: classCode, isExtra } = input;
     // So that seats and tickets whose time is over are free at once (BR-37).
     await bookingLifecycle.expireOverdue({ tripId, userId: viewerId });
     const trip = await tripRepository.findTripWithCoaches(prisma, tripId);
@@ -110,7 +119,7 @@ function createSeatMapService({
       throw new ValidationError({ to: 'is not on the way of this train' });
     }
     const coaches = trip.coaches.filter(
-      (coach) => coach.classCode === classCode,
+      (coach) => coach.classCode === classCode && coach.isExtra === isExtra,
     );
     if (coaches.length === 0) {
       throw new ValidationError({ class: 'is not on this train' });
@@ -144,13 +153,16 @@ function createSeatMapService({
       departureAt: journey.departureAt,
       arrivalAt: journey.arrivalAt,
       phase,
+      // The user must know it before the purchase (BR-40).
+      isRefundable: isRefundable({ isExtra, trip }),
       ticketsLeftToday: MAX_TICKETS_PER_DAY - ticketCount,
       // After unpaid holds, this user must wait on this train (BR-32).
       waitMs: Math.max(0, (getWaitUntil(oldBookings) ?? now()) - now()),
-      classes: classes.map(({ code, freeSeats }) => ({
-        code,
-        freeSeats,
-        farePaisa: getFare(journey, code),
+      classes: classes.map((line) => ({
+        code: line.code,
+        isExtra: line.isExtra,
+        freeSeats: line.freeSeats,
+        farePaisa: getFare(journey, line.code, line.isExtra),
       })),
       // All coaches of one class look the same, so the layout is sent only once.
       layout: {

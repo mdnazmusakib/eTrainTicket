@@ -148,6 +148,7 @@ describe('tickets (R11.1, R19, R21.3)', () => {
         ticket: {
           train: booking.trip.train,
           class: 'SHOVAN',
+          isExtra: false,
           from: 'CGP',
           to: 'DAC',
           departureAt: booking.departureAt,

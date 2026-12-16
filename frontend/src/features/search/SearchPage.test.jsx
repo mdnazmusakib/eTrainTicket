@@ -18,7 +18,7 @@ import {
   open,
   session,
 } from '../../../tests/openApp';
-import { DAY_TRAIN } from '../../../tests/travelData';
+import { DAY_TRAIN, seats } from '../../../tests/travelData';
 
 const realFetch = global.fetch;
 
@@ -62,6 +62,26 @@ describe('SearchPage', () => {
     expect(await heading('Chattogram to Dhaka')).toBeInTheDocument();
     expect(await heading('Subarna Express (701)')).toBeInTheDocument();
     expect(tokens).toEqual(['token-1']);
+  });
+
+  it('shows XTRA coaches as their own line, with a link to their seats (BR-40)', async () => {
+    const classes = [...DAY_TRAIN.classes, seats('SHOVAN', 33800, 56, true)];
+    openSearch(
+      {},
+      { 'GET /trips': () => [200, { trips: [{ ...DAY_TRAIN, classes }] }] },
+    );
+
+    const day = await trainCard('Subarna Express (701)');
+    expect(day.getByRole('link', { name: /^Shovan ৳285/ })).toHaveAttribute(
+      'href',
+      '/trips/1/seats?from=CGP&to=DAC&class=SHOVAN',
+    );
+    expect(
+      day.getByRole('link', { name: /^Shovan XTRA ৳338.*56 seats free/ }),
+    ).toHaveAttribute(
+      'href',
+      '/trips/1/seats?from=CGP&to=DAC&class=SHOVAN&xtra=true',
+    );
   });
 
   it('shows every train with times, fares and free seats (R2.6)', async () => {

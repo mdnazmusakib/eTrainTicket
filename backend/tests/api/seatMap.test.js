@@ -114,6 +114,7 @@ describe('seat map and free seats (R2.6, R3.1, R14.2, R26)', () => {
       // 283 km x 3.20 = 905.6 -> 906 + 20
       expect(classOf(seatMap, 'SNIGDHA')).toEqual({
         code: 'SNIGDHA',
+        isExtra: false,
         freeSeats: 165,
         farePaisa: 92_600,
       });

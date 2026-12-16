@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { cancelTrip } from '../../api/admin.api';
 import { authorizedRequest } from '../../api/session';
+import { cancelTrip } from '../../api/staffTrips.api';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import SubmitForm from '../../components/SubmitForm';
@@ -19,9 +19,9 @@ const BUTTON =
 const countBookings = (count) => `${count} booking${count === 1 ? '' : 's'}`;
 
 /** The last step. It says what will happen, and asks for the reason. */
-function CancelForm({ trip, onDone, onBack }) {
+function CancelForm({ area, trip, onDone, onBack }) {
   const form = useSubmit(async ({ reason }) => {
-    await cancelTrip(trip.id, reason);
+    await cancelTrip(area, trip.id, reason);
     onDone();
   });
 
@@ -80,7 +80,7 @@ function CancelledNotice({ cancellation, paidBookings, holds }) {
   );
 }
 
-function TripDetails({ trip, onChange }) {
+function TripDetails({ area, trip, onChange }) {
   const [isAsking, setIsAsking] = useState(false);
   const { train, from, to, departureAt, cancellation, hasLeft } = trip;
   const rows = [
@@ -125,6 +125,7 @@ function TripDetails({ trip, onChange }) {
       )}
       {!cancellation && !hasLeft && isAsking && (
         <CancelForm
+          area={area}
           trip={trip}
           onDone={onChange}
           onBack={() => setIsAsking(false)}
@@ -134,9 +135,9 @@ function TripDetails({ trip, onChange }) {
   );
 }
 
-function FoundTrip({ query }) {
+function FoundTrip({ area, query }) {
   const { data, error, reload } = useApi(
-    `/admin/trips?${query}`,
+    `/${area}/trips?${query}`,
     authorizedRequest,
   );
 
@@ -153,13 +154,18 @@ function FoundTrip({ query }) {
   return (
     <>
       {error && <LoadState error={error} onRetry={reload} />}
-      <TripDetails trip={data.trip} onChange={reload} />
+      <TripDetails area={area} trip={data.trip} onChange={reload} />
     </>
   );
 }
 
-/** The admin finds one train on one day, and can cancel it (R22.11). */
-export default function TripsPage() {
+/**
+ * The admin or the organizer finds one train on one day, and can cancel it
+ * (R22.11).
+ *
+ * @param {{ area: 'admin' | 'organizer' }} props
+ */
+export default function TripsPage({ area }) {
   // In the URL, so a reload and the back button keep the train.
   const [params, setParams] = useSearchParams();
   const date = params.get('date') ?? '';
@@ -201,7 +207,9 @@ export default function TripsPage() {
           Find train
         </button>
       </form>
-      {date && train && <FoundTrip key={`trip ${query}`} query={query} />}
+      {date && train && (
+        <FoundTrip key={`trip ${query}`} area={area} query={query} />
+      )}
     </div>
   );
 }

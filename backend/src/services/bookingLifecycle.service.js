@@ -36,7 +36,8 @@ function createBookingLifecycle({ prisma, events, now }) {
 
   /** Gives back everything that the booking has taken. */
   async function giveBack(tx, booking) {
-    const { tripId, classCode, fromStopIndex, purchaseDate, user } = booking;
+    const { tripId, classCode, isExtra, fromStopIndex, purchaseDate, user } =
+      booking;
     const seatCount = booking._count.seats;
 
     // The same order as in the hold: ticket count, quota, seats. So a hold and a
@@ -49,7 +50,7 @@ function createBookingLifecycle({ prisma, events, now }) {
     if (booking.usesQuota) {
       await ticketCounterRepository.returnQuota(
         tx,
-        { tripId, classCode, boardingStopIndex: fromStopIndex },
+        { tripId, classCode, isExtra, boardingStopIndex: fromStopIndex },
         seatCount,
       );
     }
@@ -63,7 +64,8 @@ function createBookingLifecycle({ prisma, events, now }) {
    * @throws {SeatsGoneError} when one guard says no. The transaction must end then.
    */
   async function takeAgain(tx, booking) {
-    const { tripId, classCode, fromStopIndex, purchaseDate, user } = booking;
+    const { tripId, classCode, isExtra, fromStopIndex, purchaseDate, user } =
+      booking;
     const { seats, trip } = await bookingRepository.findSeatsAndTrip(
       tx,
       booking.id,
@@ -79,10 +81,13 @@ function createBookingLifecycle({ prisma, events, now }) {
 
     // The same order as in the hold: coaches, ticket count, quota.
     const segments = getSegments(journey);
-    await bookingRepository.lockCoaches(
+    const areCoachesThere = await bookingRepository.lockCoaches(
       tx,
       seats.map(({ coachId }) => coachId),
     );
+    if (!areCoachesThere) {
+      throw new SeatsGoneError('The organizer has removed the coach.');
+    }
     const taken = await bookingRepository.findTakenSeats(tx, seats, segments);
     if (taken.length > 0) {
       throw new SeatsGoneError('Somebody else has the seats.');
@@ -99,7 +104,7 @@ function createBookingLifecycle({ prisma, events, now }) {
       !booking.usesQuota ||
       (await ticketCounterRepository.takeQuotaAgain(
         tx,
-        { tripId, classCode, boardingStopIndex: fromStopIndex },
+        { tripId, classCode, isExtra, boardingStopIndex: fromStopIndex },
         seats.length,
       ));
     if (!isInQuota) {

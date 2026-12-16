@@ -211,6 +211,7 @@ describe('stations, trains and trip search', () => {
       });
       expect(classOf(body.trips[1], 'SHOVAN')).toEqual({
         code: 'SHOVAN',
+        isExtra: false,
         farePaisa: 37_100,
         freeSeats: 336,
       });

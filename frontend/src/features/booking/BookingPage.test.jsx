@@ -67,6 +67,27 @@ const payButton = () =>
   screen.queryByRole('button', { name: 'Proceed to payment' });
 
 describe('BookingPage (R3.2, R3.5, R10.2)', () => {
+  it('says before the payment that an XTRA ticket is not refundable (BR-40)', async () => {
+    openBooking({
+      class: 'SHOVAN',
+      isExtra: true,
+      isRefundable: false,
+      seats: [{ ...BOOKING.seats[0], label: 'XTRA-KA-12' }],
+    });
+    await heading('Subarna Express (701)');
+
+    expect(screen.getByText('Shovan XTRA')).toBeInTheDocument();
+    expect(screen.getByText('XTRA-KA')).toBeInTheDocument();
+    expect(screen.getByText(/This ticket is not refundable/)).toBeVisible();
+  });
+
+  it('does not say it when the railway has cancelled the train', async () => {
+    openBooking({ isRefundable: false, status: 'CANCELLED', remainingMs: 0 });
+    await heading('Subarna Express (701)');
+
+    expect(screen.queryByText(/not refundable/)).not.toBeInTheDocument();
+  });
+
   it('shows train, coaches, seats, total, and the time that is left', async () => {
     openBooking();
 

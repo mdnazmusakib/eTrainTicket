@@ -20,10 +20,15 @@ export function toSearchUrl(search) {
  * The page where people choose their seats.
  *
  * @param {number} tripId
- * @param {{ from: string, to: string, class: string }} journey
+ * @param {{ from: string, to: string, class: string, isExtra?: boolean }} journey isExtra = its XTRA coaches
  */
-export function toSeatsUrl(tripId, { from, to, class: classCode }) {
-  return `/trips/${tripId}/seats?${new URLSearchParams({ from, to, class: classCode })}`;
+export function toSeatsUrl(tripId, { from, to, class: classCode, isExtra }) {
+  const params = new URLSearchParams({ from, to, class: classCode });
+  if (isExtra) {
+    params.set('xtra', 'true');
+  }
+
+  return `/trips/${tripId}/seats?${params}`;
 }
 
 /**

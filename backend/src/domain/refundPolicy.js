@@ -8,6 +8,17 @@ const HOUR_MS = 60 * 60_000;
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
 
 /**
+ * Says if a passenger can get money back for these tickets (BR-40). The same
+ * answer is for the page before the purchase and for the cancellation.
+ *
+ * @param {{ isExtra: boolean, trip: { specialOccasion: boolean } }} booking isExtra = the seats are in XTRA coaches
+ * @returns {boolean}
+ */
+function isRefundable({ isExtra, trip }) {
+  return !isExtra && !trip.specialOccasion;
+}
+
+/**
  * Says if a paid ticket can be cancelled now, and how much money goes back (R22).
  *
  * WHY the rows are data in business.js, and no "if" for each one: a new price list
@@ -17,6 +28,7 @@ const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
  *
  * @param {object} booking
  * @param {string} booking.classCode
+ * @param {boolean} booking.isExtra
  * @param {{ departureAt: Date, specialOccasion: boolean, cancelledAt?: Date | null }} booking.trip departureAt is the time at the first station of the train (Sakib, 2026-12-16)
  * @param {{ basePaisa: number, serviceChargePaisa: number }[]} booking.seats
  * @param {Date} now
@@ -29,12 +41,13 @@ const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
  *   validUntil: Date,
  * }} serviceChargePaisa never goes back (R22.7). After validUntil, the refund is smaller.
  */
-function getCancellation({ classCode, trip, seats }, now) {
-  // First: these tickets get everything back, also for a holiday train.
+function getCancellation(booking, now) {
+  const { classCode, trip, seats } = booking;
+  // First: these tickets get everything back, also in an XTRA coach.
   if (trip.cancelledAt) {
     return { phase: 'TRIP_CANCELLED' };
   }
-  if (trip.specialOccasion) {
+  if (!isRefundable(booking)) {
     return { phase: 'NO_REFUNDS' };
   }
 
@@ -67,4 +80,4 @@ function getCancellation({ classCode, trip, seats }, now) {
   };
 }
 
-module.exports = { getCancellation };
+module.exports = { getCancellation, isRefundable };

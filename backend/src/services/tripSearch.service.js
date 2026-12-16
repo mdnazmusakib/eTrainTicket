@@ -17,7 +17,7 @@ const tripRepository = require('../repositories/trip.repository');
  * @property {number[]} stopKms
  * @property {number} fromIndex
  * @property {number} toIndex
- * @property {{ code: string, seatCount: number }[]} classes
+ * @property {{ code: string, isExtra: boolean, seatCount: number }[]} classes
  */
 
 /**
@@ -109,12 +109,14 @@ function createTripSearchService({
       departureAt,
       arrivalAt,
       isCancelled: phase === 'CANCELLED',
-      classes: classes.map(({ code, freeSeats }) => ({
+      classes: classes.map(({ code, isExtra, freeSeats }) => ({
         code,
+        isExtra,
         farePaisa: calculateFare({
           km: stopKms[toIndex] - stopKms[fromIndex],
           routeKm: stopKms.at(-1),
           classCode: code,
+          isExtra,
         }).totalPaisa,
         freeSeats,
       })),

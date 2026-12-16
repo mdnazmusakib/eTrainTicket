@@ -11,6 +11,7 @@ import { BookingResult, ConfirmingPanel } from './BookingResult';
 import FareSummary from './FareSummary';
 import HoldPanel from './HoldPanel';
 import JourneyCard from './JourneyCard';
+import { NOT_REFUNDABLE } from './bookingText';
 
 /** How often the page asks while we wait for the payment service. */
 const ASK_AGAIN_MS = 5_000;
@@ -65,7 +66,14 @@ export default function BookingPage() {
 
   const { booking } = data;
   // Always after the message: on a phone, the message must be visible at once.
-  const price = <FareSummary {...booking} />;
+  // Not for a booking that has ended: the railway may have paid everything back.
+  const isOver = ['EXPIRED', 'CANCELLED'].includes(booking.status);
+  const price = (
+    <FareSummary
+      {...booking}
+      note={booking.isRefundable || isOver ? undefined : NOT_REFUNDABLE}
+    />
+  );
 
   return (
     <>

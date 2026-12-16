@@ -1,3 +1,7 @@
+/** Tickets for XTRA coaches and holiday trains (BR-40). */
+export const NOT_REFUNDABLE =
+  'This ticket is not refundable. You cannot cancel it after the payment.';
+
 /** Booking status -> what people read. */
 const STATUS_TEXT = {
   HELD: 'Held for you',

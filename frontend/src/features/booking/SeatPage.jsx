@@ -10,9 +10,15 @@ import { useApi } from '../../hooks/useApi';
 import { useCountdown } from '../../hooks/useCountdown';
 import { toDhakaDay } from '../../lib/dates';
 import { formatMinutes } from '../../lib/formatMinutes';
+import { getLineKey, getLineName } from '../search/classLines';
 import { toSearchUrl } from '../search/searchUrls';
 import { useTravelInfo } from '../search/useTravelInfo';
-import { countSeats, formatFare, getSaleNote } from './bookingText';
+import {
+  NOT_REFUNDABLE,
+  countSeats,
+  formatFare,
+  getSaleNote,
+} from './bookingText';
 import JourneyCard from './JourneyCard';
 import LostSeatsDialog from './LostSeatsDialog';
 import { ClassPicker, CoachPicker } from './Pickers';
@@ -80,10 +86,13 @@ function SeatChooser({ tripId, from, to, info }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const classCode = params.get('class') ?? '';
+  const isExtra = params.get('xtra') === 'true';
+  const line = { code: classCode, isExtra };
   const query = new URLSearchParams({
     from: from.code,
     to: to.code,
     class: classCode,
+    ...(isExtra && { xtra: 'true' }),
   });
   const { data, error, lastData, reload } = useApi(
     `/trips/${tripId}/seat-map?${query}`,
@@ -121,19 +130,25 @@ function SeatChooser({ tripId, from, to, info }) {
     coaches[0];
   // The newest map decides: a chosen seat may be gone since the last click.
   const { free, lost } = checkSeats(chosenSeats, coaches);
-  const chosenClass = trip.classes.find(({ code }) => code === classCode);
+  const chosenClass = trip.classes.find(
+    (one) => getLineKey(one) === getLineKey(line),
+  );
   const freeSeats = chosenClass?.freeSeats ?? 0;
   const maxSeats = Math.min(trip.ticketsLeftToday, freeSeats);
   const isWaiting = trip.waitMs > 0;
 
-  function changeClass(code) {
-    if (code === classCode) {
+  function changeClass(next) {
+    if (getLineKey(next) === getLineKey(line)) {
       return;
     }
-    // One booking has one class (BR-25).
+    // One booking has one class, and normal or XTRA coaches (BR-25, BR-40).
+    const rule =
+      next.code === classCode
+        ? 'One booking cannot have normal and XTRA seats'
+        : 'One booking has only one class';
     setMessage(
       free.length > 0
-        ? `One booking has only one class, so ${free.map(({ label }) => label).join(', ')} is not selected any more.`
+        ? `${rule}, so ${free.map(({ label }) => label).join(', ')} is not selected any more.`
         : null,
     );
     setChosenSeats([]);
@@ -143,7 +158,12 @@ function SeatChooser({ tripId, from, to, info }) {
     // every class.
     setParams(
       (old) => {
-        old.set('class', code);
+        old.set('class', next.code);
+        if (next.isExtra) {
+          old.set('xtra', 'true');
+        } else {
+          old.delete('xtra');
+        }
         return old;
       },
       { replace: true },
@@ -209,7 +229,7 @@ function SeatChooser({ tripId, from, to, info }) {
         {...trip}
         from={from.nameEn}
         to={to.nameEn}
-        className={classNames[classCode] ?? classCode}
+        className={getLineName(classNames[classCode] ?? classCode, isExtra)}
         seats={free}
       />
     </>
@@ -243,7 +263,7 @@ function SeatChooser({ tripId, from, to, info }) {
       <ClassPicker
         classes={trip.classes}
         classNames={classNames}
-        value={classCode}
+        value={line}
         onChange={changeClass}
       />
       {message && (
@@ -256,6 +276,11 @@ function SeatChooser({ tripId, from, to, info }) {
       {coach && (
         <>
           {saleNote && <Note>{saleNote}</Note>}
+          {!data.seatMap.isRefundable && (
+            <Note>
+              <strong>{NOT_REFUNDABLE}</strong>
+            </Note>
+          )}
           {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
           {trip.ticketsLeftToday === 0 && (
             <Note>

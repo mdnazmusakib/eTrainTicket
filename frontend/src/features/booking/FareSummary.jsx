@@ -6,8 +6,9 @@ import { countSeats, formatFare } from './bookingText';
  * @param {object} props
  * @param {{ farePaisa: number, serviceChargePaisa: number }[]} props.seats
  * @param {number} props.totalPaisa
+ * @param {string} [props.note] - what the user must know before the payment
  */
-export default function FareSummary({ seats, totalPaisa }) {
+export default function FareSummary({ seats, totalPaisa, note }) {
   const servicePaisa = seats.reduce(
     (sum, { serviceChargePaisa }) => sum + serviceChargePaisa,
     0,
@@ -32,6 +33,7 @@ export default function FareSummary({ seats, totalPaisa }) {
           <dd className="tabular-nums">{formatFare(totalPaisa)}</dd>
         </div>
       </dl>
+      {note && <p className="mt-3 font-medium text-amber-900">{note}</p>}
     </section>
   );
 }

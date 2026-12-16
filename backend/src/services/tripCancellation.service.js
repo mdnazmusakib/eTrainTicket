@@ -8,12 +8,12 @@ const paymentRepository = require('../repositories/payment.repository');
 const refundRepository = require('../repositories/refund.repository');
 const tripRepository = require('../repositories/trip.repository');
 
-/** The admin waits for these. The job does the rest in the next minute. */
+/** The person who clicks waits for these. The job does the rest in the next minute. */
 const BOOKINGS_PER_REQUEST = 50;
 
 /**
- * Creates the service that cancels whole trips (R22.11). The admin uses it now,
- * and the organizer in P8.
+ * Creates the service that cancels whole trips (R22.11). For the admin
+ * and for the organizer.
  *
  * WHY two steps: the trip is marked first, so nobody can buy a ticket any more.
  * Then each booking is cancelled in its own small transaction. One big transaction
@@ -33,7 +33,7 @@ function createTripCancellationService({
   events,
   now,
 }) {
-  /** The trip as the admin sees it. */
+  /** The trip as the admin and the organizer see it. */
   async function toTripInfo({ train, cancelledAt, ...trip }) {
     const { stops, ...trainInfo } = train;
 
@@ -162,17 +162,17 @@ function createTripCancellationService({
    * Cancels a trip. It is final. The same call again changes nothing: the first
    * reason stays.
    *
-   * @param {number} adminId
+   * @param {number} staffId the admin or the organizer who does it
    * @param {number} id
    * @param {string} reason
    * @throws {NotFoundError}
    * @throws {ConflictError} when the train has left its first station
    */
-  async function cancelTrip(adminId, id, reason) {
+  async function cancelTrip(staffId, id, reason) {
     const isMarked = await tripRepository.markCancelled(prisma, id, {
       cancelledAt: now(),
       cancelReason: reason,
-      cancelledById: adminId,
+      cancelledById: staffId,
     });
     const trip = await read({ id });
     if (!trip.cancelledAt) {

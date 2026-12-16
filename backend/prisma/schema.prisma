@@ -41,9 +41,10 @@ model Train {
   /// true for one-off trains an organizer adds (BR-10).
   isSpecial       Boolean  @default(false)
 
-  stops  TrainStop[]
-  trips  Trip[]
-  rating TrainRating?
+  stops           TrainStop[]
+  trips           Trip[]
+  rating          TrainRating?
+  extraCoachPlans ExtraCoachPlan[]
 }
 
 /// One stop of one train. Times are minutes after midnight, so 07:00 = 420.
@@ -127,13 +128,43 @@ model Coach {
   /// Place in the train: 1 = first coach.
   position  Int
   seatCount Int
+  /// Set for an XTRA coach (R25), null for a normal one.
+  planId    Int?
+  /// Set when the organizer has taken an XTRA coach away. WHY not deleted: old
+  /// bookings, for example expired ones, still belong to it.
+  removedAt DateTime?  @db.Timestamptz(3)
 
   trip         Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  plan         ExtraCoachPlan?   @relation(fields: [planId], references: [id], onDelete: Restrict)
   bookingSeats BookingSeat[]
   reservations SeatReservation[]
+  // The migration also has: code and position are unique in one trip, without
+  // the removed coaches. So the name XTRA-KA can be used again.
 
-  @@unique([tripId, code])
-  @@unique([tripId, position])
+  @@index([tripId])
+  @@index([planId])
+}
+
+/// "This train gets 2 more SHOVAN coaches from 20 to 25 December" (R25.1). Days
+/// that have no trip yet get their coaches later, when the trip is created.
+model ExtraCoachPlan {
+  id         Int        @id @default(autoincrement())
+  trainId    Int
+  classCode  CoachClass
+  coachCount Int
+  /// Both days count. They are days on which the train leaves its first station.
+  firstDate  DateTime   @db.Date
+  lastDate   DateTime   @db.Date
+  createdAt  DateTime   @db.Timestamptz(3)
+  /// The organizer has ended the plan. Days with passengers keep their coaches.
+  removedAt  DateTime?  @db.Timestamptz(3)
+
+  train   Train   @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  coaches Coach[]
+  // The migration also has: 1 to 5 coaches, and lastDate is not before firstDate.
+
+  // "The plans of this train"
+  @@index([trainId, lastDate])
 }
 
 /// Every user has exactly one role (BR-05).
@@ -288,6 +319,8 @@ model Booking {
   userId           Int
   tripId           Int
   classCode        CoachClass
+  /// true = the seats are in XTRA coaches: another price, and no refund (BR-40).
+  isExtra          Boolean       @default(false)
   /// Where the passengers get on and off, as positions on the route.
   fromStopIndex    Int
   toStopIndex      Int
@@ -378,13 +411,15 @@ model DailyTicketCount {
 model QuotaAllocation {
   tripId            Int
   classCode         CoachClass
+  /// XTRA coaches have their own seats for each station.
+  isExtra           Boolean    @default(false)
   boardingStopIndex Int
   total             Int
   used              Int
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
-  @@id([tripId, classCode, boardingStopIndex])
+  @@id([tripId, classCode, isExtra, boardingStopIndex])
 }
 
 enum PaymentStatus {

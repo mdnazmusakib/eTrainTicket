@@ -76,47 +76,63 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
 }
 
 /**
- * Finds one trip with its coaches.
+ * Finds one trip with its coaches, without the removed ones.
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number} id
  * @param {string} [classCode] only coaches of this class; without it, all
  */
-function findTripWithCoaches(db, id, classCode) {
-  return db.trip.findUnique({
+async function findTripWithCoaches(db, id, classCode) {
+  const trip = await db.trip.findUnique({
     where: { id },
     select: {
       ...TRIP_WITH_STOPS,
       coaches: {
         // For Prisma, undefined means "no condition".
-        where: { classCode },
+        where: { classCode, removedAt: null },
         orderBy: { position: 'asc' },
-        select: { id: true, code: true, classCode: true, seatCount: true },
+        select: {
+          id: true,
+          code: true,
+          classCode: true,
+          seatCount: true,
+          planId: true,
+        },
       },
     },
   });
+
+  return (
+    trip && {
+      ...trip,
+      coaches: trip.coaches.map(({ planId, ...coach }) => ({
+        ...coach,
+        isExtra: planId !== null,
+      })),
+    }
+  );
 }
 
 /**
- * Adds up the seats of all coaches, for each trip and class.
+ * Adds up the seats of all coaches, for each trip and class. XTRA coaches of a
+ * class come as their own line (BR-40).
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number[]} tripIds
- * @returns {Promise<Map<number, { code: string, seatCount: number }[]>>} by trip id, always in the same class order
+ * @returns {Promise<Map<number, { code: string, isExtra: boolean, seatCount: number }[]>>} by trip id, always in the same class order
  */
 async function countSeatsByClass(db, tripIds) {
-  const groups = await db.coach.groupBy({
-    by: ['tripId', 'classCode'],
-    where: { tripId: { in: tripIds } },
-    orderBy: { classCode: 'asc' },
-    _sum: { seatCount: true },
-  });
+  const groups = await db.$queryRaw`
+    SELECT "tripId", "classCode"::text, "planId" IS NOT NULL AS "isExtra",
+           SUM("seatCount")::int AS "seatCount"
+    FROM "Coach"
+    WHERE "tripId" = ANY(${tripIds}) AND "removedAt" IS NULL
+    GROUP BY "tripId", "Coach"."classCode", "isExtra"
+    ORDER BY "Coach"."classCode", "isExtra"`;
 
   const classesByTrip = new Map(tripIds.map((id) => [id, []]));
-  for (const { tripId, classCode, _sum } of groups) {
-    classesByTrip
-      .get(tripId)
-      .push({ code: classCode, seatCount: _sum.seatCount });
+  for (const { tripId, classCode, isExtra, seatCount } of groups) {
+    classesByTrip.get(tripId).push({ code: classCode, isExtra, seatCount });
   }
 
   return classesByTrip;

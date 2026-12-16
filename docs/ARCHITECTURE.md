@@ -192,7 +192,8 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `Train` | `number` unique, names, `offDay`, `isNightComputed`, `isNightOverride`, `isSpecial` | 122 seeded + organizer one-off trains (BR-10, BR-16) |
 | | `TrainStop` | `trainId`, `stopIndex`, `stationId`, `km`, `arriveMin`, `arriveDayOffset`, `departMin`, `departDayOffset` | unique (`trainId`, `stopIndex`) and (`trainId`, `stationId`); a `+1` time has day offset 1 (AD-18) |
 | Running | `Trip` | `trainId`, `serviceDate`, `departureAt`, `specialOccasion`, `cancelledAt`, `cancelReason`, `cancelledById`, `currentStopIndex` | unique (`trainId`, `serviceDate`) so trip generation is idempotent. CHECK: a reason exactly when cancelled. Built: all but `currentStopIndex` (AD-20) |
-| | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`...), `position`, `isExtra`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`). `isExtra` follows in P8 (AD-20) |
+| | `Coach` | `tripId`, `classCode`, `code` (`KA`, `KHA`..., `XTRA-KA`), `position`, `planId`, `removedAt`, `seatCount` | unique (`tripId`, `code`) and (`tripId`, `position`) **of the coaches that are not removed** (partial unique indexes). `planId` not null = XTRA coach (AD-72, AD-73) |
+| | `ExtraCoachPlan` | `trainId`, `classCode`, `coachCount`, `firstDate`, `lastDate`, `createdAt`, `removedAt` | XTRA coaches of a train for a period (R25.1, AD-72). **CHECK: 1 to 5 coaches, at most 30 days** |
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
@@ -200,7 +201,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
 | Inventory | `SeatReservation` | `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard. No `tripId`, because a coach belongs to one trip (AD-39) |
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
-| | `QuotaAllocation` | `tripId`, `class`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
+| | `QuotaAllocation` | `tripId`, `class`, `isExtra`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `isExtra`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
 | | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
 | Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa`, `deductionPaisa`, `status` (PENDING or PAID), `paidAt` | BR-11, BR-41. **CHECK: the refund is above 0, the deduction is not below 0, and PAID always has a `paidAt`** |
@@ -257,6 +258,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 
 - `prisma/seed.js` reads `data/*.json` with a small script, validates every record with Zod, and **upserts** by natural key (`Station.code`, `Train.number`), all in one transaction, so running it twice changes nothing. It never changes `isNightOverride`, which belongs to the organizer. In P2 it will also create the built-in admin from environment variables (R1.5).
 - `generateTrips(prisma, now)` in `tripGeneration.service.js` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16). It covers 12 days: today, the 10 days on sale, and one day that is not on sale yet, so a late job is no problem (BR-13). It uses one transaction per day. Unique (`trainId`, `serviceDate`) makes a second run harmless, also when two runs start together.
+- **XTRA coaches (R25):** a new trip also gets the coaches of every plan for its day. The job locks the trains first (`FOR SHARE`), and the organizer locks the train too (`FOR NO KEY UPDATE`). So a plan and a new trip never miss each other (AD-75).
 - **Not created here:** `QuotaAllocation` rows. The total comes from a calculation, and the first booking of a station creates its row (AD-40). `StandingCount` follows with standing tickets.
 
 ## 8. Booking and seat inventory architecture
@@ -299,7 +301,7 @@ Before the transaction (no locks held yet):
 
 Inside **one** `prisma.$transaction` (all or nothing):
 5. **Lock the user** (`SELECT nid FROM "User" ... FOR UPDATE`), and refuse when this user holds seats on another trip. Two holds on two trains share nothing else that could be locked (AD-41).
-6. **Lock the coaches** involved: `SELECT id FROM "Coach" WHERE id IN (...) ORDER BY id FOR UPDATE` (`$queryRaw`, CLAUDE.md section 8). Two holds in the same coach now run one after the other. Locking in **ascending id order** prevents deadlocks.
+6. **Lock the coaches** involved: `SELECT id FROM "Coach" WHERE id IN (...) ORDER BY id FOR UPDATE` (`$queryRaw`, CLAUDE.md section 8). Two holds in the same coach now run one after the other. A coach that was removed while we waited answers 409 `COACH_REMOVED`. Locking in **ascending id order** prevents deadlocks.
 7. **Overlap check:** read reservations for these seats and segments. If any exist, throw 409 with the name of the seat (a friendly message for the user).
 8. **Daily limit:** upsert `DailyTicketCount (nid, today_in_Dhaka)` and add `n`, only while the sum is at most 4. The booking's `purchaseDate` is fixed here, at the **first hold**, and never changes, even if payment happens after midnight (BR-08, U11).
 9. **Quota** (advance window only): add `n` to the boarding station's `QuotaAllocation`, only while it has enough.
@@ -341,7 +343,7 @@ Note: R5.2 in REQUIREMENTS_TRACE.md was updated on 2026-12-11 to include `PENDIN
 - `domain/salesWindow.js`: sales open = 00:00 of the journey day at the boarding station − 10 days (changed 2026-12-15); open pool = origin departure − 48 h; online sales close 30 minutes before the train leaves the boarding station (BR-17).
 - `domain/quota.js`: per class, eligible boarding stations are those within the first 65% of route km (BR-19); shares are proportional to distance to the terminal, floor rounding, remainder to the origin (BR-18). Results are seat **counts**. The used part is in `QuotaAllocation` (AD-40).
 - Advance window: only journeys ending at the terminal are allowed, and each takes from its boarding station's quota. Open pool: quotas are ignored and any valid pair can book (BR-20). Because advance-window journeys always end at the terminal, the BR-20 rule "segment reuse only after the open pool" falls out naturally.
-- Extra coaches (R25) increase the class's quota totals using the same formula; totals never go below `used`.
+- XTRA coaches (R25) have their own quota, with the same formula (AD-74). When the organizer adds or removes one, the next booking saves the new total.
 - A cancellation gives the quota back (`used = used - n`).
 
 ### 8.6 Payment success racing with expiry (R5.5, BR-15)
@@ -614,6 +616,11 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-69 | `Payment.status` stays PAID after a cancellation. The payment did happen, and `Refund` says what went back. Alternative: REFUNDED; but this means a payment that never became a ticket (2026-12-16) | 7.1 |
 | AD-70 | The railway cancels a trip in two steps: first `Trip.cancelledAt` in one UPDATE, then every booking in its own transaction, and a job finishes what is left. A hold and a payment read the trip with `FOR SHARE`, so no ticket is sold during the first step; buyers do not wait for each other. Alternative: one big transaction; but it locks hundreds of rows, and one problem stops everybody (2026-12-16) | 10 |
 | AD-71 | If a trip is cancelled is never cached: the search asks the database each time, with one small query for all trains. Alternative: delete the cache entries; but one trip is in the searches of many pairs of stations (2026-12-16) | 10 |
+| AD-72 | XTRA coaches are saved twice: a plan for the period, and a `Coach` row on each trip. The trips of later days do not exist yet, and the job makes their coaches from the plan. Alternative: only a plan, and calculate the coaches when somebody asks; but seats, locks and bookings need a real `Coach` row (2026-12-16) | 7.7 |
+| AD-73 | A removed coach keeps its row and gets `removedAt`. Old bookings still point to it. The unique indexes count only the other coaches, so the code `XTRA-KA` is free again. Alternative: delete the row; but an expired booking with this coach would lose its seat name (2026-12-16) | 7.1 |
+| AD-74 | Normal and XTRA seats of one class are two lines, with their own price and quota. The server sees at the coach which line it is, and refuses a booking with both. Alternative: a new class `SHOVAN_XTRA`; but then the layout, rate and name exist twice (2026-12-16) | 8.5 |
+| AD-75 | Changes of XTRA coaches lock the train row, and the job that creates trips locks it with `FOR SHARE`. Two organizers cannot pass the limit of 5 together. The lock does not stop buyers. Alternative: a database rule; but a CHECK cannot count rows (2026-12-16) | 7.7 |
+| AD-76 | Finding and cancelling a trip is one router, `staffTrip.routes.js`, under `/api/admin/trips` and `/api/organizer/trips`. Each area checks its own role. Alternative: the organizer uses the admin address; but then "everything under /admin is only for the admin" is not true any more (2026-12-16) | 9 |
 
 ## 18. Open points
 

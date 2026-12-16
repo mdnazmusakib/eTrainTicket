@@ -7,11 +7,13 @@ const SERVICE_CHARGE = 2_000;
 /** The booking of a SHOVAN ticket, CGP to DAC: 351 + 20 taka. */
 const createBooking = ({
   classCode = 'SHOVAN',
+  isExtra = false,
   fares = [35_100],
   specialOccasion = false,
   cancelledAt = null,
 } = {}) => ({
   classCode,
+  isExtra,
   trip: { departureAt: DEPARTURE, specialOccasion, cancelledAt },
   seats: fares.map((basePaisa) => ({
     basePaisa,
@@ -131,6 +133,12 @@ describe('getCancellation (R22.1 to R22.7, BR-38)', () => {
 
     expect(result.phase).toBe('NO_REFUNDS');
     expect(result.refundPaisa).toBeUndefined();
+  });
+
+  it('gives no refund for a seat in an XTRA coach (BR-40)', () => {
+    expect(cancelBefore(240 * HOUR, { isExtra: true }).phase).toBe(
+      'NO_REFUNDS',
+    );
   });
 
   it('offers no cancellation with a deduction when the railway has cancelled the trip (R22.11)', () => {

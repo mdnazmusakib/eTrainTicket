@@ -5,8 +5,11 @@ export const ROLE_PAGES = {
     { path: '/admin/trips', title: 'Trips' },
     { path: '/admin/feedback', title: 'Passenger feedback' },
   ],
-  // The portals of the staff are built in phase P8.
-  ORGANIZER: [{ path: '/organizer', title: 'Organizer portal' }],
+  ORGANIZER: [
+    { path: '/organizer', title: 'XTRA coaches' },
+    { path: '/organizer/trips', title: 'Trips' },
+  ],
+  // These portals come in the next parts of phase P8.
   COUNTER_STAFF: [{ path: '/counter', title: 'Counter portal' }],
   TTE: [{ path: '/tte', title: 'TTE portal' }],
 };
