@@ -273,6 +273,25 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
       });
     });
 
+    it.each([
+      ['before the start', '14:59', 409],
+      ['on the way', '15:00', 200],
+      ['after the end', '20:45', 409],
+    ])('the TTE sees passengers only %s', async (_, time, status) => {
+      setTime(time);
+      const coach = `/tte/trips/${trip.tripId}/coaches/${trip.coaches[0].id}`;
+
+      for (const answer of [
+        await call('get', coach, tte),
+        await find({ nid: omar.nid }),
+      ]) {
+        expect(answer.status).toBe(status);
+        expect(JSON.stringify(answer.body).includes(omar.name)).toBe(
+          status === 200,
+        );
+      }
+    });
+
     it('a cancelled train is not there', async () => {
       setTime('15:00');
       const change = (cancelledAt, cancelReason) =>
@@ -951,7 +970,8 @@ describe('from a standing ticket to a seat (R1.10 to R1.12, R8.5, R8.6, BR-22)',
         }),
       ]);
       expect(JSON.stringify(tickets)).not.toContain(rahim.nid);
-      const other = await findCoaches(prisma, 701, TOMORROW, 'SHOVAN');
+      // Another train that runs now too.
+      const other = await findCoaches(prisma, 802, TOMORROW, 'SHOVAN');
       await expectRefused(find({ pnr }, other.tripId), 'NOT_FOUND', 404);
     });
 

@@ -18,6 +18,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:trips": "node prisma/generateTrips.js",
+    "test:load": "node tests/load/runLoadTest.js",
     "test:redis": "node tests/helpers/testRedis.js"
   },
   "dependencies": {

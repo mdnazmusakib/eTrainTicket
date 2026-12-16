@@ -16,4 +16,27 @@ function createMemoryCacheStore() {
   };
 }
 
-module.exports = { NO_CACHE, createMemoryCacheStore };
+/**
+ * Like Redis: a saved text ends after its time.
+ *
+ * @returns {import('../../src/lib/cache').CacheStore}
+ */
+function createExpiringCacheStore() {
+  const saved = new Map();
+
+  return {
+    async get(key) {
+      const entry = saved.get(key);
+      return entry && entry.endsAt > Date.now() ? entry.text : null;
+    },
+    async set(key, text, seconds) {
+      saved.set(key, { text, endsAt: Date.now() + seconds * 1000 });
+    },
+  };
+}
+
+module.exports = {
+  NO_CACHE,
+  createExpiringCacheStore,
+  createMemoryCacheStore,
+};

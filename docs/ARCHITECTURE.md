@@ -530,7 +530,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 - **No N+1 queries:** Prisma `select` / `include` with only the needed fields; one query for a whole seat map.
 - **Pagination** for history, admin lists and feedback. "My bookings" reads "10 rows after this one" and not "page 2" (AD-59).
 - **Socket.IO rooms** per trip + class, so a change only reaches people looking at that coach class.
-- **Load test** (k6, BR-33) for search and hold, with targets set in P9; results recorded in docs.
+- **Load test** (k6, BR-33) for search and hold: `npm run test:load` in `backend/`. Targets: p95 below 800 ms for the search and below 1 second for a hold, less than 1% errors, no seat sold twice. Results: `docs/qa/P9-load-and-security-report.md`.
 - Free hosting is slow to start after idle time; see open point O-2.
 
 ## 16. SOLID principles and design patterns (only the useful ones)
@@ -669,6 +669,9 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-100 | On SIGTERM the server takes no new requests, answers the open ones, waits for the jobs, and then closes the database, at most 25 seconds (Render waits 30). Alternative: stop at once; but then somebody who pays during a new version gets an error (2026-12-17) | 13 |
 | AD-101 | The live line checks `Origin` itself (`allowRequest`). The setting `cors` alone does not count for WebSockets (2026-12-17) | 9, 14 |
 | AD-102 | Two health addresses: `/api/health` (is the server running?) and `/api/health/ready` (does the database answer?). Render asks the first one, because a restart does not repair a database (2026-12-17) | 13 |
+| AD-103 | Unused database connections stay open for 5 minutes, not 10 seconds (`lib/prisma.js`). The load test showed why: after a quiet time, 30 people together waited 1.4 seconds, because all connections were opened again. Alternative: keep them open for ever; but then a database company that closes quiet connections causes errors. The pool has still at most 10 (2026-12-17) | 7, 12 |
+| AD-104 | The load test starts the real app itself, on port 3300, with the test database and all 122 trains. The limits stay on: k6 sends the secret of Vercel (AD-96), so every test user has an own address. Redis is replaced by memory. Alternative: test the running server of Sakib; but that would fill the development database (2026-12-17) | 12 |
+| AD-105 | `allRoutes.test.js` has a list of every address of the API, and tries each one as a guest, with every wrong role, with the booking of somebody else, and with strange input. Alternative: only tests for each page; but then a new address can be forgotten (2026-12-17) | 12, 14 |
 
 ## 18. Open points
 

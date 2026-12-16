@@ -2,6 +2,19 @@ const { COACH_CODES, MAX_EXTRA_COACHES } = require('../config/business');
 const { buildCoachGrid } = require('./seatLayouts');
 const { addDays } = require('./serviceDate');
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * WHY not listDates().length: for a period of 10,000 years, that list alone stops the
+ * whole server for seconds. So ask for the number first.
+ *
+ * @param {Date} firstDate midnight in UTC, like all service dates
+ * @param {Date} lastDate this day counts too
+ */
+function countDates(firstDate, lastDate) {
+  return (lastDate - firstDate) / DAY_MS + 1;
+}
+
 /**
  * @param {Date} firstDate
  * @param {Date} lastDate this day counts too
@@ -44,4 +57,4 @@ function buildExtraCoaches({ id, classCode, coachCount }, coaches) {
     .slice(0, coachCount);
 }
 
-module.exports = { buildExtraCoaches, listDates };
+module.exports = { buildExtraCoaches, countDates, listDates };

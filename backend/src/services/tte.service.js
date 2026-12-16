@@ -16,7 +16,7 @@ const {
   getTrainPosition,
   isOnTrain,
 } = require('../domain/trainPosition');
-const { NotFoundError } = require('../lib/errors');
+const { ConflictError, NotFoundError } = require('../lib/errors');
 const bookingRepository = require('../repositories/booking.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const tripRepository = require('../repositories/trip.repository');
@@ -69,6 +69,24 @@ function createTteService({ prisma, seatUpgradeService, now }) {
     const trip = await tripRepository.findTripWithCoaches(prisma, tripId);
     if (!trip || trip.cancelledAt) {
       throw new NotFoundError('There is no such train.');
+    }
+
+    return trip;
+  }
+
+  /**
+   * For everything with names of passengers. WHY the server checks it, when the list
+   * has only running trains: anybody can write another trip number into the address.
+   *
+   * @throws {ConflictError} before the start and after the end
+   */
+  async function findRunningTrip(tripId) {
+    const trip = await findTrip(tripId);
+    if (getPosition(trip).phase !== 'RUNNING') {
+      throw new ConflictError(
+        'TRAIN_NOT_RUNNING',
+        'You can see the passengers only while the train is running.',
+      );
     }
 
     return trip;
@@ -132,14 +150,14 @@ function createTteService({ prisma, seatUpgradeService, now }) {
    * @throws {NotFoundError}
    */
   async function getCoach(tripId, coachId) {
-    const trip = await findTrip(tripId);
+    const trip = await findRunningTrip(tripId);
     const coach = trip.coaches.find(({ id }) => id === coachId);
     if (!coach) {
       throw new NotFoundError('This train has no such coach.');
     }
     const { stops } = trip.train;
     const codeOf = (index) => stops[index].station.code;
-    const { current, seatsFrom } = getPosition(trip);
+    const { current: position, seatsFrom } = getPosition(trip);
     const findFrom = async (stopIndex) =>
       new Map(
         (
@@ -150,7 +168,6 @@ function createTteService({ prisma, seatUpgradeService, now }) {
           )
         ).map((reservation) => [reservation.seatNumber, reservation]),
       );
-    const position = current ?? 0;
     const nowBySeat = await findFrom(position);
     const laterBySeat = await findFrom(seatsFrom);
 
@@ -215,7 +232,7 @@ function createTteService({ prisma, seatUpgradeService, now }) {
    * @throws {NotFoundError}
    */
   async function findTickets(tripId, { pnr, nid }) {
-    await findTrip(tripId);
+    await findRunningTrip(tripId);
     let found;
     if (pnr) {
       const booking = await bookingRepository.findByPnr(prisma, pnr);

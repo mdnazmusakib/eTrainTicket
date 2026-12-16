@@ -733,6 +733,16 @@ Sakib: "u do not need to send user real email or sms". **This replaces** Brevo a
 | How does the server know the real visitor? | Vercel sends a **secret** with every request. Without it, the server does not believe the address (idea of Claude, approved by Sakib). | Otherwise anybody could invent a new address for each request. |
 | An old open tab after a new version? | A message with the button **"Reload"** (idea of Claude, approved by Sakib). | Otherwise the screen would be empty. |
 
+### Load test and security test: BR-33 (Sakib, 2026-12-16, P9 part 2)
+
+| Question | Choice | Reason |
+|---|---|---|
+| When is the load test passed? | **95 of 100 searches below 800 ms, 95 of 100 holds below 1 second, less than 1% errors, no seat sold twice.** Alternative: 300 ms for both. | The PC has 4 GB of memory for the server, the database and k6 together. |
+| Where does it run? | **Only on the PC of Sakib, when he starts it.** Alternative: also on GitHub. | GitHub machines are not always equally fast. |
+| What happens with security problems? | **Serious and medium ones are fixed at once.** Small ones are in the report, and Sakib decides. | |
+
+**The TTE sees passengers only while the train is running, also through the API.** This is not a new rule. The page did it already, but the server did not check it.
+
 ## 5. Notes for other documents
 
 - **CLAUDE.md section 10** was updated on 2026-12-11 (Sakib asked): it now says 4 tickets per user per purchase day across all trains, shared with counter tickets by NID, and points to this file.
