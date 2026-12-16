@@ -30,7 +30,10 @@ jobs:
     # the mail server are replaced by small versions in memory.
     services:
       postgres:
-        image: postgres:16
+        # WHY not Docker Hub: GitHub's machines share their addresses, and Docker Hub
+        # sometimes refuses them ("429 Too Many Requests"). Amazon has a copy of the
+        # same official images.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ci_user
           POSTGRES_PASSWORD: ci_only_password
