@@ -1,6 +1,12 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
-import { BOOKING, PAID, PNR, createList } from '../../../tests/bookingData';
+import {
+  BOOKING,
+  PAID,
+  PNR,
+  createList,
+  createRefund,
+} from '../../../tests/bookingData';
 import { wait } from '../../../tests/clock';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
@@ -152,7 +158,7 @@ describe('MyBookingsPage (R21.3)', () => {
           ...BOOKING,
           status: 'CANCELLED',
           remainingMs: 0,
-          refunds: [{ reason: 'RELEASED', amountPaisa: 171_000 }],
+          refunds: [createRefund()],
         },
       ],
     });
@@ -161,6 +167,65 @@ describe('MyBookingsPage (R21.3)', () => {
       await screen.findByText('Released. Your refund is on its way: ৳1,710'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View ticket' })).toBeNull();
+  });
+
+  it('shows a cancelled ticket with the money that came back', async () => {
+    openList({
+      past: [
+        {
+          ...PAID,
+          status: 'CANCELLED',
+          cancellation: null,
+          feedback: { phase: 'NONE', stars: null },
+          refunds: [
+            createRefund({ status: 'PAID', amountPaisa: 31_590 }),
+            createRefund({ reason: 'SECOND_PAYMENT' }),
+          ],
+        },
+      ],
+    });
+
+    expect(
+      await screen.findByText(
+        'Cancelled. Your refund is on its way: ৳1,710. Your refund is paid: ৳315.90',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cancel ticket' })).toBeNull();
+  });
+
+  describe('cancel a ticket (R21.4)', () => {
+    it('is a link at an upcoming ticket', async () => {
+      openList({ upcoming: [PAID] });
+
+      expect(
+        await screen.findByRole('link', { name: 'Cancel ticket' }),
+      ).toHaveAttribute('href', '/bookings/9/cancel');
+    });
+
+    it.each([
+      ['TOO_LATE', 'It is too late to cancel this ticket.'],
+      ['NO_REFUNDS', 'Tickets for this holiday train are not refundable.'],
+    ])('says why it is not possible: %s', async (phase, text) => {
+      openList({ upcoming: [{ ...PAID, cancellation: { phase } }] });
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Cancel ticket' })).toBeNull();
+    });
+
+    it('is no topic after the journey', async () => {
+      openList({
+        past: [
+          {
+            ...PAID,
+            cancellation: { phase: 'TOO_LATE' },
+            feedback: { phase: 'OPEN', stars: null },
+          },
+        ],
+      });
+
+      await screen.findByRole('link', { name: 'Rate this journey' });
+      expect(screen.queryByText(/cancel/i)).toBeNull();
+    });
   });
 
   it('says when there are none', async () => {

@@ -1,10 +1,6 @@
-import { authorizedRequest } from '../../api/session';
 import PagedList from '../../components/PagedList';
 import PageHeading from '../../components/PageHeading';
-import { useApi } from '../../hooks/useApi';
 import { formatMoment } from '../../lib/dates';
-
-const CARD = 'mt-3 rounded-lg border border-slate-300 bg-white';
 
 /**
  * The text of an email, with links that work.
@@ -26,23 +22,16 @@ function EmailText({ text }) {
 }
 
 function EmailRow({ email }) {
-  const { toEmail, subject, text, status, createdAt } = email;
+  const { toEmail, subject, text, createdAt } = email;
 
   return (
-    <li className={CARD}>
+    <li className="mt-3 rounded-lg border border-slate-300 bg-white">
       {/* The browser opens and closes it, also with the keyboard. */}
       <details>
         <summary className="cursor-pointer p-4 wrap-anywhere">
           <span className="font-bold">{subject}</span>
           <span className="mt-1 block text-sm text-slate-600">
-            {status === 'SENT' ? (
-              'Sent'
-            ) : (
-              <span className="font-medium text-red-700">
-                Could not be sent
-              </span>
-            )}{' '}
-            to {toEmail}, {formatMoment(createdAt)}
+            Sent to {toEmail}, {formatMoment(createdAt)}
           </span>
         </summary>
         <p className="border-t border-slate-200 p-4 wrap-anywhere whitespace-pre-line">
@@ -50,33 +39,6 @@ function EmailRow({ email }) {
         </p>
       </details>
     </li>
-  );
-}
-
-/** Emails that go out later, for example the question after a journey. */
-function WaitingEmails() {
-  const { data } = useApi('/emails/waiting', authorizedRequest);
-
-  // WHY no error here: the list below is more important, and shows its own.
-  if (!data?.emails.length) {
-    return null;
-  }
-  return (
-    <section aria-labelledby="waiting">
-      <h2 id="waiting" className="mt-6 text-xl font-bold">
-        Not sent yet
-      </h2>
-      <ul>
-        {data.emails.map(({ id, subject, toEmail, sendAfter }) => (
-          <li key={id} className={`${CARD} p-4 wrap-anywhere`}>
-            <p className="font-bold">{subject}</p>
-            <p className="mt-1 text-sm text-slate-600">
-              Goes to {toEmail}, {formatMoment(sendAfter)}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -89,18 +51,12 @@ export default function EmailPage() {
         Showing emails from the last 3 days. Choose one to read it. Verification
         codes are only in your mailbox.
       </p>
-      <WaitingEmails />
-      <section aria-labelledby="sent">
-        <h2 id="sent" className="mt-6 text-xl font-bold">
-          Sent
-        </h2>
-        <PagedList
-          path="/emails"
-          name="emails"
-          emptyText="No emails in the last 3 days."
-          renderRow={(email) => <EmailRow key={email.id} email={email} />}
-        />
-      </section>
+      <PagedList
+        path="/emails"
+        name="emails"
+        emptyText="No emails in the last 3 days."
+        renderRow={(email) => <EmailRow key={email.id} email={email} />}
+      />
     </>
   );
 }

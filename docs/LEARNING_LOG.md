@@ -323,3 +323,15 @@ Full explanation: [docs/learn/25-stable-tests/explanation.md](learn/25-stable-te
 - **Test isolation:** each test must clean up, also an open request, or it breaks the next test
 - **Random order (`jest --randomize`):** finds tests that depend on each other
 - **Fixed date in a test:** also give the test a fixed clock, or it fails when the day is over
+
+## Task 26 (2026-12-16): cancel a ticket and get the money back (P7 part 1)
+
+Full explanation: [docs/learn/26-cancellation/explanation.md](learn/26-cancellation/explanation.md)
+
+- **Rules as data:** the refund limits are a table. A loop finds the row, so a new price list changes no logic
+- **Edge of a limit:** test exactly 48 hours, and 1 millisecond less. Most mistakes are there
+- **Check again after the lock:** between "look" and "do", the time or another click can change everything
+- **The amount from the page is only compared, never paid:** the server calculates it itself
+- **Idempotent payout:** the same refund number twice is one payment. So "try again" is safe
+- **Order with an outside service:** first the company, then our database. Decide which mistake is less bad
+- **Simulation behind an adapter:** a real refund API later changes one file

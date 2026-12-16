@@ -262,7 +262,9 @@ describe('SMS page', () => {
       'GET /sms': () => [200, { messages: [] }],
     });
 
-    expect(await screen.findByText('No messages yet.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No messages in the last 3 days.'),
+    ).toBeInTheDocument();
   });
 
   it('says when they cannot be loaded', async () => {

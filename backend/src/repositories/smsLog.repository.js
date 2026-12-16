@@ -11,10 +11,11 @@ function insertSms(db, data) {
 /**
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number} userId only the messages of this user
+ * @param {Date} newerThan
  */
-function findNewestSms(db, userId) {
+function findNewestSms(db, userId, newerThan) {
   return db.smsLog.findMany({
-    where: { userId },
+    where: { userId, createdAt: { gt: newerThan } },
     select: { id: true, phone: true, text: true, createdAt: true },
     orderBy: { id: 'desc' },
     take: NEWEST_ONLY,

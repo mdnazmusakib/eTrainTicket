@@ -38,6 +38,7 @@ export const BOOKING = {
   pnr: null,
   passenger: { name: 'Rahim Uddin', nid: '******7890', phone: '*******5678' },
   feedback: { phase: 'NONE', stars: null },
+  cancellation: null,
 };
 
 /** The same seats, paid. */
@@ -50,7 +51,28 @@ export const PAID = {
   paymentProvider: 'TEST',
   pnr: PNR,
   feedback: { phase: 'TOO_EARLY', stars: null },
+  // 10% of 2 x 835 taka.
+  cancellation: {
+    phase: 'OPEN',
+    percent: 10,
+    deductionPaisa: 16_700,
+    refundPaisa: 150_300,
+    serviceChargePaisa: 4_000,
+    validUntil: '2026-12-18T01:00:00.000Z',
+    trainFrom: 'CGP',
+    trainDepartureAt: DAY_TRAIN.departureAt,
+  },
 };
+
+/** A refund, as the backend sends it. */
+export const createRefund = (change) => ({
+  reason: 'RELEASED',
+  status: 'PENDING',
+  amountPaisa: 171_000,
+  deductionPaisa: 0,
+  paidAt: null,
+  ...change,
+});
 
 /** The answer of GET /bookings. */
 export const createList = (change) => ({

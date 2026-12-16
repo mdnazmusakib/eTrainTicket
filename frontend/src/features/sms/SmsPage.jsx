@@ -26,8 +26,8 @@ export default function SmsPage() {
     <>
       <PageHeading>SMS messages</PageHeading>
       <p className="mt-2">
-        This is a simulation. No SMS goes to a real phone. Reload the page to
-        see new messages.
+        Showing messages from the last 3 days. This is a simulation: no SMS goes
+        to a real phone. Reload the page to see new messages.
       </p>
       {hasFailed && (
         <p role="alert" className="mt-4 font-medium text-red-700">
@@ -39,7 +39,9 @@ export default function SmsPage() {
           Loading...
         </p>
       )}
-      {messages?.length === 0 && <p className="mt-4">No messages yet.</p>}
+      {messages?.length === 0 && (
+        <p className="mt-4">No messages in the last 3 days.</p>
+      )}
       <ul>
         {messages?.map(({ id, phone, text, createdAt }) => (
           <li

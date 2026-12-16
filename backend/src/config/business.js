@@ -142,11 +142,43 @@ const FEEDBACK_TEXT_LENGTH = 1_000;
 /** How many the admin sees at a time. */
 const FEEDBACK_PER_PAGE = 20;
 
-/** The page /email shows only emails that are not older (Sakib, 2026-12-16). */
-const EMAIL_PAGE_DAYS = 3;
+/** The pages /email and /sms show only messages that are not older (Sakib, 2026-12-16). */
+const MESSAGE_PAGE_DAYS = 3;
 
 /** How many of their own emails a user sees at a time. */
 const EMAILS_PER_PAGE = 20;
+
+/**
+ * What the railway keeps when a passenger cancels (R22.1 to R22.5). The time counts
+ * until the train leaves its first station (Sakib, 2026-12-16). "fromHours" is part
+ * of the row, so exactly 48 hours is still the cheapest one (BR-38). Below the last
+ * row, no ticket can be cancelled.
+ */
+const REFUND_SLABS = Object.freeze([
+  // The minimum of the first row is different for each class, see below.
+  { fromHours: 48, percent: 10 },
+  { fromHours: 24, percent: 25, minimumPaisa: 4_000 },
+  { fromHours: 12, percent: 50, minimumPaisa: 4_000 },
+  { fromHours: 6, percent: 75, minimumPaisa: 4_000 },
+]);
+
+/** For each seat: 40 taka with AC, 30 in first class, 25 for all others (R22.1). */
+const REFUND_EARLY_MINIMUM_PAISA = Object.freeze({
+  AC_B: 4_000,
+  AC_S: 4_000,
+  SNIGDHA: 4_000,
+  F_BERTH: 3_000,
+  F_SEAT: 3_000,
+  F_CHAIR: 3_000,
+  S_CHAIR: 2_500,
+  SHOVAN: 2_500,
+});
+
+/**
+ * A refund is paid out so long after it was saved. In real life, it takes up to 8
+ * working days (BR-41).
+ */
+const REFUND_PAYOUT_MINUTES = 10;
 
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
@@ -220,7 +252,6 @@ module.exports = {
   COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
   EMAILS_PER_PAGE,
-  EMAIL_PAGE_DAYS,
   EMAIL_RETRY_MINUTES,
   FEEDBACK_DAYS,
   FEEDBACK_EMAIL_MINUTES,
@@ -233,6 +264,7 @@ module.exports = {
   HOLD_WAIT_RESET_HOURS,
   MAX_LIVE_CONNECTIONS,
   MAX_TICKETS_PER_DAY,
+  MESSAGE_PAGE_DAYS,
   MIN_DISTANCE_PERCENT,
   OPEN_POOL_HOURS,
   PAST_BOOKINGS_PER_PAGE,
@@ -246,6 +278,9 @@ module.exports = {
   RECENT_SEARCHES,
   REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_DAYS,
+  REFUND_EARLY_MINIMUM_PAISA,
+  REFUND_PAYOUT_MINUTES,
+  REFUND_SLABS,
   SALES_CLOSE_MINUTES,
   SALES_OPEN_DAYS,
   SEAT_LOCK_MS,

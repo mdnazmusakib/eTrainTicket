@@ -191,7 +191,7 @@ describe('tickets (R11.1, R19, R21.3)', () => {
       ['CANCELLED', false],
       ['REFUNDED', true],
     ])('says %s, and shows no details', async (result, isRefunded) => {
-      // The button to cancel comes in P7. The booking changes in the same way.
+      // cancellation.test.js cancels with the real steps.
       const { id, pnr, totalPaisa } = await buy(rahim);
       await prisma.booking.update({
         where: { id },

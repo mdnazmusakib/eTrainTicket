@@ -17,6 +17,7 @@ const { generateTrips } = require('../services/tripGeneration.service');
  * @param {import('@prisma/client').PrismaClient} needs.prisma
  * @param {ReturnType<import('../services/bookingLifecycle.service').createBookingLifecycle>} needs.bookingLifecycle
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} needs.paymentService
+ * @param {ReturnType<import('../services/refund.service').createRefundService>} needs.refundService
  * @param {ReturnType<import('../services/emailOutbox.service').createEmailOutboxService>} needs.emailOutboxService
  * @param {() => Date} needs.now
  * @returns {Job[]}
@@ -25,6 +26,7 @@ function createJobs({
   prisma,
   bookingLifecycle,
   paymentService,
+  refundService,
   emailOutboxService,
   now,
 }) {
@@ -44,6 +46,11 @@ function createJobs({
       name: 'ask for open payments',
       schedule: '* * * * *',
       run: () => paymentService.checkOpenPayments(),
+    },
+    {
+      name: 'pay refunds back',
+      schedule: '* * * * *',
+      run: () => refundService.payDue(),
     },
     {
       name: 'send emails',

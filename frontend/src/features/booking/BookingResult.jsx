@@ -1,7 +1,13 @@
 import { Link } from 'react-router';
 
+import { formatMoment } from '../../lib/dates';
 import { toSeatsUrl } from '../search/searchUrls';
-import { REFUND_TEXT, STATUS_TEXT, formatFare } from './bookingText';
+import {
+  REFUND_TEXT,
+  formatFare,
+  getRefundNotes,
+  getStatusText,
+} from './bookingText';
 
 function Check() {
   return (
@@ -41,14 +47,22 @@ export function ConfirmingPanel({ isOver }) {
 }
 
 /** Money that goes back (BR-11). */
-function RefundNotice({ reason, amountPaisa }) {
+function RefundNotice({ reason, status, amountPaisa, deductionPaisa, paidAt }) {
   return (
     <section className="mt-4 rounded-lg border-2 border-sky-800 bg-sky-50 p-4">
       <h2 className="text-lg font-bold">
-        Your refund is on its way: {formatFare(amountPaisa)}
+        {getRefundNotes([{ status, amountPaisa }])[0]}
       </h2>
       <p className="mt-1">
-        {REFUND_TEXT[reason]} You get the full amount back.
+        {REFUND_TEXT[reason]}{' '}
+        {reason === 'CANCELLED_BY_USER'
+          ? `We kept ${formatFare(deductionPaisa)} and the service charge.`
+          : 'You get the full amount back.'}
+      </p>
+      <p className="mt-1">
+        {status === 'PAID'
+          ? `Paid back on ${formatMoment(paidAt)}. This is a simulation, so no real money moves.`
+          : 'In real life, this takes up to 8 working days. In this simulation, it takes about 10 minutes.'}
       </p>
     </section>
   );
@@ -82,7 +96,7 @@ export function BookingResult({ booking }) {
             </div>
           </section>
         ) : (
-          <h2 className="mt-6 text-lg font-bold">{STATUS_TEXT[status]}</h2>
+          <h2 className="mt-6 text-lg font-bold">{getStatusText(booking)}</h2>
         )}
         {refunds.map((refund, index) => (
           // Refunds never change their order.

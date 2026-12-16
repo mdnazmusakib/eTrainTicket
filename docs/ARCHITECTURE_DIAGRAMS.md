@@ -176,7 +176,7 @@ erDiagram
   BOOKING_SEAT ||--o{ SEAT_RESERVATION : "occupies segments"
   COACH ||--o{ SEAT_RESERVATION : "seat in"
   BOOKING ||--o{ PAYMENT : "paid by"
-  BOOKING ||--o| REFUND : "may get"
+  PAYMENT ||--o| REFUND : "may go back as"
   BOOKING ||--o{ EMAIL_OUTBOX : "sends"
   BOOKING ||--o| FEEDBACK : "rated by"
   USER ||--o{ EMAIL_LOG : "was sent"
@@ -225,6 +225,15 @@ erDiagram
     int seatNumber
     int segmentIndex
     int bookingSeatId FK
+  }
+  REFUND {
+    int id PK
+    int paymentId "UNIQUE: one per payment"
+    string reason "CANCELLED_BY_USER, SECOND_PAYMENT, ..."
+    int amountPaisa
+    int deductionPaisa
+    string status "PENDING or PAID"
+    timestamptz paidAt "only when PAID"
   }
   EMAIL_OUTBOX {
     int id PK

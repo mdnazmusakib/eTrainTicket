@@ -293,6 +293,19 @@ describe('profile API', () => {
       ]);
       expect(karims.body.messages).toEqual([]);
     });
+
+    it('shows only the messages of the last 3 days (Sakib, 2026-12-16)', async () => {
+      await requestPhone('01911111111');
+      const list = async () => (await call('get', '/sms')).body.messages;
+
+      wait(3 * 24 * 60 * MINUTE - 1);
+      expect(await list()).toHaveLength(1);
+      wait(1);
+
+      expect(await list()).toEqual([]);
+      // Nothing is deleted.
+      expect(await prisma.smsLog.count()).toBe(1);
+    });
   });
 
   describe('limits (BR-32)', () => {

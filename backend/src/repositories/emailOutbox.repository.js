@@ -1,16 +1,17 @@
-const { DETAILS } = require('./booking.repository');
-
 /**
  * @typedef {import('@prisma/client').PrismaClient} Prisma
  * @typedef {import('@prisma/client').Prisma.TransactionClient} Tx
  */
 
 /**
+ * WHY skipDuplicates: each type goes out once for a booking (R11.4). When somebody
+ * gets two refunds for one booking, the second email must not stop the payout.
+ *
  * @param {Tx} tx the transaction of the booking: both are saved, or nothing
  * @param {{ bookingId: number, type: import('@prisma/client').EmailType, toEmail: string, sendAfter: Date }[]} data
  */
 function insertEmails(tx, data) {
-  return tx.emailOutbox.createMany({ data });
+  return tx.emailOutbox.createMany({ data, skipDuplicates: true });
 }
 
 /**
@@ -72,37 +73,8 @@ function updateEmail(db, id, data) {
   return db.emailOutbox.update({ where: { id }, data, select: { id: true } });
 }
 
-/**
- * Finds the emails that will still go out. A cancelled ticket and a journey that
- * is already rated get no email, so they are not here.
- *
- * @param {Prisma} db
- * @param {number} userId
- */
-function findWaiting(db, userId) {
-  return db.emailOutbox.findMany({
-    where: {
-      status: 'PENDING',
-      booking: { userId, status: 'CONFIRMED' },
-      NOT: {
-        type: 'FEEDBACK_REQUEST',
-        booking: { feedback: { isNot: null } },
-      },
-    },
-    orderBy: [{ sendAfter: 'asc' }, { id: 'asc' }],
-    select: {
-      id: true,
-      type: true,
-      toEmail: true,
-      sendAfter: true,
-      booking: { select: DETAILS },
-    },
-  });
-}
-
 module.exports = {
   changeAddress,
-  findWaiting,
   insertEmails,
   takeDueEmail,
   updateEmail,

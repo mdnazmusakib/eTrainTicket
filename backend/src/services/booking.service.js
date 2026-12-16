@@ -13,6 +13,7 @@ const { calculateFare } = require('../domain/fare');
 const { getFeedbackPhase } = require('../domain/feedback');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
+const { getCancellation } = require('../domain/refundPolicy');
 const { calculateQuotas } = require('../domain/quota');
 const { getSalesPhase } = require('../domain/salesWindow');
 const { formatSeatLabel } = require('../domain/seatLayouts');
@@ -105,6 +106,16 @@ function createBookingService({
         phase: getFeedbackPhase(booking, now()),
         stars: booking.feedback?.stars ?? null,
       },
+      // If the user can cancel this ticket now, and what goes back (R22).
+      cancellation:
+        status === 'CONFIRMED'
+          ? {
+              ...getCancellation(booking, now()),
+              // The times of the rules count until this moment.
+              trainFrom: trip.train.stops[0].station.code,
+              trainDepartureAt: trip.departureAt,
+            }
+          : null,
     };
   }
 

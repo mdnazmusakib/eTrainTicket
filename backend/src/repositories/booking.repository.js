@@ -39,7 +39,15 @@ const DETAILS = {
     select: {
       status: true,
       provider: true,
-      refund: { select: { reason: true, amountPaisa: true } },
+      refund: {
+        select: {
+          reason: true,
+          status: true,
+          amountPaisa: true,
+          deductionPaisa: true,
+          paidAt: true,
+        },
+      },
     },
   },
 };

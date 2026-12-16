@@ -73,14 +73,12 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
     expect(text).toContain(page.url());
   });
 
-  await test.step('the page "Emails" has the same email, and the next one', async () => {
+  await test.step('the page "Emails" has the same email, and not the one that waits', async () => {
     await page.getByRole('link', { name: 'Emails' }).click();
-    await expect(
-      page.getByRole('region', { name: 'Not sent yet' }),
-    ).toContainText('How was your journey?');
-    const sent = page.getByRole('region', { name: 'Sent', exact: true });
+    const sent = page.getByRole('main');
     await expect(sent.getByRole('listitem')).toHaveCount(2);
     await expect(sent).toContainText('****** (only in your mailbox)');
+    await expect(sent).not.toContainText('How was your journey?');
     await expect(sent.getByText(`PNR: ${pnr}`)).toBeHidden();
 
     await sent.getByText(/^Your ticket: /).click();

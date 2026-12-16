@@ -3,6 +3,7 @@ const TRIP_WITH_STOPS = {
   id: true,
   serviceDate: true,
   departureAt: true,
+  specialOccasion: true,
   train: {
     select: {
       number: true,

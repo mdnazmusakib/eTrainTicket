@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 
-import { BOOKING, PNR } from '../../../tests/bookingData';
+import { BOOKING, PNR, createRefund } from '../../../tests/bookingData';
 import { wait } from '../../../tests/clock';
 import { countCalls } from '../../../tests/fakeBackend';
 import {
@@ -324,7 +324,7 @@ describe('the payment (R10)', () => {
     backend.booking = {
       ...backend.booking,
       payment: 'REFUNDED',
-      refunds: [{ reason: 'LATE_PAYMENT_NO_SEAT', amountPaisa: 171_000 }],
+      refunds: [createRefund({ reason: 'LATE_PAYMENT_NO_SEAT' })],
     };
     await wait(5_000);
 
@@ -341,7 +341,7 @@ describe('the payment (R10)', () => {
       status: 'CONFIRMED',
       payment: 'PAID',
       remainingMs: 0,
-      refunds: [{ reason: 'SECOND_PAYMENT', amountPaisa: 171_000 }],
+      refunds: [createRefund({ reason: 'SECOND_PAYMENT' })],
     });
 
     expect(await heading('Your seats are booked')).toBeInTheDocument();
@@ -424,7 +424,7 @@ describe('choosing the payment company (R10.1)', () => {
     openBooking({
       payment: 'REFUNDED',
       paymentProvider: 'SSLCOMMERZ',
-      refunds: [{ reason: 'RISKY_PAYMENT', amountPaisa: 171_000 }],
+      refunds: [createRefund({ reason: 'RISKY_PAYMENT' })],
     });
 
     expect(

@@ -90,12 +90,14 @@ enum CoachClass {
 
 /// One train on one date, for example train 701 on 20 December.
 model Trip {
-  id          Int      @id @default(autoincrement())
-  trainId     Int
+  id              Int      @id @default(autoincrement())
+  trainId         Int
   /// The Asia/Dhaka date on which the train leaves its origin.
-  serviceDate DateTime @db.Date
+  serviceDate     DateTime @db.Date
   /// The exact moment it leaves its origin.
-  departureAt DateTime @db.Timestamptz(3)
+  departureAt     DateTime @db.Timestamptz(3)
+  /// true = Eid or another holiday: tickets cannot be cancelled (BR-40).
+  specialOccasion Boolean  @default(false)
 
   // Restrict: a train that has trips cannot be deleted.
   train    Train             @relation(fields: [trainId], references: [id], onDelete: Restrict)
@@ -189,6 +191,7 @@ enum OtpPurpose {
   VERIFY_EMAIL
   CHANGE_EMAIL
   CHANGE_PHONE
+  CANCEL_BOOKING
 }
 
 /// The newest one-time code of a user. A new code replaces the row, and a used
@@ -439,12 +442,16 @@ enum RefundReason {
   SECOND_PAYMENT
   /// The payment company says that the card may be stolen.
   RISKY_PAYMENT
+  /// The user has cancelled a paid ticket (R22).
+  CANCELLED_BY_USER
 }
 
 enum EmailType {
   PURCHASE_CONFIRMATION
   /// "How was your journey?", 1 hour after the arrival (BR-27).
   FEEDBACK_REQUEST
+  TICKET_CANCELLED
+  REFUND_PAID
 }
 
 enum EmailStatus {
@@ -507,12 +514,28 @@ model TrainRating {
 }
 
 /// Money that goes back to the user (BR-11). The payout comes in P7.
+enum RefundStatus {
+  /// On its way.
+  PENDING
+  /// The company has sent the money back.
+  PAID
+}
+
 model Refund {
-  id          Int          @id @default(autoincrement())
-  paymentId   Int          @unique
-  reason      RefundReason
-  amountPaisa Int
-  createdAt   DateTime     @db.Timestamptz(3)
+  id             Int          @id @default(autoincrement())
+  paymentId      Int          @unique
+  reason         RefundReason
+  /// What the user gets back.
+  amountPaisa    Int
+  /// What the railway keeps of the fare, without the service charge (BR-38).
+  deductionPaisa Int          @default(0)
+  status         RefundStatus @default(PENDING)
+  createdAt      DateTime     @db.Timestamptz(3)
+  paidAt         DateTime?    @db.Timestamptz(3)
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  // The migration also has: PAID exactly when there is a paidAt.
+
+  // "Which refunds must be paid out now?", asked every minute
+  @@index([status, createdAt])
 }

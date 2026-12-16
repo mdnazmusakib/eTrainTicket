@@ -139,6 +139,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         },
         // Only a paid journey can be rated (BR-27).
         feedback: { phase: 'NONE', stars: null },
+        cancellation: null,
       });
     });
 

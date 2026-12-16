@@ -7,6 +7,7 @@ import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import VerifyEmailPage from '../features/auth/VerifyEmailPage';
 import BookingPage from '../features/booking/BookingPage';
+import CancelPage from '../features/booking/CancelPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
 import EmailPage from '../features/email/EmailPage';
@@ -50,6 +51,7 @@ export default function AppRoutes() {
           <Route path="/trips/:tripId/seats" element={<SeatPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:id" element={<BookingPage />} />
+          <Route path="/bookings/:id/cancel" element={<CancelPage />} />
           <Route path="/bookings/:id/ticket" element={<TicketPage />} />
           <Route path="/bookings/:id/feedback" element={<FeedbackPage />} />
           <Route path="/verify-ticket" element={<VerifyTicketPage />} />

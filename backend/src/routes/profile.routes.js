@@ -23,19 +23,11 @@ const {
  * @param {object} services
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/profile.service').createProfileService>} services.profileService
- * @param {ReturnType<import('../services/emailOutbox.service').createEmailOutboxService>} services.emailOutboxService
  * @returns {import('express').Router}
  */
-function createProfileRoutes({
-  authService,
-  profileService,
-  emailOutboxService,
-}) {
+function createProfileRoutes({ authService, profileService }) {
   const router = express.Router();
-  const controller = createProfileController({
-    profileService,
-    emailOutboxService,
-  });
+  const controller = createProfileController({ profileService });
 
   router.use(['/profile', '/sms', '/emails'], createAuth(authService));
 
@@ -63,7 +55,6 @@ function createProfileRoutes({
     validate(emailListSchema, 'query'),
     controller.listEmails,
   );
-  router.get('/emails/waiting', controller.listWaitingEmails);
 
   return router;
 }
