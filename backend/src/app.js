@@ -26,6 +26,7 @@ function createApp({
   adminService,
   authService,
   bookingService,
+  emailOutboxService,
   feedbackService,
   paymentGateways,
   paymentService,
@@ -56,7 +57,10 @@ function createApp({
     '/api/admin',
     createAdminRoutes({ authService, adminService, feedbackService }),
   );
-  app.use('/api', createProfileRoutes({ authService, profileService }));
+  app.use(
+    '/api',
+    createProfileRoutes({ authService, profileService, emailOutboxService }),
+  );
   app.use(
     '/api',
     createTravelRoutes({

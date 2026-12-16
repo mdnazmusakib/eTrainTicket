@@ -13,10 +13,14 @@ const PURPOSE = 'VERIFY_EMAIL';
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
- * @param {import('../lib/mailer').Mailer} needs.mailer
+ * @param {ReturnType<import('../lib/emailSender').createEmailSender>} needs.emailSender
  * @param {ReturnType<import('./oneTimeCode.service').createOneTimeCodeService>} needs.oneTimeCodeService
  */
-function createVerificationService({ prisma, mailer, oneTimeCodeService }) {
+function createVerificationService({
+  prisma,
+  emailSender,
+  oneTimeCodeService,
+}) {
   async function findUnverifiedUser(userId) {
     const user = await userRepository.findUser(prisma, userId);
     if (!user) {
@@ -46,7 +50,8 @@ function createVerificationService({ prisma, mailer, oneTimeCodeService }) {
       userId,
       purpose: PURPOSE,
       email,
-      deliver: (code) => sendCodeEmail(mailer, { to: email, code }),
+      deliver: (code) =>
+        sendCodeEmail(emailSender, { userId, to: email, code }),
     });
   }
 
@@ -67,13 +72,13 @@ function createVerificationService({ prisma, mailer, oneTimeCodeService }) {
 }
 
 /**
- * @param {import('../lib/mailer').Mailer} mailer
- * @param {{ to: string, code: string }} mail
+ * @param {ReturnType<import('../lib/emailSender').createEmailSender>} emailSender
+ * @param {{ userId: number, to: string, code: string }} mail
  * @throws {EmailNotSentError}
  */
-async function sendCodeEmail(mailer, { to, code }) {
+async function sendCodeEmail(emailSender, { userId, to, code }) {
   try {
-    await mailer.send({ to, ...codeEmail({ code }) });
+    await emailSender.send({ userId, to, ...codeEmail({ code }) });
   } catch (error) {
     console.error('A code email was not sent:', error.message);
     throw new EmailNotSentError();

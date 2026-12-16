@@ -53,6 +53,23 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
     ).toBeVisible();
   });
 
+  await test.step('who has missed the email starts in my bookings', async () => {
+    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await expect(
+      page.getByRole('link', { name: 'Rate this journey' }),
+    ).toBeVisible();
+    await expectFits(page);
+    await photo(page, '0-past-ticket');
+    await page.getByRole('link', { name: 'Make a complaint' }).click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Make a complaint' }),
+    ).toBeFocused();
+    await expect(page.getByRole('textbox').first()).toHaveAccessibleName(
+      /^Complaint/,
+    );
+  });
+
   await test.step('the stars work with the keyboard, and it is sent', async () => {
     await page.getByRole('radio', { name: /^3 stars/ }).focus();
     await page.keyboard.press('Space');
@@ -76,7 +93,7 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
       page.getByText('You gave this journey 4 stars.'),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Rate this journey' }),
+      page.getByRole('link', { name: /Rate this journey|Make a complaint/ }),
     ).toHaveCount(0);
     await photo(page, '2-my-bookings');
   });

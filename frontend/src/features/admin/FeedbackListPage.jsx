@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { authorizedRequest } from '../../api/session';
-import LoadState from '../../components/LoadState';
+import PagedList from '../../components/PagedList';
 import PageHeading from '../../components/PageHeading';
 import StarIcon from '../../components/StarIcon';
 import TextField from '../../components/TextField';
-import { useApi } from '../../hooks/useApi';
 import { formatDay, toDhakaDay } from '../../lib/dates';
 import { countStars } from '../feedback/starText';
 
@@ -50,62 +47,6 @@ function FeedbackRow({ feedback }) {
         {toDay(createdAt)}
       </p>
     </li>
-  );
-}
-
-/**
- * One part of the list. The button "Show more" opens the next part below it.
- *
- * @param {object} props
- * @param {string} props.filter - The query of the list, without "after".
- * @param {number} [props.after] - The last feedback of the part above.
- */
-function FeedbackPart({ filter, after }) {
-  const list = useRef(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const query = new URLSearchParams(filter);
-  if (after) {
-    query.set('after', after);
-  }
-  const { data, error, reload } = useApi(
-    `/admin/feedback?${query}`,
-    authorizedRequest,
-  );
-  const isNextPart = Boolean(after && data);
-
-  useEffect(() => {
-    // The clicked button is gone, so the new rows get the focus.
-    if (isNextPart) {
-      list.current.focus({ preventScroll: true });
-    }
-  }, [isNextPart]);
-
-  if (!data) {
-    return <LoadState error={error} onRetry={reload} />;
-  }
-  if (data.feedback.length === 0) {
-    return <p className="mt-4">No feedback found.</p>;
-  }
-  return (
-    <>
-      <ul ref={list} tabIndex={-1}>
-        {data.feedback.map((feedback) => (
-          <FeedbackRow key={feedback.id} feedback={feedback} />
-        ))}
-      </ul>
-      {data.hasMore &&
-        (isOpen ? (
-          <FeedbackPart filter={filter} after={data.feedback.at(-1).id} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="mt-4 min-h-11 cursor-pointer rounded-md border border-slate-400 bg-white px-6 py-2 font-medium"
-          >
-            Show more
-          </button>
-        ))}
-    </>
   );
 }
 
@@ -165,7 +106,16 @@ export default function FeedbackListPage() {
           Show
         </button>
       </form>
-      <FeedbackPart key={`list ${filter}`} filter={filter} />
+      <PagedList
+        key={`list ${filter}`}
+        path="/admin/feedback"
+        filter={filter}
+        name="feedback"
+        emptyText="No feedback found."
+        renderRow={(feedback) => (
+          <FeedbackRow key={feedback.id} feedback={feedback} />
+        )}
+      />
     </>
   );
 }

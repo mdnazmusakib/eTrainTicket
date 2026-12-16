@@ -20,7 +20,7 @@ const DETAILS = {
   paymentStartedAt: true,
   arrivalAt: true,
   pnr: true,
-  user: { select: { name: true, nid: true, phone: true } },
+  user: { select: { id: true, name: true, nid: true, phone: true } },
   trip: { select: TRIP_WITH_STOPS },
   seats: {
     orderBy: { id: 'asc' },

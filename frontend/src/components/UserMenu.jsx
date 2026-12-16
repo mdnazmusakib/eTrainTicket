@@ -43,6 +43,9 @@ export default function UserMenu() {
       <Link to="/bookings" className="underline">
         My bookings
       </Link>
+      <Link to="/email" className="underline">
+        Emails
+      </Link>
       <Link to="/profile" className="max-w-48 truncate underline">
         {user.name}
       </Link>

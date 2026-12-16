@@ -2,12 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { getSms } from '../../api/profile.api';
 import PageHeading from '../../components/PageHeading';
-
-const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'Asia/Dhaka',
-});
+import { formatMoment } from '../../lib/dates';
 
 /** The simulated SMS of this user (BR-01). Nothing is sent to a real phone. */
 export default function SmsPage() {
@@ -52,7 +47,7 @@ export default function SmsPage() {
             className="mt-4 rounded-md border border-slate-300 bg-white p-4"
           >
             <p className="text-sm text-slate-600">
-              To {phone}, {TIME_FORMAT.format(new Date(createdAt))}
+              To {phone}, {formatMoment(createdAt)}
             </p>
             <p className="mt-1">{text}</p>
           </li>

@@ -303,3 +303,23 @@ Full explanation: [docs/learn/23-feedback/explanation.md](learn/23-feedback/expl
 - **New enum value:** PostgreSQL cannot use it in the same transaction, so it needs two migrations
 - **Not everything belongs into the cache:** a value that must be new at once, and is cheap to read, stays outside
 - **Radio buttons under pictures:** keyboard and screen reader work without own code
+
+## Task 24 (2026-12-16): emails in the app
+
+Full explanation: [docs/learn/24-email-page/explanation.md](learn/24-email-page/explanation.md)
+
+- **A proof must stay outside:** a code that proves "this mailbox is mine" must never be on the website
+- **One way out:** when every email goes through one function, nobody can forget to save it
+- **After the point of no return, only log errors:** the email is out, so an error must not start a second try
+- **IDOR:** asking for the data of somebody else with their id. Without a user id in the address, it is not possible
+- **`<details>`:** the browser opens and closes a text, without JavaScript
+
+## Task 25 (2026-12-16): tests that give the same result every time
+
+Full explanation: [docs/learn/25-stable-tests/explanation.md](learn/25-stable-tests/explanation.md)
+
+- **Flaky test:** the same code is sometimes green and sometimes red. Find the cause, do not only run it again
+- **Time limit of a test:** it is there for a test that hangs, not to measure the speed of the PC
+- **Test isolation:** each test must clean up, also an open request, or it breaks the next test
+- **Random order (`jest --randomize`):** finds tests that depend on each other
+- **Fixed date in a test:** also give the test a fixed clock, or it fails when the day is over

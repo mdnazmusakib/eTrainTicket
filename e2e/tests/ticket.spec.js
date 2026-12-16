@@ -73,6 +73,25 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
     expect(text).toContain(page.url());
   });
 
+  await test.step('the page "Emails" has the same email, and the next one', async () => {
+    await page.getByRole('link', { name: 'Emails' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Not sent yet' }),
+    ).toContainText('How was your journey?');
+    const sent = page.getByRole('region', { name: 'Sent', exact: true });
+    await expect(sent.getByRole('listitem')).toHaveCount(2);
+    await expect(sent).toContainText('****** (only in your mailbox)');
+    await expect(sent.getByText(`PNR: ${pnr}`)).toBeHidden();
+
+    await sent.getByText(/^Your ticket: /).click();
+
+    await expect(sent.getByText(`PNR: ${pnr}`)).toBeVisible();
+    await expectFits(page);
+    await photo(page, '2b-emails');
+    await sent.getByRole('link', { name: /\/ticket$/ }).click();
+    await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
+  });
+
   await test.step('my bookings has it under "Upcoming"', async () => {
     await page.getByRole('link', { name: 'My bookings' }).first().click();
 

@@ -284,6 +284,7 @@ describe('attacks that must fail', () => {
     it.each([
       ['patch', '/profile', { name: 'Rahim' }],
       ['get', '/sms', undefined],
+      ['get', '/emails', undefined],
     ])(
       'answers 401 on %s %s for a deleted user',
       async (method, path, body) => {

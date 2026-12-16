@@ -462,6 +462,24 @@ Details that follow from these rules, chosen by me and shown to Sakib in the pla
 | What does the passenger see after sending? | The own **stars**, not the texts. | The texts are only for the admin. |
 | What does the admin see? | Stars, texts, train, journey, name and PNR, the newest first, **20 at a time.** Filters: one train, only with a complaint. | Enough to find the ticket and to answer. |
 
+### Emails in the app, and feedback from past tickets (2026-12-16)
+
+| Question | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|
+| Where can users read their emails? | **On the page `/email`.** It has every email that the app has sent to this user, like `/sms`. | Nobody has to search in the mailbox. |
+| How old may they be? | **Only the last 3 days** (Sakib: "2/3 days"). Older emails stay in the database, but the page and the API do not show them. | The page stays short. |
+| What about people who miss the feedback email? | **"My bookings" has "Rate this journey" and "Make a complaint"** at each past ticket. | The email is not the only way. |
+
+Details, chosen by me and shown to Sakib in the report:
+
+| Question | What the code does | Reason |
+|---|---|---|
+| Does the page show verification codes? | **No.** The email is in the list, but the code is hidden. The code is not saved as text in the database either. | The code proves that the mailbox belongs to the user (R1.3). If the website showed it, everyone could verify the address of a stranger. |
+| Emails that failed or wait? | Failed ones say "Could not be sent". Waiting ones are in their own part "Not sent yet", with the time. | The user knows what comes. |
+| Emails from before this version? | They are **not on the page.** | Their text was never saved. |
+| The user changes the email address? | The list **stays.** It belongs to the account, not to the address. | It is the history of the user. |
+| Rating and complaint for the same journey? | **One form, sent once** (BR-27). After "Make a complaint", the complaint is the first field. | One feedback for each booking. |
+
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
 Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.

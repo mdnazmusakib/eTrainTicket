@@ -3,6 +3,7 @@ const { z } = require('zod');
 const {
   email,
   existingPassword,
+  idText,
   name,
   newPassword,
   phone,
@@ -26,4 +27,13 @@ const passwordSchema = z.strictObject({
   newPassword,
 });
 
-module.exports = { emailSchema, nameSchema, passwordSchema, phoneSchema };
+/** "after" = the last email that the page already has. */
+const emailListSchema = z.strictObject({ after: idText.optional() });
+
+module.exports = {
+  emailListSchema,
+  emailSchema,
+  nameSchema,
+  passwordSchema,
+  phoneSchema,
+};

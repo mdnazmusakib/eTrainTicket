@@ -179,6 +179,7 @@ erDiagram
   BOOKING ||--o| REFUND : "may get"
   BOOKING ||--o{ EMAIL_OUTBOX : "sends"
   BOOKING ||--o| FEEDBACK : "rated by"
+  USER ||--o{ EMAIL_LOG : "was sent"
 
   TRIP {
     int id PK
@@ -232,6 +233,15 @@ erDiagram
     timestamptz sendAfter
     string status "PENDING, SENT, FAILED, CANCELLED"
     int attempts
+  }
+  EMAIL_LOG {
+    int id PK
+    int userId FK
+    string toEmail
+    string subject
+    string text "codes are hidden"
+    string status "SENT or FAILED"
+    timestamptz createdAt
   }
   FEEDBACK {
     int id PK

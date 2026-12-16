@@ -19,6 +19,7 @@ import {
 const realFetch = global.fetch;
 
 afterEach(() => {
+  jest.restoreAllMocks();
   global.fetch = realFetch;
 });
 
@@ -159,7 +160,8 @@ describe('the rating in "My bookings" (R11.3)', () => {
     ['OPEN', null, 'Rate this journey'],
     ['DONE', 1, 'You gave this journey 1 star.'],
     ['DONE', null, 'You have sent feedback.'],
-    ['CLOSED', null, null],
+    ['TOO_EARLY', null, null],
+    ['CLOSED', null, /^Feedback is closed\./],
   ])('phase %s with the stars %s', async (phase, stars, text) => {
     open('/bookings', {
       ...asUser(RAHIM),
@@ -171,19 +173,61 @@ describe('the rating in "My bookings" (R11.3)', () => {
     await screen.findByText(PNR);
 
     const link = screen.queryByRole('link', { name: 'Rate this journey' });
+    const complaint = screen.queryByRole('link', { name: 'Make a complaint' });
     if (phase === 'OPEN') {
       expect(link).toHaveAttribute('href', '/bookings/9/feedback');
+      expect(complaint).toHaveAttribute(
+        'href',
+        '/bookings/9/feedback#complaint',
+      );
     } else {
       expect(link).toBeNull();
+      expect(complaint).toBeNull();
     }
     if (text) {
       expect(screen.getByText(text)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/feedback/i)).toBeNull();
     }
+  });
+
+  it('opens the form with the complaint first, and sends it', async () => {
+    const sent = [];
+    open('/bookings', {
+      ...asUser(RAHIM),
+      'GET /bookings': () => [
+        200,
+        createList({ past: [withFeedback('OPEN')] }),
+      ],
+      'GET /bookings/9': () => [200, { booking: withFeedback('OPEN') }],
+      'POST /bookings/9/feedback': ({ body }) => {
+        sent.push(body);
+        return [201, { booking: withFeedback('DONE') }];
+      },
+    });
+    await screen.findByText(PNR);
+
+    clickLink('Make a complaint');
+
+    expect(await heading('Make a complaint')).toHaveFocus();
+    const labels = screen.getAllByRole('textbox').map(({ name }) => name);
+    expect(labels).toEqual(['complaint', 'review']);
+    const complaint = screen.getByLabelText('Complaint (not required)');
+    // 4 = "the stars come after this field"
+    expect(
+      complaint.compareDocumentPosition(screen.getAllByRole('radio')[0]),
+    ).toBe(4);
+    fill({ 'Complaint (not required)': 'No water' });
+    clickButton('Send feedback');
+    await heading('Thank you for your feedback');
+    expect(sent).toEqual([{ review: '', complaint: 'No water' }]);
   });
 });
 
 describe('the stars before the purchase (R11.5)', () => {
   it('are on the search results', async () => {
+    // The page sells no tickets for a day that is over.
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-14T06:00:00Z'));
     open('/search?from=CGP&to=DAC&date=2026-12-20&class=SNIGDHA', {
       ...asUser(RAHIM),
     });

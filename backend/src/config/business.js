@@ -142,6 +142,12 @@ const FEEDBACK_TEXT_LENGTH = 1_000;
 /** How many the admin sees at a time. */
 const FEEDBACK_PER_PAGE = 20;
 
+/** The page /email shows only emails that are not older (Sakib, 2026-12-16). */
+const EMAIL_PAGE_DAYS = 3;
+
+/** How many of their own emails a user sees at a time. */
+const EMAILS_PER_PAGE = 20;
+
 /** The wait for the same trip after the 1st, 2nd, 3rd and every further unpaid hold (BR-32). */
 const HOLD_WAIT_MINUTES = Object.freeze([5, 10, 20, 30]);
 
@@ -213,6 +219,8 @@ module.exports = {
   COMPANY_PAUSE_MINUTES,
   COMPANY_PAUSE_TRIES,
   DEFAULT_COACHES,
+  EMAILS_PER_PAGE,
+  EMAIL_PAGE_DAYS,
   EMAIL_RETRY_MINUTES,
   FEEDBACK_DAYS,
   FEEDBACK_EMAIL_MINUTES,

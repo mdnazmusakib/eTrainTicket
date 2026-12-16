@@ -156,6 +156,7 @@ model User {
   refreshTokens RefreshToken[]
   otpCodes      OtpCode[]
   smsLogs       SmsLog[]
+  emailLogs     EmailLog[]
   searches      RecentSearch[]
   bookings      Booking[]
 }
@@ -222,6 +223,25 @@ model SmsLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // "The newest messages of this user"
+  @@index([userId, id])
+}
+
+/// Every email that the app has sent to a user, for the page /email (AD-64).
+model EmailLog {
+  id        Int         @id @default(autoincrement())
+  /// Only this user may read it.
+  userId    Int
+  toEmail   String
+  subject   String
+  /// Codes are hidden here: they are only in the mailbox.
+  text      String
+  /// Only SENT or FAILED. Waiting emails are in EmailOutbox.
+  status    EmailStatus
+  createdAt DateTime    @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "The newest emails of this user"
   @@index([userId, id])
 }
 

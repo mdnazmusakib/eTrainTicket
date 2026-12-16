@@ -1,3 +1,5 @@
+const { DETAILS } = require('./booking.repository');
+
 /**
  * @typedef {import('@prisma/client').PrismaClient} Prisma
  * @typedef {import('@prisma/client').Prisma.TransactionClient} Tx
@@ -70,4 +72,38 @@ function updateEmail(db, id, data) {
   return db.emailOutbox.update({ where: { id }, data, select: { id: true } });
 }
 
-module.exports = { changeAddress, insertEmails, takeDueEmail, updateEmail };
+/**
+ * Finds the emails that will still go out. A cancelled ticket and a journey that
+ * is already rated get no email, so they are not here.
+ *
+ * @param {Prisma} db
+ * @param {number} userId
+ */
+function findWaiting(db, userId) {
+  return db.emailOutbox.findMany({
+    where: {
+      status: 'PENDING',
+      booking: { userId, status: 'CONFIRMED' },
+      NOT: {
+        type: 'FEEDBACK_REQUEST',
+        booking: { feedback: { isNot: null } },
+      },
+    },
+    orderBy: [{ sendAfter: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      type: true,
+      toEmail: true,
+      sendAfter: true,
+      booking: { select: DETAILS },
+    },
+  });
+}
+
+module.exports = {
+  changeAddress,
+  findWaiting,
+  insertEmails,
+  takeDueEmail,
+  updateEmail,
+};

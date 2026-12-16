@@ -68,7 +68,7 @@ With `SET "starsSum" = "starsSum" + 5`, the database locks the row. Karim waits 
 | `src/validators/feedback.validator.js` | all | Whole stars from 1 to 5, trimmed texts, at least one of the three |
 | `src/services/bookingLifecycle.service.js` | 129-143 | `giveTicket()`: now saves both emails |
 | `src/services/emailOutbox.service.js` | 47-48 | `isStillNeeded()`: no email for a cancelled or rated journey |
-| `src/repositories/emailOutbox.repository.js` | 24-29 | `changeAddress()`: the waiting emails go to the new address |
+| `src/repositories/emailOutbox.repository.js` | 26-31 | `changeAddress()`: the waiting emails go to the new address |
 | `src/services/trainInfo.service.js` | 84-89 | Timetable from the cache, stars from the database |
 | `src/services/tripSearch.service.js` | 154-158 | The same for the search |
 | `src/routes/booking.routes.js`, `src/routes/admin.routes.js` | 70-75, 38-42 | `POST /api/bookings/:id/feedback` and `GET /api/admin/feedback` |
@@ -81,7 +81,7 @@ With `SET "starsSum" = "starsSum" + 5`, the database locks the row. Karim waits 
 | `features/feedback/StarPicker.jsx` | 5 stars. Under the pictures are normal radio buttons, so the arrow keys and screen readers work |
 | `components/TrainRating.jsx` | "4.3 out of 5 · 128 ratings" or "No ratings yet" |
 | `features/admin/FeedbackListPage.jsx` | The list of the admin. The filter is in the URL, so a reload keeps it |
-| `features/booking/BookingRow.jsx` | "Rate this journey" in "My bookings" |
+| `features/booking/BookingRow.jsx` | "Rate this journey" and "Make a complaint" at past tickets, for people who miss the email. After 30 days: "Feedback is closed" |
 | `routes/rolePages.js` | One role can now have several pages |
 
 ## 6. Why it is done this way

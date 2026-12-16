@@ -9,6 +9,7 @@ import VerifyEmailPage from '../features/auth/VerifyEmailPage';
 import BookingPage from '../features/booking/BookingPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
+import EmailPage from '../features/email/EmailPage';
 import FeedbackPage from '../features/feedback/FeedbackPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
@@ -55,6 +56,7 @@ export default function AppRoutes() {
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/sms" element={<SmsPage />} />
+          <Route path="/email" element={<EmailPage />} />
           {Object.entries(ROLE_PAGES).map(([role, pages]) => (
             <Route key={role} element={<RoleRoute role={role} />}>
               {pages.map(({ path, title }) => (

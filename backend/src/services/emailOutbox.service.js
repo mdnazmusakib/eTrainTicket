@@ -18,11 +18,11 @@ const MAX_ERROR_LENGTH = 300;
  *
  * @param {object} needs
  * @param {import('@prisma/client').PrismaClient} needs.prisma
- * @param {import('../lib/mailer').Mailer} needs.mailer
+ * @param {ReturnType<import('../lib/emailSender').createEmailSender>} needs.emailSender
  * @param {string} needs.websiteUrl for the links in the emails
  * @param {() => Date} needs.now
  */
-function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
+function createEmailOutboxService({ prisma, emailSender, websiteUrl, now }) {
   /** Email type -> subject and text. */
   const WRITERS = {
     PURCHASE_CONFIRMATION: (booking) =>
@@ -57,6 +57,7 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
 
   /** @param {import('@prisma/client').EmailOutbox} email */
   async function send({ id, type, toEmail, bookingId, attempts }) {
+    const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
     try {
       const booking = await bookingRepository.findById(prisma, bookingId);
       if (!isStillNeeded(type, booking)) {
@@ -65,9 +66,13 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
         });
         return;
       }
-      await mailer.send({ to: toEmail, ...WRITERS[type](booking) });
+      await emailSender.send({
+        userId: booking.user.id,
+        to: toEmail,
+        ...WRITERS[type](booking),
+        willRetry: !isLastTry,
+      });
     } catch (error) {
-      const isLastTry = attempts > EMAIL_RETRY_MINUTES.length;
       // Without the address: logs must not have personal data.
       console.error(
         `Email ${id} could not be sent, try ${attempts}.`,
@@ -102,7 +107,23 @@ function createEmailOutboxService({ prisma, mailer, websiteUrl, now }) {
     }
   }
 
-  return { sendDue };
+  /**
+   * The emails of this user that have not gone out yet, the next one first.
+   *
+   * @param {number} userId
+   */
+  async function listWaiting(userId) {
+    const emails = await emailOutboxRepository.findWaiting(prisma, userId);
+
+    return emails.map(({ id, type, toEmail, sendAfter, booking }) => ({
+      id,
+      toEmail,
+      subject: WRITERS[type](booking).subject,
+      sendAfter,
+    }));
+  }
+
+  return { listWaiting, sendDue };
 }
 
 module.exports = { createEmailOutboxService };

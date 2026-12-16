@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { sendFeedback } from '../../api/feedback.api';
 import { authorizedRequest } from '../../api/session';
@@ -57,8 +57,13 @@ function Thanks({ stars, isNew }) {
   );
 }
 
+/**
+ * One form for stars and complaints, because each booking has one feedback.
+ * After "Make a complaint", the complaint is the first field.
+ */
 function FeedbackForm({ booking, names, onSent }) {
   const { id, trip, departureAt } = booking;
+  const isComplaint = useLocation().hash === '#complaint';
   const form = useSubmit(async ({ stars, review, complaint }) =>
     onSent(
       await sendFeedback(id, {
@@ -70,14 +75,27 @@ function FeedbackForm({ booking, names, onSent }) {
     ),
   );
 
+  const complaintField = (
+    <TextField
+      {...TEXT_INPUT}
+      name="complaint"
+      label="Complaint (not required)"
+      hint="What went wrong? Only our team can read it."
+      error={form.fieldErrors.complaint}
+    />
+  );
+
   return (
     <div className="mx-auto max-w-md">
-      <PageHeading>How was your journey?</PageHeading>
+      <PageHeading>
+        {isComplaint ? 'Make a complaint' : 'How was your journey?'}
+      </PageHeading>
       <p className="mt-2">
         {trip.train.nameEn} ({trip.train.number}), {names.from} to {names.to},{' '}
         {formatDay(toDhakaDay(new Date(departureAt)))}
       </p>
       <SubmitForm form={form} button="Send feedback">
+        {isComplaint && complaintField}
         <StarPicker error={form.fieldErrors.stars} />
         <TextField
           {...TEXT_INPUT}
@@ -86,13 +104,7 @@ function FeedbackForm({ booking, names, onSent }) {
           hint="What was good? Only our team can read it."
           error={form.fieldErrors.review}
         />
-        <TextField
-          {...TEXT_INPUT}
-          name="complaint"
-          label="Complaint (not required)"
-          hint="What went wrong? Only our team can read it."
-          error={form.fieldErrors.complaint}
-        />
+        {!isComplaint && complaintField}
         <p className="mt-4 text-sm text-slate-700">
           You can send it only once, and you cannot change it later.
         </p>

@@ -7,6 +7,7 @@ const { createAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { codeSchema } = require('../validators/auth.validator');
 const {
+  emailListSchema,
   emailSchema,
   nameSchema,
   passwordSchema,
@@ -22,13 +23,21 @@ const {
  * @param {object} services
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/profile.service').createProfileService>} services.profileService
+ * @param {ReturnType<import('../services/emailOutbox.service').createEmailOutboxService>} services.emailOutboxService
  * @returns {import('express').Router}
  */
-function createProfileRoutes({ authService, profileService }) {
+function createProfileRoutes({
+  authService,
+  profileService,
+  emailOutboxService,
+}) {
   const router = express.Router();
-  const controller = createProfileController(profileService);
+  const controller = createProfileController({
+    profileService,
+    emailOutboxService,
+  });
 
-  router.use(['/profile', '/sms'], createAuth(authService));
+  router.use(['/profile', '/sms', '/emails'], createAuth(authService));
 
   router.patch('/profile', validate(nameSchema), controller.changeName);
   router.post('/profile/email', validate(emailSchema), controller.requestEmail);
@@ -49,6 +58,12 @@ function createProfileRoutes({ authService, profileService }) {
     controller.changePassword,
   );
   router.get('/sms', controller.listSms);
+  router.get(
+    '/emails',
+    validate(emailListSchema, 'query'),
+    controller.listEmails,
+  );
+  router.get('/emails/waiting', controller.listWaitingEmails);
 
   return router;
 }
