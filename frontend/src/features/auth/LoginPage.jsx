@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router';
 
 import FormPage from '../../components/FormPage';
+import PasswordField from '../../components/PasswordField';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -28,10 +29,9 @@ export default function LoginPage() {
       }
     >
       <TextField {...PHONE_INPUT} error={form.fieldErrors.phone} />
-      <TextField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         error={form.fieldErrors.password}
       />

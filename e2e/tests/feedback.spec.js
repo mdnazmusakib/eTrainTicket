@@ -45,7 +45,7 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
 
     await page.goto(text.match(/http\S+\/feedback/)[0]);
     await page.getByLabel('Mobile number').fill(passenger.phone);
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Log in' }).click();
 
     await expect(

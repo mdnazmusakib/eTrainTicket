@@ -31,7 +31,7 @@ test('a user changes the name, phone, email and password', async ({
   await test.step('phone, with the code from the simulated SMS', async () => {
     const box = section('Mobile number');
     await box.getByLabel('New mobile number').fill(changed.phone);
-    await box.getByLabel('Current password').fill(PASSWORD);
+    await box.getByLabel('Current password', { exact: true }).fill(PASSWORD);
     await box.getByRole('button', { name: 'Send code' }).click();
 
     const newTab = context.waitForEvent('page');
@@ -48,7 +48,7 @@ test('a user changes the name, phone, email and password', async ({
   await test.step('email, with the code from the new address', async () => {
     const box = section('Email');
     await box.getByLabel('New email').fill(changed.email);
-    await box.getByLabel('Current password').fill(PASSWORD);
+    await box.getByLabel('Current password', { exact: true }).fill(PASSWORD);
     await box.getByRole('button', { name: 'Send code' }).click();
     await expect(box.getByLabel('Code')).toBeVisible();
 
@@ -60,8 +60,8 @@ test('a user changes the name, phone, email and password', async ({
 
   await test.step('password', async () => {
     const box = section('Password');
-    await box.getByLabel('Current password').fill(PASSWORD);
-    await box.getByLabel('New password').fill(newPassword);
+    await box.getByLabel('Current password', { exact: true }).fill(PASSWORD);
+    await box.getByLabel('New password', { exact: true }).fill(newPassword);
     await box.getByRole('button', { name: 'Change password' }).click();
     await expect(box.getByRole('status')).toContainText('is changed');
   });

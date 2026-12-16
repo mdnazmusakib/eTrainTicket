@@ -6,7 +6,7 @@ const { PASSWORD, createPerson, register, verifyEmail } = require('../helpers');
 test('a new user registers, verifies the email, logs out and logs in', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const person = createPerson();
   const header = page.getByRole('banner');
 
@@ -51,11 +51,18 @@ test('a new user registers, verifies the email, logs out and logs in', async ({
   await test.step('log in again and come back to the wanted page', async () => {
     await page.goto('/verify-email');
     await page.getByLabel('Mobile number').fill(person.phone);
-    await page.getByLabel('Password').fill('wrong-password');
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('wrong-password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await expect(password).toHaveValue('wrong-password');
+    await page.screenshot({ path: testInfo.outputPath('password-shown.png') });
+    await page.getByRole('button', { name: 'Hide password' }).click();
+    await expect(password).toHaveAttribute('type', 'password');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('alert')).toContainText('is wrong');
 
-    await page.getByLabel('Password').fill(PASSWORD);
+    await password.fill(PASSWORD);
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(
       page.getByRole('heading', { name: 'Your email is verified' }),

@@ -33,7 +33,7 @@ test('a user searches, changes the day, and reads a timetable', async ({
 
     await page.goto(`/search?from=CGP&to=DAC&date=${getDay(3)}&class=AC_B`);
     await page.getByLabel('Mobile number').fill(person.phone);
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(turna).toBeVisible();
     await expect(page).toHaveURL(/class=AC_B/);

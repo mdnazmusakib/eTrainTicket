@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { register } from '../../api/auth.api';
 import FormPage from '../../components/FormPage';
+import PasswordField from '../../components/PasswordField';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -64,10 +65,9 @@ export default function RegisterPage() {
       />
       <TextField {...PHONE_INPUT} error={errors.phone} />
       <TextField {...NID_INPUT} error={errors.nid} />
-      <TextField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         hint="At least 8 characters"

@@ -62,7 +62,7 @@ async function register(page, person) {
   await page.getByLabel('Email').fill(person.email);
   await page.getByLabel('Mobile number').fill(person.phone);
   await page.getByLabel('NID number').fill(person.nid);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(
@@ -83,7 +83,7 @@ async function verifyEmail(page, request, email) {
 async function logIn(page, { phone, password = PASSWORD }) {
   await page.goto('/login');
   await page.getByLabel('Mobile number').fill(phone);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
 
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();

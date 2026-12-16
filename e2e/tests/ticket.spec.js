@@ -114,7 +114,7 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
     await other.goto(`/verify-ticket?pnr=${pnr}`);
     await expect(other.getByRole('heading', { name: 'Log in' })).toBeVisible();
     await other.getByLabel('Mobile number').fill(checker.phone);
-    await other.getByLabel('Password').fill(PASSWORD);
+    await other.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await other.getByRole('button', { name: 'Log in' }).click();
 
     await expect(

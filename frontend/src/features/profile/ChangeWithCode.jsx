@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import PasswordField from '../../components/PasswordField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
@@ -60,10 +61,9 @@ export default function ChangeWithCode({
           )}
           <SubmitForm form={requestForm} button="Send code">
             <TextField {...input} error={requestForm.fieldErrors[input.name]} />
-            <TextField
+            <PasswordField
               label="Current password"
               name="currentPassword"
-              type="password"
               autoComplete="current-password"
               error={requestForm.fieldErrors.currentPassword}
             />

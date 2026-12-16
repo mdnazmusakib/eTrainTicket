@@ -390,3 +390,12 @@ Full explanation: [docs/learn/31-standing-tickets/explanation.md](learn/31-stand
 - **A lock can also be for fairness:** the counter alone stops the 6th person. The lock makes sure that the next person gets the emptiest coach
 - **`generate_series`:** PostgreSQL makes the rows 0, 1, 2... itself, so one question changes all parts of the route
 - **A new kind of ticket, the old way:** only the taking and the giving back are new. Payment, refund and emails stay the same
+
+## Task 32 (2026-12-16): eye button for passwords
+
+Full explanation: [docs/learn/32-password-eye/explanation.md](learn/32-password-eye/explanation.md)
+
+- **`type="password"` is only a picture of dots:** the browser has the real text. The button changes the type between `password` and `text`
+- **A button in a form sends the form,** if it does not say `type="button"`
+- **An icon has no words:** `aria-label` gives the button a name for screen readers
+- **One component for all forms:** the state "shown or hidden" lives in the field, not in each page

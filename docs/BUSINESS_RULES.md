@@ -643,6 +643,11 @@ Also approved by Sakib on 2026-12-16 with the plan:
 - Before the payment, the page says clearly that there is no seat.
 - The organizer cannot remove a day of a holiday train that has standing passengers.
 
+Proposed by Claude, and not objected to by Sakib when part 4 was accepted (2026-12-16):
+
+- When a payment comes too late (BR-15), the passenger gets a place only in the same coach. If it is full, all the money goes back.
+- The payment companies get the text "tickets: 2" in place of "seats: 2".
+
 ## 5. Notes for other documents
 
 - **CLAUDE.md section 10** was updated on 2026-12-11 (Sakib asked): it now says 4 tickets per user per purchase day across all trains, shared with counter tickets by NID, and points to this file.
