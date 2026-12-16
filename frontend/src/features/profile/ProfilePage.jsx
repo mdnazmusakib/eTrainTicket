@@ -8,6 +8,7 @@ import {
   requestEmailChange,
   requestPhoneChange,
 } from '../../api/profile.api';
+import PasswordField from '../../components/PasswordField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
@@ -50,17 +51,15 @@ function PasswordForm() {
       button="Change password"
       doneText="Your password is changed. All other devices are logged out."
     >
-      <TextField
+      <PasswordField
         label="Current password"
         name="currentPassword"
-        type="password"
         autoComplete="current-password"
         error={form.fieldErrors.currentPassword}
       />
-      <TextField
+      <PasswordField
         label="New password"
         name="newPassword"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         hint="At least 8 characters"
