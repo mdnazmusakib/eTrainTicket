@@ -73,6 +73,10 @@ function changeEmail({ name, what }) {
   };
 }
 
+/** @example 'Seats: KA-1, KA-2' or 'Place: Standing, coach KA' */
+const writePlaces = ({ isStanding, seats }) =>
+  `${isStanding ? 'Place' : 'Seats'}: ${seats.map(({ label }) => label).join(', ')}`;
+
 /** The time in Bangladesh, for example "Sun, 20 Dec 2026, 07:00". */
 const MOMENT_FORMAT = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
@@ -98,6 +102,7 @@ function ticketEmail({
   to,
   departureAt,
   arrivalAt,
+  isStanding,
   seats,
   ticketUrl,
 }) {
@@ -107,13 +112,15 @@ function ticketEmail({
     subject: `Your ticket: ${train.nameEn} (${train.number})`,
     text: [
       `Hello ${name},`,
-      'Your payment has arrived, and your seats are booked.',
+      isStanding
+        ? 'Your payment has arrived, and your standing ticket is booked. You have no seat.'
+        : 'Your payment has arrived, and your seats are booked.',
       [
         `PNR: ${pnr}`,
         `Train: ${train.nameEn} (${train.number})`,
         `From: ${from.nameEn}, ${MOMENT_FORMAT.format(departureAt)}`,
         `To: ${to.nameEn}, ${MOMENT_FORMAT.format(arrivalAt)}`,
-        `Seats: ${seats.map(({ label }) => label).join(', ')}`,
+        writePlaces({ isStanding, seats }),
         `Paid: ${formatTaka(totalPaisa)}`,
       ].join('\n'),
       `Open or print your ticket: ${ticketUrl}`,
@@ -159,7 +166,7 @@ function cancelledEmail({ name, refund, bookingUrl, ...journey }) {
       `Hello ${name},`,
       `You have cancelled your ticket for ${writeJourney(journey)}. It is not valid any more.`,
       [
-        `Seats: ${seats.map(({ label }) => label).join(', ')}`,
+        writePlaces(journey),
         `Paid: ${formatTaka(addUp('farePaisa'))}`,
         `Deduction: ${formatTaka(refund.deductionPaisa)}`,
         `Service charge, not refundable: ${formatTaka(addUp('serviceChargePaisa'))}`,

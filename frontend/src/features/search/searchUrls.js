@@ -41,6 +41,17 @@ export function toSeatsUrl(
 }
 
 /**
+ * The page for a ticket without a seat (R12).
+ *
+ * @param {number} tripId
+ * @param {{ from: string, to: string }} journey
+ * @param {string} [area]
+ */
+export function toStandingUrl(tripId, { from, to }, area = '') {
+  return `${area}/trips/${tripId}/standing?${new URLSearchParams({ from, to })}`;
+}
+
+/**
  * The same search for the backend. It answers with all classes.
  *
  * @param {Omit<Search, 'class'>} search

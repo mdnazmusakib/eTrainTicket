@@ -3,6 +3,7 @@ const {
   MIN_DISTANCE_PERCENT,
   RATES_PAISA_PER_KM,
   SERVICE_CHARGE_PAISA,
+  STANDING,
 } = require('../config/business');
 
 const PAISA_PER_TAKA = 100;
@@ -35,7 +36,7 @@ const PAISA_PER_TAKA = 100;
  * @param {string} journey.classCode
  * @param {boolean} [journey.isExtra] a seat in an XTRA coach costs 20% or 30% more (BR-43)
  * @param {boolean} [journey.isHoliday] every seat of a holiday train costs the same more. It is never added twice
- * @param {boolean} [journey.isStanding] a standing ticket costs half
+ * @param {boolean} [journey.isStanding] a standing ticket costs half, at least 60 and at most 120 taka (BR-23)
  * @param {BookingChannel} [journey.channel] only online tickets have the service charge
  * @returns {Fare}
  * @throws {Error} when the class has no rate
@@ -62,7 +63,13 @@ function calculateFare({
   const divisor = 100 * 100 * PAISA_PER_TAKA * (isStanding ? 2 : 1);
   const baseTaka = Math.ceil((billable * rate * percent) / divisor);
 
-  const basePaisa = baseTaka * PAISA_PER_TAKA;
+  const farePaisa = baseTaka * PAISA_PER_TAKA;
+  const basePaisa = isStanding
+    ? Math.min(
+        STANDING.MAX_FARE_PAISA,
+        Math.max(STANDING.MIN_FARE_PAISA, farePaisa),
+      )
+    : farePaisa;
   const serviceChargePaisa = SERVICE_CHARGE_PAISA[channel];
   return {
     basePaisa,

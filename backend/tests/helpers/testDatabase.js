@@ -48,6 +48,8 @@ async function clearBookings(prisma) {
   await prisma.booking.deleteMany();
   await prisma.dailyTicketCount.deleteMany();
   await prisma.quotaAllocation.deleteMany();
+  await prisma.standingCount.deleteMany();
+  await prisma.standingPassenger.deleteMany();
 }
 
 /**

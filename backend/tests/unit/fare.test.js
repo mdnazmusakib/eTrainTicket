@@ -37,8 +37,20 @@ describe('calculateFare (R9, BR-23, BR-24)', () => {
     expect(taka({ classCode })).toBe(price);
   });
 
-  it('a standing ticket costs 50% before the service charge (R9.6)', () => {
-    expect(taka({ isStanding: true })).toBe(196);
+  describe('a standing ticket: 50%, at least 60 and at most 120 taka (R9.6)', () => {
+    it.each([
+      // 351 taka for a seat, so 176 -> 120, and + 20
+      ['never above the maximum', { km: 260, routeKm: 260 }, 140],
+      // 100 km x 1.35 = 135, and half of it is 67.5 -> 68
+      ['half of the fare, rounded up', { km: 100, routeKm: 100 }, 88],
+      // 10 km x 1.35 = 13.5, and half of it is 6.75 -> 7 -> 60
+      ['never below the minimum', { km: 10, routeKm: 10 }, 80],
+      // 135 + 20% = 162, and half of it is 81
+      ['on a holiday train', { km: 100, routeKm: 100, isHoliday: true }, 101],
+      ['without + 20 at the counter', { channel: 'COUNTER' }, 120],
+    ])('%s', (name, journey, price) => {
+      expect(taka({ isStanding: true, ...journey })).toBe(price);
+    });
   });
 
   describe('a seat in an XTRA coach (R9.3, R25.2, BR-43)', () => {

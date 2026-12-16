@@ -15,6 +15,7 @@ import {
  * @param {string} props.arrivalAt
  * @param {string} props.className - the name people see, for example "Snigdha"
  * @param {{ label: string }[]} props.seats
+ * @param {boolean} [props.isStanding] - the passenger has a coach, but no seat
  */
 export default function JourneyDetails({
   from,
@@ -23,12 +24,19 @@ export default function JourneyDetails({
   arrivalAt,
   className,
   seats,
+  isStanding = false,
 }) {
   const day = toDhakaDay(new Date(departureAt));
-  // "KA-12" -> "KA", and "XTRA-KA-12" -> "XTRA-KA".
+  // "KA-12" -> "KA", "XTRA-KA-12" -> "XTRA-KA", and "Standing, coach KA" -> "KA".
   const coaches = [
-    ...new Set(seats.map(({ label }) => label.match(/^(XTRA-)?[^-]+/)[0])),
+    ...new Set(
+      seats.map(
+        ({ label }) =>
+          label.match(/^(?:Standing, coach )?((?:XTRA-)?[^-]+)/)[1],
+      ),
+    ),
   ];
+  const nothingYet = isStanding ? 'No seat, standing only' : 'None yet';
 
   return (
     <>
@@ -65,10 +73,10 @@ export default function JourneyDetails({
           <dd className="font-medium">{coaches.join(', ') || 'None yet'}</dd>
         </div>
         <div className="col-span-3">
-          <dt className="text-slate-600">Seats</dt>
+          <dt className="text-slate-600">{isStanding ? 'Place' : 'Seats'}</dt>
           <dd className="mt-1 flex flex-wrap gap-2 font-medium">
             {seats.length === 0
-              ? 'None yet'
+              ? nothingYet
               : seats.map(({ label }) => (
                   <span
                     key={label}

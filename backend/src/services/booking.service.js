@@ -47,7 +47,7 @@ function createBookingService({
     const closedMs = booking.paymentStartedAt
       ? PAYMENT_CLOSE_MINUTES * MINUTE_MS
       : 0;
-    const { train, from, to, departureAt, arrivalAt, seats } =
+    const { train, from, to, departureAt, arrivalAt, isStanding, seats } =
       describeBooking(booking);
 
     return {
@@ -67,6 +67,7 @@ function createBookingService({
       trip: { id: trip.id, train, cancelReason: trip.cancelReason },
       class: classCode,
       isExtra: booking.isExtra,
+      isStanding,
       // The user must know it before the payment (BR-40).
       isRefundable: isRefundable(booking),
       from: from.code,
@@ -135,9 +136,9 @@ function createBookingService({
       );
     }
 
-    await seatSale.takeSeats(tx, plan, { nid, purchaseDate });
+    const seats = await seatSale.takeSeats(tx, plan, { nid, purchaseDate });
 
-    return seatSale.insertBooking(tx, plan, {
+    return seatSale.insertBooking(tx, plan, seats, {
       userId,
       status: 'HELD',
       purchaseDate,
@@ -147,10 +148,10 @@ function createBookingService({
   }
 
   /**
-   * Keeps seats for a user for 8 minutes (R3.2, BR-09).
+   * Keeps seats, or one standing place, for a user for 8 minutes (R3.2, BR-09).
    *
    * @param {number} userId
-   * @param {import('./seatSale.service').SeatChoice} input
+   * @param {import('./seatSale.service').TicketChoice} input
    * @throws {NotFoundError | ValidationError | ConflictError}
    */
   async function hold(userId, input) {

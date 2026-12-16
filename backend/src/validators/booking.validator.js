@@ -1,6 +1,6 @@
 const { z } = require('zod');
 
-const { MAX_TICKETS_PER_DAY } = require('../config/business');
+const { MAX_TICKETS_PER_DAY, STANDING } = require('../config/business');
 const { RESULTS } = require('../adapters/payment/testGateway');
 const { codeSchema } = require('./auth.validator');
 const { id, idText, text } = require('./fields');
@@ -12,11 +12,20 @@ const {
 
 const seat = z.strictObject({ coachId: id, seatNumber: id });
 
+const journeyChoice = { tripId: id, from: stationCode, to: stationCode };
+
+/** One standing ticket (R12.1). WHY the class, when only one is right: then a wrong class gets a clear answer. */
+const standingChoice = {
+  ...journeyChoice,
+  class: z.literal(
+    STANDING.CLASS_CODE,
+    `must be ${STANDING.CLASS_CODE}: other classes have no standing tickets`,
+  ),
+};
+
 /** Which seats, and on which journey. For the website and for the counter. */
 const seatChoice = {
-  tripId: id,
-  from: stationCode,
-  to: stationCode,
+  ...journeyChoice,
   class: coachClass,
   seats: z
     .array(seat, 'must be a list of seats')
@@ -31,6 +40,8 @@ const seatChoice = {
 };
 
 const holdSchema = z.strictObject(seatChoice).refine(...isOtherStation);
+
+const standingSchema = z.strictObject(standingChoice).refine(...isOtherStation);
 
 /** refundPaisa = the amount that the user has seen on the page. */
 const cancelSchema = codeSchema.extend({
@@ -83,6 +94,8 @@ module.exports = {
   paymentSchema,
   seatChoice,
   seatMapSchema,
+  standingChoice,
+  standingSchema,
   testPaymentSchema,
   tripIdSchema,
 };

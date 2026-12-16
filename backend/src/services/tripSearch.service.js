@@ -1,4 +1,8 @@
-const { CACHE_SECONDS, SALES_OPEN_DAYS } = require('../config/business');
+const {
+  CACHE_SECONDS,
+  SALES_OPEN_DAYS,
+  STANDING,
+} = require('../config/business');
 const { calculateFare } = require('../domain/fare');
 const { findJourney } = require('../domain/journey');
 const { addDays, toServiceDate } = require('../domain/serviceDate');
@@ -103,7 +107,15 @@ function createTripSearchService({
   /** Adds the fares and the rating, and leaves out what only the backend needs. */
   function toSearchResult(journey, getRating, channel) {
     const { tripId, train, departureAt, arrivalAt, classes, phase } = journey;
-    const { stopKms, fromIndex, toIndex, isHoliday } = journey;
+    const { stopKms, fromIndex, toIndex, isHoliday, standing } = journey;
+    const getFare = (ticket) =>
+      calculateFare({
+        km: stopKms[toIndex] - stopKms[fromIndex],
+        routeKm: stopKms.at(-1),
+        isHoliday,
+        channel,
+        ...ticket,
+      }).totalPaisa;
 
     return {
       id: tripId,
@@ -115,16 +127,16 @@ function createTripSearchService({
       classes: classes.map(({ code, isExtra, freeSeats }) => ({
         code,
         isExtra,
-        farePaisa: calculateFare({
-          km: stopKms[toIndex] - stopKms[fromIndex],
-          routeKm: stopKms.at(-1),
-          classCode: code,
-          isExtra,
-          isHoliday,
-          channel,
-        }).totalPaisa,
+        farePaisa: getFare({ classCode: code, isExtra }),
         freeSeats,
       })),
+      standing: standing && {
+        ...standing,
+        farePaisa: getFare({
+          classCode: STANDING.CLASS_CODE,
+          isStanding: true,
+        }),
+      },
     };
   }
 

@@ -209,6 +209,7 @@ describe('stations, trains and trip search', () => {
         isHoliday: false,
         isCancelled: false,
         classes: expect.any(Array),
+        standing: { phase: 'OPEN', farePaisa: 14_000, freePlaces: 30 },
       });
       expect(classOf(body.trips[1], 'SHOVAN')).toEqual({
         code: 'SHOVAN',

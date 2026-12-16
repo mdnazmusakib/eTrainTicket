@@ -38,6 +38,16 @@ function createCounterController({
       res.status(201).json({ booking });
     },
 
+    async sellStanding(req, res) {
+      const { name, phone, nid, ...journey } = req.body;
+      const booking = await counterService.sell(
+        req.user.id,
+        { ...journey, isStanding: true },
+        { name, phone, nid },
+      );
+      res.status(201).json({ booking });
+    },
+
     async listToday(req, res) {
       res.status(200).json(await counterService.listToday(req.user.id));
     },

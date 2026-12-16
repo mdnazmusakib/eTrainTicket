@@ -4,34 +4,42 @@ import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { NID_INPUT } from '../auth/nidInput';
 import { PHONE_INPUT } from '../auth/phoneInput';
-import { countSeats, formatFare } from '../booking/bookingText';
+import { countTickets, formatFare } from '../booking/bookingText';
 
 /**
  * The last step of a sale: who is the customer, and has the cash arrived? (R1.9)
  *
  * @param {object} props
  * @param {ReturnType<typeof import('../../hooks/useSubmit').useSubmit>} props.form
- * @param {{ label: string }[]} props.seats
- * @param {number} props.farePaisa - for one seat
+ * @param {number} props.count - how many tickets
+ * @param {boolean} [props.isStanding] - a ticket without a seat
+ * @param {number} props.farePaisa - for one ticket
  */
-export default function CustomerForm({ form, seats, farePaisa }) {
+export default function CustomerForm({
+  form,
+  count,
+  isStanding = false,
+  farePaisa,
+}) {
   const errors = form.fieldErrors;
-  const total = formatFare(seats.length * farePaisa);
+  const total = formatFare(count * farePaisa);
 
   return (
     <section className="mt-6 max-w-md rounded-lg border border-slate-300 bg-white p-4">
       <h2 className="text-lg font-bold">Customer and cash</h2>
       <p className="mt-1 text-sm text-slate-700">
-        The NID counts for all seats, also for children. One NID can have 4
-        tickets per day, online and at the counter together.
+        {isStanding
+          ? 'Please type the NID of the person who travels.'
+          : 'The NID counts for all seats, also for children.'}{' '}
+        One NID can have 4 tickets per day, online and at the counter together.
       </p>
       <SubmitForm
         form={form}
-        isDisabled={seats.length === 0}
+        isDisabled={count === 0}
         button={
-          seats.length === 0
+          count === 0
             ? 'Choose seats first'
-            : `${total} received: sell ${countSeats(seats.length)}`
+            : `${total} received: sell ${countTickets(count, isStanding)}`
         }
       >
         {/* autoComplete off: the next customer must not see these numbers. */}

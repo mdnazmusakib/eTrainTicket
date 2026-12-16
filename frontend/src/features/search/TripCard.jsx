@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import TrainRating from '../../components/TrainRating';
 import { formatDuration, formatTime } from '../../lib/dates';
 import { getLineKey, getLineName } from './classLines';
-import { toSeatsUrl } from './searchUrls';
+import { toSeatsUrl, toStandingUrl } from './searchUrls';
 import { useSalesArea } from './useSalesArea';
 
 function seatText(count) {
@@ -11,6 +11,13 @@ function seatText(count) {
     return 'No seats';
   }
   return count === 1 ? '1 seat free' : `${count} seats free`;
+}
+
+function placeText(count) {
+  if (count === 0) {
+    return 'No places';
+  }
+  return count === 1 ? '1 place free' : `${count} places free`;
 }
 
 function Tag({ children }) {
@@ -32,6 +39,7 @@ function Tag({ children }) {
 export default function TripCard({ trip, search, classNames }) {
   const { train, departureAt, arrivalAt, classes, isCancelled, isHoliday } =
     trip;
+  const { standing } = trip;
   const area = useSalesArea();
   const { date: day, class: chosenClass } = search;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
@@ -96,6 +104,23 @@ export default function TripCard({ trip, search, classNames }) {
               </li>
             ))}
           </ul>
+          {/* Earlier than one day before, it would only be confusing. */}
+          {standing?.phase === 'OPEN' && (
+            <p className="mt-3 text-sm">
+              <Link
+                to={toStandingUrl(trip.id, search, area)}
+                className="inline-flex min-h-11 flex-wrap items-center gap-x-2 rounded-md border-2 border-slate-300 px-3 py-2 hover:border-emerald-700"
+              >
+                <span className="font-medium text-emerald-800 underline">
+                  Standing ticket, no seat
+                </span>
+                <span>৳{standing.farePaisa / 100}</span>
+                <span className="text-slate-600">
+                  {placeText(standing.freePlaces)}
+                </span>
+              </Link>
+            </p>
+          )}
         </>
       )}
     </li>

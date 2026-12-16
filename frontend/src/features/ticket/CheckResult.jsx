@@ -48,7 +48,11 @@ function Details({ ticket }) {
       <h3 className="text-lg font-bold">
         {ticket.train.nameEn} ({ticket.train.number})
       </h3>
-      <JourneyDetails {...ticket} {...names(ticket)} />
+      <JourneyDetails
+        {...ticket}
+        {...names(ticket)}
+        isStanding={ticket.seats.some(({ type }) => type === 'STANDING')}
+      />
       <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-sm">
         <div className="col-span-2">
           <dt className="text-slate-600">Passenger</dt>

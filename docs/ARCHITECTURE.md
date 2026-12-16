@@ -198,12 +198,13 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Users | `User` | `email`, `phone`, `nid` all unique, `passwordHash`, `role`, `isVerified` | R1.2 uniqueness is a DB constraint |
 | | `RefreshToken` | `userId`, `sessionId`, `tokenHash` unique, `tokenVersion`, `expiresAt`, `revokedAt` | rotation and revoke (BR-04) |
 | | `OtpCode` | `userId`, `purpose`, `codeHash`, `expiresAt`, `attempts`, `newValue` | unique (`userId`, `purpose`): a new code replaces the old one, and a used code is deleted |
-| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `arrivalAt`, `totalPaisa`, `pnr` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`. P6 adds `pnr` (**CHECK: a CONFIRMED booking always has one**) and `arrivalAt`. P8 adds `channel`, the customer and `soldById` (**CHECK: an account, or a customer and a seller, never both**). The others follow with their features |
-| | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `isStanding`, `basePaisa`, `surchargePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
+| Booking | `Booking` | `userId` (null for counter), `channel`, `customerNid/Name/Phone`, `tripId`, `class`, `fromStopIndex`, `toStopIndex`, `status`, `purchaseDate`, `expiresAt`, `arrivalAt`, `totalPaisa`, `pnr` unique | one trip + one class (BR-25). Built in P4: the columns of online bookings, with `usesQuota` and `paymentStartedAt`. P6 adds `pnr` (**CHECK: a CONFIRMED booking always has one**) and `arrivalAt`. P8 adds `channel`, the customer and `soldById` (**CHECK: an account, or a customer and a seller, never both**) and `isStanding` (**CHECK: only in a normal SHOVAN coach, without a quota**). The others follow with their features |
+| | `BookingSeat` | `bookingId`, `coachId`, `seatNumber` (null when standing), `basePaisa`, `serviceChargePaisa` | one row = one ticket; fare **snapshot** so later changes never alter old tickets |
 | Inventory | `SeatReservation` | `coachId`, `seatNumber`, `segmentIndex`, `bookingSeatId` | **PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`)**: the double-booking guard. No `tripId`, because a coach belongs to one trip (AD-39) |
 | | `DailyTicketCount` | `nid`, `purchaseDate`, `count` | PK (`nid`, `purchaseDate`), **CHECK `count BETWEEN 0 AND 4`** (BR-08) |
 | | `QuotaAllocation` | `tripId`, `class`, `isExtra`, `boardingStopIndex`, `total`, `used` | PK (`tripId`, `classCode`, `isExtra`, `boardingStopIndex`), **CHECK `used BETWEEN 0 AND total`** (R7). The first booking creates the row (AD-40) |
-| | `StandingCount` | `tripId`, `coachId`, `segmentIndex`, `used` | **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
+| | `StandingCount` | `coachId`, `segmentIndex`, `used` | PK (`coachId`, `segmentIndex`), **CHECK `used BETWEEN 0 AND 5`** (BR-21) |
+| | `StandingPassenger` | `tripId`, `nid` (person key) | **PK (`tripId`, `nid`)**: one standing ticket for each person on a trip (BR-21) |
 | Money | `Payment` | `bookingId`, `idempotencyKey`, `provider`, `reference` (number of the company), `tranId` unique, `valId` unique, `amountPaisa`, `status`, `gatewayUrl`, `finishedAt` | unique (`bookingId`, `idempotencyKey`); **one `PAID` row per booking** (partial unique index) |
 | | `Refund` | `paymentId` unique, `reason`, `amountPaisa`, `deductionPaisa`, `status` (PENDING or PAID), `paidAt` | BR-11, BR-41. **CHECK: the refund is above 0, the deduction is not below 0, and PAID always has a `paidAt`** |
 | Messages | `EmailOutbox` | `bookingId`, `type`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4) |
@@ -261,7 +262,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 - `generateTrips(prisma, now)` in `tripGeneration.service.js` creates one `Trip` per train per day except the off day, then its coaches (BR-42 counts, berths only for night trains, BR-16). It covers 12 days: today, the 10 days on sale, and one day that is not on sale yet, so a late job is no problem (BR-13). It uses one transaction per day. Unique (`trainId`, `serviceDate`) makes a second run harmless, also when two runs start together.
 - **XTRA coaches (R25):** a new trip also gets the coaches of every plan for its day. The job locks the trains first (`FOR SHARE`), and the organizer locks the train too (`FOR NO KEY UPDATE`). So a plan and a new trip never miss each other (AD-75).
 - **Holiday trains (R2.3):** the job also creates the days of every holiday train whose period has this date. It locks them with `FOR SHARE` in the same question, so a train that the organizer is just removing is left out. The organizer's request creates the days that are in the 12 days already.
-- **Not created here:** `QuotaAllocation` rows. The total comes from a calculation, and the first booking of a station creates its row (AD-40). `StandingCount` follows with standing tickets.
+- **Not created here:** `QuotaAllocation` rows. The total comes from a calculation, and the first booking of a station creates its row (AD-40). The first standing ticket creates the `StandingCount` rows in the same way.
 
 ## 8. Booking and seat inventory architecture
 
@@ -276,16 +277,17 @@ This is the heart of the system. It has to survive two people clicking the same 
 
   Why delete instead of keeping a status column on the row? Because then a **plain** unique constraint is enough. With a status column we would need a "partial" unique index (only for active rows), which Prisma's schema cannot express and which is harder to explain. (AD-06)
 
-### 8.2 The four guards (what stops what)
+### 8.2 The five guards (what stops what)
 
 | Risk | Guard in the database | How it fails | R / BR |
 |---|---|---|---|
 | Same seat, overlapping segments | PRIMARY KEY (`coachId`, `seatNumber`, `segmentIndex`) | the check before it answers 409 `SEAT_TAKEN`; the key is the last guard | R3.3, R8.3 |
 | 5th ticket for one NID on one purchase day | `DailyTicketCount` CHECK `count <= 4`, changed with one atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE count + n <= 4` | no row changed → 409 `DAILY_LIMIT` | BR-08, R4 |
 | Last seat of a station quota sold twice | `QuotaAllocation` CHECK `used <= total`, changed in the same way | no row changed → 409 `QUOTA_FULL` | R7.8 |
-| 6th standing passenger in a coach segment | `StandingCount` CHECK `used <= 5`, one `UPDATE` over all the passenger's segments | 409 `STANDING_FULL` | BR-21, R12.3 |
+| 6th standing passenger in a coach segment | `StandingCount` CHECK `used <= 5`, one `INSERT ... ON CONFLICT DO UPDATE ... WHERE used < 5` over all the passenger's segments | fewer rows changed than segments → 409 `STANDING_FULL` | BR-21, R12.3 |
+| Two standing tickets for one person on a trip | PRIMARY KEY of `StandingPassenger` | no row added → 409 `STANDING_TWICE` | BR-21 |
 
-Why counters with CHECK constraints for the last three? Two parallel requests for **different seats** never collide on the seat unique constraint, so the "count" rules need their own guard. An atomic `UPDATE count = count + n` makes the second request wait for the first one's row lock, then it sees the new value, and the CHECK refuses anything above the limit. The database itself says "no", so even a bug in our code cannot sell a 5th ticket. (AD-07)
+Why counters with CHECK constraints for the three limits? Two parallel requests for **different seats** never collide on the seat unique constraint, so the "count" rules need their own guard. An atomic `UPDATE count = count + n` makes the second request wait for the first one's row lock, then it sees the new value, and the CHECK refuses anything above the limit. The database itself says "no", so even a bug in our code cannot sell a 5th ticket. (AD-07)
 
 **The counter must match reality.** Every flow that changes a booking's status goes through one function, `bookingLifecycle.transition(tx, booking, newStatus)`, which also adds or removes reservation rows and counter amounts. An integration test compares each counter with a real `COUNT(*)` after mixed operations.
 
@@ -307,7 +309,7 @@ Inside **one** `prisma.$transaction` (all or nothing):
 7. **Overlap check:** read reservations for these seats and segments. If any exist, throw 409 with the name of the seat (a friendly message for the user).
 8. **Daily limit:** upsert `DailyTicketCount (nid, today_in_Dhaka)` and add `n`, only while the sum is at most 4. The booking's `purchaseDate` is fixed here, at the **first hold**, and never changes, even if payment happens after midnight (BR-08, U11).
 9. **Quota** (advance window only): add `n` to the boarding station's `QuotaAllocation`, only while it has enough.
-10. **Standing** (not built yet, standing request only): first confirm SHOVAN seats are sold out for this segment (BR-21), then add 1 to `StandingCount` for every segment in range.
+10. **Standing ticket** (in place of steps 6, 7, 9 and 12): lock all SHOVAN coaches, choose the one with the fewest standing passengers, count the ticket (step 8), add 1 to `StandingCount` for every segment, and add the person to `StandingPassenger` (8.7).
 11. Create `Booking` (HELD, `expiresAt = now + 8 min`, BR-09) and `BookingSeat` rows with the fare snapshot.
 12. Insert the `SeatReservation` rows. The primary key is the **final** guard: if anything above had a bug, this insert still fails and everything rolls back.
 
@@ -318,7 +320,7 @@ Why both a lock (step 6) and a unique constraint (step 12)? The **constraint is 
 
 **Isolation level.** PostgreSQL's default, READ COMMITTED, is enough here, because every conflict goes through either a row lock or a constraint. `bookingRaces.test.js` proves it, with and without Redis.
 
-**Lock order rule (deadlock prevention).** Every transaction takes locks in the same order: `Booking` or `User` row → `Coach` rows (ascending id) → `DailyTicketCount` → `QuotaAllocation` → `StandingCount` (ascending segment). If PostgreSQL still detects a deadlock, it cancels one transaction, so there is never a half-written booking.
+**Lock order rule (deadlock prevention).** Every transaction takes locks in the same order: `Booking` or `User` row → `Coach` rows (ascending id) → `DailyTicketCount` → `QuotaAllocation` → `StandingCount` (ascending segment) → `StandingPassenger`. If PostgreSQL still detects a deadlock, it cancels one transaction, so there is never a half-written booking.
 
 ### 8.4 Booking lifecycle (State pattern, table form)
 
@@ -362,11 +364,20 @@ Every result locks the booking first, and then reads the payment again. A paymen
 
 The passenger is never charged without a seat. The database allows only one `PAID` payment per booking (a partial unique index).
 
-### 8.7 Standing tickets and free upgrades (R8.4–R8.6, R12, BR-21, BR-22)
+### 8.7 Standing tickets and upgrades (R8.4–R8.6, R12, BR-21, BR-22)
 
-> **The rules changed on 2026-12-15:** the sale starts 1 day before the journey, also with free seats; the price is between 60 and 120 taka + 20 taka service charge; the upgrade costs 50 taka, only while the train is running (BUSINESS_RULES.md, section 4). This section is updated when P8 is planned.
+**Built in P8 part 4 (2026-12-16):**
 
-- A standing ticket is a `BookingSeat` with `isStanding = true`, no seat number, and +1 in `StandingCount` for each of its segments. Price = round up(50% × SHOVAN base) + 20 BDT (BR-23), computed by the same `fare.calculate()` with a `standing` flag.
+- A standing ticket is a `Booking` with `isStanding = true` and one `BookingSeat` without a seat number. It goes through the same hold, payment, refund and counter sale as a seat. Only the taking and the giving back are different.
+- **Two guards:** `StandingCount` (at most 5 in a coach on each segment) and `StandingPassenger` (key `tripId` + person key: one for each person on a trip). Their rows follow the status of the booking, like `SeatReservation`.
+- **The system chooses the coach** with the fewest standing passengers. For this, the sale locks all SHOVAN coaches of the trip, so the numbers that it reads are true (AD-86). There is no Redis lock: nobody chooses a place, so nobody must be sent away early.
+- **Price:** `calculateFare()` with `isStanding`: half of the SHOVAN fare, at least 60 and at most 120 taka, and + 20 taka only online (BR-23).
+- **Time:** `getStandingPhase()` in `domain/standing.js`: from 00:00 on the day before, and the end like a seat.
+- **API:** `POST /api/bookings/standing` and `POST /api/counter/sales/standing`. The search and the seat map have the field `standing` with `phase`, `farePaisa` and `freePlaces`, or null.
+- Late money (BR-15) gets the place in the same coach again, or everything goes back.
+
+**Still the old plan, for P8 part 5.** The rules changed on 2026-12-15: the upgrade costs 50 taka, and only while the train is running (BUSINESS_RULES.md, section 4). This part is updated when part 5 is planned.
+
 - The TTE presses "train arrived at stop k" (CLAUDE.md section 10). The service updates `Trip.currentStopIndex`, finds SHOVAN seats with no reservation from segment `k` onward, and creates one `UpgradeOffer` per vacant seat for the standing passengers whose remaining journey fits. Upgrades stay in SHOVAN because class upgrades are out of scope (BR-07).
 - The offer goes to all those passengers at once (in-app notification + simulated SMS, 5 minutes). **First accept wins:** accepting locks the offer row; if it is still OPEN, the service inserts reservations for the remaining segments (the unique constraint guards the seat), reduces `StandingCount`, and updates the `BookingSeat`. The second person to accept sees "offer already taken". Free of charge (U3); the daily count does not change (still one ticket).
 
@@ -390,7 +401,7 @@ The passenger is never charged without a seat. The database allows only one `PAI
   - `requireRole('ADMIN')`, `requireRole('COUNTER_STAFF')`, ... → 403 otherwise. It uses the role that `auth` has just read from the database, so a role change counts at once (AD-21). Every role can also do USER actions (one role per user).
   - **Ownership** checks live in services: a user can only see or cancel their own bookings. If not the owner, answer 404 (not 403), so ids cannot be probed.
   - The built-in admin is seeded from environment variables (R1.5). Only ADMIN can change roles.
-- **Ticket verification (R19, BR-26):** `GET /api/tickets/:pnr`, for any logged-in role, at most 30 times per minute. It answers `{ result, ticket }`: `VALID` or `JOURNEY_OVER` with the ticket, `CANCELLED`, `REFUNDED` or `FAKE` without it. A false PNR is a normal answer and no error. NID and phone are masked (`*******1234`). Each place has a `type`: `SEAT` now, `STANDING` from P8 on, so the answer does not change its form. The QR code is the link `/verify-ticket?pnr=...`.
+- **Ticket verification (R19, BR-26):** `GET /api/tickets/:pnr`, for any logged-in role, at most 30 times per minute. It answers `{ result, ticket }`: `VALID` or `JOURNEY_OVER` with the ticket, `CANCELLED`, `REFUNDED` or `FAKE` without it. A false PNR is a normal answer and no error. NID and phone are masked (`*******1234`). Each place has a `type`: `SEAT` or `STANDING`. The QR code is the link `/verify-ticket?pnr=...`.
 
 ## 10. Payment architecture (SSLCommerz and shurjoPay sandboxes)
 
@@ -567,7 +578,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
 | AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
-| AD-20 | Tables and columns are added with the feature that uses them. `Trip.currentStopIndex`, `Coach.isExtra` and `StandingCount` do not exist yet (agreed by Sakib, 2026-12-14; list updated 2026-12-16) | 7.1, 7.7 |
+| AD-20 | Tables and columns are added with the feature that uses them. `Trip.currentStopIndex` does not exist yet (agreed by Sakib, 2026-12-14; list updated 2026-12-16) | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
 | AD-23 | Rate limits: one Lua script per request in Redis (remove old, count, add), so two requests can never both take the last place (2026-12-14) | 14 |
@@ -632,6 +643,9 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-82 | The limit of 4 counts with a person key made from the NID: 17 digits (with the year of birth) count like the 13 digits without it. Alternative: the typed number; but then one person has two limits (2026-12-16) | 8.2 |
 | AD-83 | Counter tickets are rows in `Booking` with `channel`, and no account. Alternative: an own table; but then the seat map, the ticket check and the cancelled trains need everything twice (2026-12-16) | 7 |
 | AD-84 | `useSalesArea` reads from the address if the search and the seat page work for a passenger or for the counter. Alternative: own pages for the counter; but then the same seat map exists twice (2026-12-16) | 6 |
+| AD-85 | A standing ticket is a normal `Booking` with `isStanding` and an empty seat number. Alternative: an own table; but then payment, refund, emails and the ticket check need everything twice (2026-12-16) | 8.7 |
+| AD-86 | A sale of a standing ticket locks all SHOVAN coaches of the trip. So people are spread evenly, and nobody is refused while another coach has places. Alternative: no lock, and a new try in the next coach; faster with very many buyers, but more code (2026-12-16) | 8.7 |
+| AD-87 | "One for each person" is an own table with the key (trip, person). It has a row only while the ticket is active. Alternative: a unique index on `Booking`; but the NID of an online buyer is in `User`, and an index cannot read two tables (2026-12-16) | 8.7 |
 
 ## 18. Open points
 

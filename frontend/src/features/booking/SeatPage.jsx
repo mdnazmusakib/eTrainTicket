@@ -1,90 +1,27 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { sellTicket } from '../../api/counter.api';
-import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
-import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
-import { useCountdown } from '../../hooks/useCountdown';
 import { useSubmit } from '../../hooks/useSubmit';
 import { toDhakaDay } from '../../lib/dates';
-import { formatMinutes } from '../../lib/formatMinutes';
 import CustomerForm from '../counter/CustomerForm';
 import { getLineKey, getLineName } from '../search/classLines';
 import { toSearchUrl } from '../search/searchUrls';
 import { useSalesArea } from '../search/useSalesArea';
-import { useTravelInfo } from '../search/useTravelInfo';
-import {
-  NOT_REFUNDABLE,
-  countSeats,
-  formatFare,
-  getSaleNote,
-} from './bookingText';
+import { NOT_REFUNDABLE, countSeats, getSaleNote } from './bookingText';
+import ContinueBar from './ContinueBar';
 import JourneyCard from './JourneyCard';
 import LostSeatsDialog from './LostSeatsDialog';
 import { ClassPicker, CoachPicker } from './Pickers';
+import { HoldError, Note, WaitNote } from './SaleNotes';
 import SeatGrid, { Legend } from './SeatGrid';
 import { checkSeats, isChosen, toggleSeat } from './seatSelection';
 import { useLiveSeats } from './useLiveSeats';
-
-function Note({ children }) {
-  return (
-    <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
-      {children}
-    </p>
-  );
-}
-
-/** After unpaid holds, the user must wait for this train (BR-32). */
-function WaitNote({ waitMs, onEnd }) {
-  const secondsLeft = useCountdown(waitMs, onEnd);
-
-  return (
-    <Note>
-      You did not pay for your last seats on this train. You can hold seats here
-      again in{' '}
-      <strong role="timer" className="tabular-nums">
-        {formatMinutes(secondsLeft)}
-      </strong>
-      .
-    </Note>
-  );
-}
-
-/** The price and the next step. On a small screen, it stays at the bottom. */
-function ContinueBar({ seats, farePaisa, isSending, isWaiting, onContinue }) {
-  const { user } = useAuth();
-
-  return (
-    <div className="sticky bottom-0 -mx-4 mt-6 flex items-center justify-between gap-4 border-t border-slate-300 bg-white px-4 py-3">
-      <p aria-live="polite">
-        <span className="block text-sm text-slate-600">
-          {countSeats(seats.length)} selected
-        </span>
-        <span className="block text-lg font-bold tabular-nums">
-          {formatFare(seats.length * farePaisa)}
-        </span>
-      </p>
-      {user.isVerified ? (
-        <button
-          type="button"
-          disabled={seats.length === 0 || isSending || isWaiting}
-          onClick={onContinue}
-          className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
-        >
-          {isSending ? 'Please wait...' : 'Continue'}
-        </button>
-      ) : (
-        <Link to="/verify-email" className="text-emerald-800 underline">
-          Verify your email to book
-        </Link>
-      )}
-    </div>
-  );
-}
+import { useTripLink } from './useTripLink';
 
 function SeatChooser({ tripId, from, to, info }) {
   const [params, setParams] = useSearchParams();
@@ -333,28 +270,19 @@ function SeatChooser({ tripId, from, to, info }) {
             />
           </section>
           {/* The note above already says how long to wait. */}
-          {holdError && !isWaiting && (
-            <p role="alert" className="mt-4 font-medium text-red-700">
-              {toMessage(holdError)}{' '}
-              {holdError.code === 'HOLD_ON_OTHER_TRAIN' && (
-                <Link to="/bookings" className="underline">
-                  Open my bookings
-                </Link>
-              )}
-            </p>
-          )}
+          {holdError && !isWaiting && <HoldError error={holdError} />}
           {isCounter ? (
             <CustomerForm
               form={saleForm}
-              seats={free}
+              count={free.length}
               farePaisa={chosenClass.farePaisa}
             />
           ) : (
             <ContinueBar
-              seats={free}
-              farePaisa={chosenClass.farePaisa}
+              label={`${countSeats(free.length)} selected`}
+              totalPaisa={free.length * chosenClass.farePaisa}
+              isDisabled={free.length === 0 || isWaiting}
               isSending={isSending}
-              isWaiting={isWaiting}
               onContinue={() => hold(free)}
             />
           )}
@@ -375,32 +303,24 @@ function SeatChooser({ tripId, from, to, info }) {
 
 /** Choosing seats for one train (R3.1, R26). The journey and the class are in the URL. */
 export default function SeatPage() {
-  const { tripId } = useParams();
   const [params] = useSearchParams();
-  const { info, error } = useTravelInfo();
+  const { info, error, journey } = useTripLink();
 
   if (!info) {
     return <LoadState error={error} />;
   }
-  const findStation = (name) =>
-    info.stations.find(({ code }) => code === params.get(name));
-  const from = findStation('from');
-  const to = findStation('to');
-
   // People can change the URL.
   const hasClass = info.coachClasses.some(
     ({ code }) => code === params.get('class'),
   );
-  if (!/^[1-9]\d{0,9}$/.test(tripId) || !from || !to || !hasClass) {
+  if (!journey || !hasClass) {
     return <BrokenLink />;
   }
   return (
     <SeatChooser
       // Another journey starts with no chosen seats.
-      key={`${tripId}-${from.code}-${to.code}`}
-      tripId={Number(tripId)}
-      from={from}
-      to={to}
+      key={`${journey.tripId}-${journey.from.code}-${journey.to.code}`}
+      {...journey}
       info={info}
     />
   );

@@ -14,7 +14,7 @@ const { getCancellation, isRefundable } = require('./refundPolicy');
  */
 function describeCounterTicket(booking, now) {
   const { id, status, classCode, isExtra, pnr, trip, createdAt } = booking;
-  const { train, from, to, departureAt, arrivalAt, seats } =
+  const { train, from, to, departureAt, arrivalAt, isStanding, seats } =
     describeBooking(booking);
 
   return {
@@ -24,6 +24,7 @@ function describeCounterTicket(booking, now) {
     trip: { id: trip.id, train, cancelReason: trip.cancelReason },
     class: classCode,
     isExtra,
+    isStanding,
     isRefundable: isRefundable(booking),
     from: from.code,
     to: to.code,

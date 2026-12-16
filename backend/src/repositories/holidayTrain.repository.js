@@ -121,7 +121,7 @@ async function lockTrips(tx, trainId, now) {
 }
 
 /**
- * Removes the days on which nobody has a seat. Call it after lockTrips.
+ * Removes the days on which nobody has a seat or a standing ticket. Call it after lockTrips.
  *
  * @param {Tx} tx
  * @param {number[]} tripIds
@@ -133,6 +133,7 @@ async function removeEmptyTrips(tx, tripIds, now) {
     where: {
       id: { in: tripIds },
       coaches: { none: { reservations: { some: {} } } },
+      standing: { none: {} },
     },
     data: { removedAt: now },
     select: { id: true },

@@ -25,6 +25,7 @@ const DETAILS = {
   status: true,
   classCode: true,
   isExtra: true,
+  isStanding: true,
   fromStopIndex: true,
   toStopIndex: true,
   expiresAt: true,
@@ -159,10 +160,11 @@ async function hasHoldOnOtherTrip(db, { userId, tripId, now }) {
 
 /**
  * Saves a booking, its tickets, and one row for each seat and part of the route.
+ * A standing ticket has no seat, so it has no such rows.
  *
  * @param {Tx} tx
  * @param {object} booking the columns of the booking
- * @param {(Seat & { basePaisa: number, serviceChargePaisa: number })[]} seats
+ * @param {({ coachId: number, seatNumber: number | null, basePaisa: number, serviceChargePaisa: number })[]} seats
  * @param {number[]} segments
  * @returns {Promise<number>} the id of the booking
  */
@@ -174,7 +176,9 @@ async function insertBooking(tx, booking, seats, segments) {
       seats: { select: { id: true, coachId: true, seatNumber: true } },
     },
   });
-  await insertReservations(tx, savedSeats, segments);
+  if (!booking.isStanding) {
+    await insertReservations(tx, savedSeats, segments);
+  }
 
   return id;
 }

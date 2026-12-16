@@ -63,8 +63,8 @@ export const REFUND_TEXT = {
   CANCELLED_BY_RAILWAY: 'The railway has cancelled this train.',
   CANCELLED_BY_USER: 'You have cancelled this ticket.',
   LATE_PAYMENT_NO_SEAT:
-    'Your payment came after the end of your time, and your seats were not free any more.',
-  RELEASED: 'You had released these seats before your payment came.',
+    'Your payment came after the end of your time, and your place on the train was not free any more.',
+  RELEASED: 'You had released your place before your payment came.',
   RISKY_PAYMENT:
     'The payment company was not sure that this payment is safe, so we did not accept it.',
   SECOND_PAYMENT: 'This booking was already paid, so you have paid twice.',
@@ -102,6 +102,35 @@ export function getRefundNotes(refunds) {
 /** @param {number} count @returns {string} for example "1 seat" or "3 seats" */
 export function countSeats(count) {
   return `${count} seat${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * @param {number} count
+ * @param {boolean} isStanding
+ * @returns {string} for example "2 seats" or "1 standing ticket"
+ */
+export function countTickets(count, isStanding) {
+  return isStanding ? `${count} standing ticket` : countSeats(count);
+}
+
+/**
+ * Says why there are no standing tickets now (BR-21).
+ *
+ * @param {'NOT_OPEN' | 'OPEN' | 'CLOSED' | 'CANCELLED'} phase
+ * @param {number} freePlaces
+ * @param {boolean} [isCounter]
+ * @returns {string | null} null = the user can buy one
+ */
+export function getStandingNote(phase, freePlaces, isCounter = false) {
+  if (phase === 'NOT_OPEN') {
+    return 'Standing tickets are sold from 00:00 on the day before the journey.';
+  }
+  if (phase === 'OPEN') {
+    return freePlaces === 0
+      ? 'All standing places on this way are taken. Only 5 people can stand in each coach.'
+      : null;
+  }
+  return getSaleNote(phase, 0, isCounter);
 }
 
 /**

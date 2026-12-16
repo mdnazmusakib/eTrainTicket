@@ -14,6 +14,7 @@ const {
 const { createPnr } = require('../lib/pnr');
 const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
+const standingRepository = require('../repositories/standing.repository');
 const ticketCounterRepository = require('../repositories/ticketCounter.repository');
 
 const MINUTE_MS = 60_000;
@@ -38,15 +39,21 @@ function createBookingLifecycle({ prisma, events, now }) {
   /** Gives back everything that the booking has taken. */
   async function giveBack(tx, booking) {
     const { tripId, classCode, isExtra, fromStopIndex, purchaseDate } = booking;
+    const { nid } = getPassenger(booking);
     const seatCount = booking._count.seats;
 
-    // The same order as in the hold: ticket count, quota, seats. So a hold and a
-    // release can never wait for each other.
+    // The same order as in the hold: ticket count, quota or standing place, seats.
+    // So a hold and a release can never wait for each other.
     await ticketCounterRepository.removeTickets(
       tx,
-      { nid: getPassenger(booking).nid, purchaseDate },
+      { nid, purchaseDate },
       seatCount,
     );
+    if (booking.isStanding) {
+      await standingRepository.returnPlace(tx, booking);
+      await standingRepository.removePassenger(tx, { tripId, nid });
+      return;
+    }
     if (booking.usesQuota) {
       await ticketCounterRepository.returnQuota(
         tx,
@@ -55,6 +62,28 @@ function createBookingLifecycle({ prisma, events, now }) {
       );
     }
     await bookingRepository.deleteReservations(tx, booking.id);
+  }
+
+  /**
+   * The same place as before. WHY not another coach: the passenger has seen this one
+   * before the payment.
+   */
+  async function takeStandingAgain(tx, { tripId, user }, [{ coachId }], trip) {
+    const hasPlace = await standingRepository.takePlace(tx, {
+      coachId,
+      fromIndex: trip.fromIndex,
+      toIndex: trip.toIndex,
+    });
+    if (!hasPlace) {
+      throw new SeatsGoneError('Somebody else has the standing place.');
+    }
+    const isFirst = await standingRepository.addPassenger(tx, {
+      tripId,
+      nid: user.nid,
+    });
+    if (!isFirst) {
+      throw new SeatsGoneError('The user has another standing ticket.');
+    }
   }
 
   /**
@@ -88,9 +117,11 @@ function createBookingLifecycle({ prisma, events, now }) {
     if (!areCoachesThere) {
       throw new SeatsGoneError('The organizer has removed the coach.');
     }
-    const taken = await bookingRepository.findTakenSeats(tx, seats, segments);
-    if (taken.length > 0) {
-      throw new SeatsGoneError('Somebody else has the seats.');
+    if (!booking.isStanding) {
+      const taken = await bookingRepository.findTakenSeats(tx, seats, segments);
+      if (taken.length > 0) {
+        throw new SeatsGoneError('Somebody else has the seats.');
+      }
     }
     const isWithinLimit = await ticketCounterRepository.addTickets(
       tx,
@@ -99,6 +130,10 @@ function createBookingLifecycle({ prisma, events, now }) {
     );
     if (!isWithinLimit) {
       throw new SeatsGoneError('The user has other tickets for this day.');
+    }
+    if (booking.isStanding) {
+      await takeStandingAgain(tx, booking, seats, journey);
+      return;
     }
     const isInQuota =
       !booking.usesQuota ||
