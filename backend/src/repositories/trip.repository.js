@@ -27,22 +27,46 @@ const TRIP_WITH_STOPS = {
 };
 
 /**
- * Adds the trips that do not exist yet, and returns only the new ones.
+ * Adds the trips that do not exist yet, each with its coaches.
  *
  * WHY skipDuplicates: the unique constraint (trainId, serviceDate) decides what
  * is new. Asking first ("does it exist?") is unsafe, because another run can
  * add the same trip between the question and the insert.
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {{ trainId: number, serviceDate: Date, departureAt: Date }[]} trips
- * @returns {Promise<{ id: number, trainId: number }[]>}
+ * @param {{ trainId: number, serviceDate: Date, departureAt: Date, specialOccasion?: boolean, coaches: object[] }[]} trips
+ *   coaches without tripId
+ * @returns {Promise<{ trips: number, coaches: number }>} how many were added
  */
-function insertNewTrips(tx, trips) {
-  return tx.trip.createManyAndReturn({
-    data: trips,
+async function insertNewTrips(tx, trips) {
+  const toKey = ({ trainId, serviceDate }) =>
+    `${trainId} ${serviceDate.toISOString()}`;
+  const coachesByTrip = new Map(
+    trips.map((trip) => [toKey(trip), trip.coaches]),
+  );
+  const added = await tx.trip.createManyAndReturn({
+    data: trips.map(
+      ({ trainId, serviceDate, departureAt, specialOccasion }) => ({
+        trainId,
+        serviceDate,
+        departureAt,
+        specialOccasion,
+      }),
+    ),
     skipDuplicates: true,
-    select: { id: true, trainId: true },
+    select: { id: true, trainId: true, serviceDate: true },
   });
+  const coachCount = await insertCoaches(
+    tx,
+    added.flatMap((trip) =>
+      coachesByTrip.get(toKey(trip)).map((coach) => ({
+        ...coach,
+        tripId: trip.id,
+      })),
+    ),
+  );
+
+  return { trips: added.length, coaches: coachCount };
 }
 
 /**
@@ -67,6 +91,7 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
   return db.trip.findMany({
     where: {
       serviceDate: { in: serviceDates },
+      removedAt: null,
       AND: stationCodes.map((code) => ({
         train: { stops: { some: { station: { code } } } },
       })),
@@ -76,7 +101,8 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
 }
 
 /**
- * Finds one trip with its coaches, without the removed ones.
+ * Finds one trip with its coaches, without the removed ones. A removed day of a
+ * holiday train is not found.
  *
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number} id
@@ -84,7 +110,7 @@ function findTripsWithStops(db, { stationCodes, serviceDates }) {
  */
 async function findTripWithCoaches(db, id, classCode) {
   const trip = await db.trip.findUnique({
-    where: { id },
+    where: { id, removedAt: null },
     select: {
       ...TRIP_WITH_STOPS,
       coaches: {
@@ -139,22 +165,25 @@ async function countSeatsByClass(db, tripIds) {
 }
 
 /**
- * Says if the trip is cancelled, and makes sure that the answer stays true until
- * the end of the transaction.
+ * Says if the trip is cancelled or removed, and makes sure that the answer stays
+ * true until the end of the transaction.
  *
  * WHY "FOR SHARE": many buyers may hold this lock together, so they do not wait
- * for each other. Only the cancellation of the trip must wait for them, and they
- * for it (AD-70).
+ * for each other. Only the cancellation or the removal of the trip must wait for
+ * them, and they for it (AD-70).
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {number} id
- * @returns {Promise<boolean>}
+ * @returns {Promise<{ isCancelled: boolean, isRemoved: boolean }>}
  */
-async function lockAndCheckCancelled(tx, id) {
+async function lockTrip(tx, id) {
   const [trip] = await tx.$queryRaw`
-    SELECT "cancelledAt" FROM "Trip" WHERE id = ${id} FOR SHARE`;
+    SELECT "cancelledAt", "removedAt" FROM "Trip" WHERE id = ${id} FOR SHARE`;
 
-  return trip.cancelledAt !== null;
+  return {
+    isCancelled: trip.cancelledAt !== null,
+    isRemoved: trip.removedAt !== null,
+  };
 }
 
 /**
@@ -178,11 +207,16 @@ async function findCancelledIds(db, ids) {
  * @param {import('@prisma/client').PrismaClient} db
  * @param {number} id
  * @param {{ cancelledAt: Date, cancelReason: string, cancelledById: number }} data
- * @returns {Promise<boolean>} false when it is cancelled already, has left, or does not exist
+ * @returns {Promise<boolean>} false when it is cancelled or removed already, has left, or does not exist
  */
 async function markCancelled(db, id, data) {
   const { count } = await db.trip.updateMany({
-    where: { id, cancelledAt: null, departureAt: { gt: data.cancelledAt } },
+    where: {
+      id,
+      cancelledAt: null,
+      removedAt: null,
+      departureAt: { gt: data.cancelledAt },
+    },
     data,
   });
 
@@ -197,7 +231,7 @@ async function markCancelled(db, id, data) {
  */
 function findTripForAdmin(db, where) {
   return db.trip.findFirst({
-    where,
+    where: { ...where, removedAt: null },
     select: {
       id: true,
       departureAt: true,
@@ -227,6 +261,6 @@ module.exports = {
   findTripsWithStops,
   insertCoaches,
   insertNewTrips,
-  lockAndCheckCancelled,
+  lockTrip,
   markCancelled,
 };

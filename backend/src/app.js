@@ -28,6 +28,7 @@ function createApp({
   authService,
   bookingService,
   extraCoachService,
+  holidayTrainService,
   feedbackService,
   paymentGateways,
   paymentService,
@@ -70,6 +71,7 @@ function createApp({
     createOrganizerRoutes({
       authService,
       extraCoachService,
+      holidayTrainService,
       tripCancellationService,
     }),
   );

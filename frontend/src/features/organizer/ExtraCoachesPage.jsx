@@ -1,48 +1,19 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { toMessage } from '../../api/errorMessage';
 import { addExtraCoaches, removeExtraCoaches } from '../../api/organizer.api';
 import { authorizedRequest } from '../../api/session';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
+import SelectField from '../../components/SelectField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
-import { formatDay, toDhakaDay } from '../../lib/dates';
+import { formatDay, formatPeriod, toDhakaDay } from '../../lib/dates';
 import { useTravelInfo } from '../search/useTravelInfo';
+import RemovableCard, { CARD, countCoaches } from './RemovableCard';
 
-const CARD = 'mt-4 rounded-lg border border-slate-300 bg-white p-4';
 const COUNTS = [1, 2, 3, 4, 5];
-
-const countCoaches = (count) => `${count} coach${count === 1 ? '' : 'es'}`;
-
-function SelectField({ label, error, children, ...selectProps }) {
-  const id = useId();
-
-  return (
-    <div className="mt-4">
-      <label htmlFor={id} className="block font-medium">
-        {label}
-      </label>
-      <select
-        id={id}
-        required
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-note` : undefined}
-        className={`mt-1 min-h-11 w-full rounded-md border bg-white px-3 py-2 ${error ? 'border-red-700' : 'border-slate-500'}`}
-        {...selectProps}
-      >
-        {children}
-      </select>
-      {error && (
-        <p id={`${id}-note`} className="mt-1 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 function AddForm({ coachClasses, onAdded }) {
   const form = useSubmit(async (values, formElement) => {
@@ -120,61 +91,25 @@ function getRemovalText({ removedCoaches, keptCoaches }) {
 }
 
 function PlanCard({ plan, className, onRemoved }) {
-  const [error, setError] = useState(null);
-  const [isSending, setIsSending] = useState(false);
-  const { id, train, coachCount, firstDate, lastDate, codes, busyDates } = plan;
-
-  async function remove() {
-    setError(null);
-    setIsSending(true);
-    try {
-      onRemoved(await removeExtraCoaches(id));
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      // The card stays when a coach has passengers.
-      setIsSending(false);
-    }
-  }
+  const { id, train, coachCount, firstDate, lastDate, codes } = plan;
 
   return (
-    <li className={CARD}>
-      <h3 className="font-bold">
-        {train.nameEn} ({train.number})
-      </h3>
+    <RemovableCard
+      title={`${train.nameEn} (${train.number})`}
+      removeLabel={`Remove XTRA coaches of train ${train.number}, ${className}, ${formatDay(firstDate)}`}
+      onRemove={async () => onRemoved(await removeExtraCoaches(id))}
+      busyDates={plan.busyDates}
+      removedText={
+        plan.isRemoved &&
+        'Removed. Only coaches with passengers are still on the train.'
+      }
+    >
       <p className="mt-1">
         {className}, {countCoaches(coachCount)}
         {codes.length > 0 && `: ${codes.join(', ')}`}
       </p>
-      <p className="mt-1">
-        {formatDay(firstDate)}
-        {lastDate !== firstDate && ` to ${formatDay(lastDate)}`}
-      </p>
-      {busyDates.length > 0 && (
-        <p className="mt-1 text-sm text-slate-700">
-          Days with passengers: {busyDates.map(formatDay).join(', ')}
-        </p>
-      )}
-      {plan.isRemoved && (
-        <p className="mt-1 text-sm font-medium text-amber-900">
-          Removed. Only coaches with passengers are still on the train.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 font-medium text-red-700">
-          {toMessage(error)}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={isSending}
-        onClick={remove}
-        aria-label={`Remove XTRA coaches of train ${train.number}, ${className}, ${formatDay(firstDate)}`}
-        className="mt-3 min-h-11 cursor-pointer rounded-md border border-red-700 bg-white px-6 py-2 font-medium text-red-700 hover:bg-red-50 disabled:cursor-default disabled:opacity-60"
-      >
-        {isSending ? 'Please wait...' : 'Remove'}
-      </button>
-    </li>
+      <p className="mt-1">{formatPeriod(firstDate, lastDate)}</p>
+    </RemovableCard>
   );
 }
 

@@ -29,7 +29,8 @@ function Tag({ children }) {
  * @param {Record<string, string>} props.classNames - class code -> name
  */
 export default function TripCard({ trip, search, classNames }) {
-  const { train, departureAt, arrivalAt, classes, isCancelled } = trip;
+  const { train, departureAt, arrivalAt, classes, isCancelled, isHoliday } =
+    trip;
   const { date: day, class: chosenClass } = search;
   const hasSeats = classes.some(({ freeSeats }) => freeSeats > 0);
   const hasClass = classes.some(({ code }) => code === chosenClass);
@@ -43,6 +44,7 @@ export default function TripCard({ trip, search, classNames }) {
           {train.nameEn} ({train.number})
         </Link>
       </h2>
+      {isHoliday && <Tag>Holiday train</Tag>}
       <TrainRating rating={train.rating} />
       <p className="mt-1">
         <span className="font-medium">{formatTime(departureAt, day)}</span> to{' '}

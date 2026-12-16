@@ -81,7 +81,7 @@ const RATES_PAISA_PER_KM = Object.freeze({
   SHOVAN: 135,
 });
 
-/** What a seat in an XTRA coach costs more, in percent (R25.2, BR-43). */
+/** What a seat in an XTRA coach or a holiday train costs more, in percent (R25.2, BR-43). */
 const EXTRA_COACH_SURCHARGE_PERCENT = Object.freeze({
   AC_B: 30,
   AC_S: 30,
@@ -98,6 +98,15 @@ const MAX_EXTRA_COACHES = 5;
 
 /** The longest period of XTRA coaches, first and last day included (BR-40). */
 const MAX_EXTRA_COACH_DAYS = 30;
+
+/** The numbers of holiday trains. The normal ones are 701 to 828 (BR-40). */
+const HOLIDAY_NUMBERS = Object.freeze({ FIRST: 901, LAST: 999 });
+
+/** The longest period of a holiday train, first and last day included (BR-40). */
+const MAX_HOLIDAY_DAYS = 30;
+
+/** All classes together, as many as a normal night train has (BR-40, BR-42). */
+const MAX_HOLIDAY_COACHES = 21;
 
 /** A short journey pays for at least this part of the whole route (BR-24). */
 const MIN_DISTANCE_PERCENT = 60;
@@ -279,11 +288,14 @@ module.exports = {
   FREE_RELEASE_MINUTES,
   FREE_RELEASES_PER_DAY,
   HOLD_MINUTES,
+  HOLIDAY_NUMBERS,
   HOLD_WAIT_MINUTES,
   HOLD_WAIT_RESET_HOURS,
   MAX_LIVE_CONNECTIONS,
   MAX_EXTRA_COACHES,
   MAX_EXTRA_COACH_DAYS,
+  MAX_HOLIDAY_COACHES,
+  MAX_HOLIDAY_DAYS,
   MAX_TICKETS_PER_DAY,
   MESSAGE_PAGE_DAYS,
   MIN_DISTANCE_PERCENT,

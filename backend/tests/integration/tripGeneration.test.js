@@ -165,16 +165,14 @@ describe('generateTrips (R2.2, R24)', () => {
     });
 
     it('skips special trains, which an organizer plans (BR-10)', async () => {
-      const setSpecial = (isSpecial) =>
-        prisma.train.update({
-          where: { number: DAILY_DAY_TRAIN },
-          data: { isSpecial },
-        });
-      await setSpecial(true);
+      // Only a train with a number from 901 can be special.
+      const change = (from, data) =>
+        prisma.train.update({ where: { number: from }, data });
+      await change(DAILY_DAY_TRAIN, { number: 901, isSpecial: true });
 
       const { trips } = await generateTrips(prisma, NOW, 1);
 
-      await setSpecial(false);
+      await change(901, { number: DAILY_DAY_TRAIN, isSpecial: false });
       expect(trips).toBe(96);
       expect(await findTrip(DAILY_DAY_TRAIN, '2026-12-14')).toBeNull();
     });

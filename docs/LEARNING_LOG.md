@@ -356,3 +356,14 @@ Full explanation: [docs/learn/28-xtra-coaches/explanation.md](learn/28-xtra-coac
 - **Soft delete:** `removedAt` in place of DELETE, because old bookings still need the row
 - **Partial unique index:** a rule only for some rows, here only for coaches that are not removed
 - **One router, two areas:** the same code for admin and organizer, and each area checks its own role
+
+## Task 29 (2026-12-16): holiday trains (P8 part 2)
+
+Full explanation: [docs/learn/29-holiday-trains/explanation.md](learn/29-holiday-trains/explanation.md)
+
+- **Calculate with one number:** change "00:50 on the next day" into minutes (1490), add, and change it back. Then midnight is no special case
+- **Copy, not link:** the holiday train has its own stops. A later change of the old train does not change it
+- **"Highest number + 1" is a race:** two people read the same number. Lock first, then read
+- **Table lock:** for the rare case in which there is no row to lock yet. Reading goes on
+- **The question that locks (`SELECT ... FOR SHARE`):** after the wait, PostgreSQL checks the condition again
+- **One rule, one place:** the page asks the server for the new times and does not calculate them again

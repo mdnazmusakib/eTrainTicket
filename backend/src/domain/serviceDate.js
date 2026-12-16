@@ -34,6 +34,16 @@ function addDays(serviceDate, days) {
 }
 
 /**
+ * @example toDayText(new Date('2026-12-20T00:00:00Z')) // '2026-12-20'
+ *
+ * @param {ServiceDate} serviceDate
+ * @returns {string}
+ */
+function toDayText(serviceDate) {
+  return serviceDate.toISOString().slice(0, 10);
+}
+
+/**
  * Says whether a train leaves its origin on this date. A train that left the
  * evening before may still be running on its off day (R2.2).
  *
@@ -61,4 +71,4 @@ function toMoment(serviceDate, minutes, dayOffset = 0) {
   );
 }
 
-module.exports = { addDays, runsOnDate, toMoment, toServiceDate };
+module.exports = { addDays, runsOnDate, toDayText, toMoment, toServiceDate };

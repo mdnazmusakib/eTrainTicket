@@ -39,17 +39,21 @@ const hasMoney = ({ status }) => ['PAID', 'REFUNDED'].includes(status);
  * Why a booking cannot take money any more, or undefined.
  *
  * @param {LockedBooking} booking
- * @param {boolean} isTripCancelled
+ * @param {{ isCancelled: boolean, isRemoved: boolean }} trip
  */
-function getRefundReason({ status, pnr }, isTripCancelled) {
+function getRefundReason({ status, pnr }, { isCancelled, isRemoved }) {
   // It was paid before, also when the ticket is cancelled now.
   if (pnr) {
     return 'SECOND_PAYMENT';
   }
-  if (isTripCancelled) {
+  if (isCancelled) {
     return 'CANCELLED_BY_RAILWAY';
   }
-  return status === 'CANCELLED' ? 'RELEASED' : undefined;
+  if (status === 'CANCELLED') {
+    return 'RELEASED';
+  }
+  // The organizer removes a day only after the time of this booking was over.
+  return isRemoved ? 'LATE_PAYMENT_NO_SEAT' : undefined;
 }
 
 const addMinutes = (date, minutes) =>
@@ -386,11 +390,8 @@ function createPaymentService({
       if (hasMoney(fresh)) {
         return;
       }
-      const isTripCancelled = await tripRepository.lockAndCheckCancelled(
-        tx,
-        booking.tripId,
-      );
-      const reason = getRefundReason(booking, isTripCancelled) ?? refundReason;
+      const trip = await tripRepository.lockTrip(tx, booking.tripId);
+      const reason = getRefundReason(booking, trip) ?? refundReason;
       const finishedAt = now();
 
       if (!reason) {

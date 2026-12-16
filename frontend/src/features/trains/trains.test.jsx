@@ -156,6 +156,19 @@ describe('train information (R20)', () => {
     ]);
   });
 
+  it('shows a holiday train with its period (R2.3)', async () => {
+    const holiday = { firstDate: '2026-12-20', lastDate: '2026-12-25' };
+    openTrains('/trains/741', {
+      'GET /trains/741': () => [200, { train: { ...TIMETABLE, holiday } }],
+    });
+
+    expect(await screen.findByText('Holiday train')).toBeInTheDocument();
+    expect(screen.getByText('Runs only').nextSibling).toHaveTextContent(
+      'Sun, 20 Dec 2026 to Fri, 25 Dec 2026',
+    );
+    expect(screen.queryByText('Runs every day')).not.toBeInTheDocument();
+  });
+
   it('shows the travel time, the distance and the off day', async () => {
     openTrains('/trains/741');
     await heading('Turna (741)');

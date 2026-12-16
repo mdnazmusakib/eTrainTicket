@@ -44,4 +44,30 @@ function formatStopTime(minutes, dayOffset) {
   return dayOffset ? `${time}+1` : time;
 }
 
-module.exports = { STOP_TIME_PATTERN, formatStopTime, parseStopTime };
+/**
+ * Shows one stop as people read it, for example "00:50+1".
+ *
+ * @param {{ station: { code: string, nameEn: string, nameBn: string }, km: number, arriveMin: number | null, arriveDayOffset: number | null, departMin: number | null, departDayOffset: number | null }} stop
+ */
+function toStopInfo({
+  station,
+  km,
+  arriveMin,
+  arriveDayOffset,
+  departMin,
+  departDayOffset,
+}) {
+  return {
+    ...station,
+    km,
+    arrival: formatStopTime(arriveMin, arriveDayOffset),
+    departure: formatStopTime(departMin, departDayOffset),
+  };
+}
+
+module.exports = {
+  STOP_TIME_PATTERN,
+  formatStopTime,
+  parseStopTime,
+  toStopInfo,
+};

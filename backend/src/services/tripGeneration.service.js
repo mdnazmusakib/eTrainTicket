@@ -1,5 +1,5 @@
 const { TRIP_DAYS } = require('../config/business');
-const { buildCoaches } = require('../domain/coachComposition');
+const { buildCoachList, buildCoaches } = require('../domain/coachComposition');
 const { buildExtraCoaches } = require('../domain/extraCoaches');
 const { runsAsNightTrain } = require('../domain/nightTrain');
 const {
@@ -9,12 +9,30 @@ const {
   toServiceDate,
 } = require('../domain/serviceDate');
 const extraCoachRepository = require('../repositories/extraCoach.repository');
+const holidayTrainRepository = require('../repositories/holidayTrain.repository');
 const trainRepository = require('../repositories/train.repository');
 const tripRepository = require('../repositories/trip.repository');
 
 // WHY longer than Prisma's 5 seconds: one day has about 2,200 coaches, and a
 // second run at the same moment has to wait until the first one is finished.
 const TRANSACTION_OPTIONS = { maxWait: 30_000, timeout: 60_000 };
+
+/**
+ * One day of a holiday train. It also runs on the off day of the train that it
+ * was copied from (Sakib, 2026-12-16).
+ *
+ * @param {{ id: number, departMin: number, coaches: { classCode: string, count: number }[] }} train
+ * @param {Date} serviceDate
+ */
+function buildHolidayTrip({ id, departMin, coaches }, serviceDate) {
+  return {
+    trainId: id,
+    serviceDate,
+    departureAt: toMoment(serviceDate, departMin),
+    specialOccasion: true,
+    coaches: buildCoachList(coaches),
+  };
+}
 
 /** Adds the missing trips of one date, each with its normal and XTRA coaches. */
 async function generateDay(prisma, serviceDate, trains) {
@@ -39,32 +57,29 @@ async function generateDay(prisma, serviceDate, trains) {
       lastDate: serviceDate,
     });
 
-    const newTrips = await tripRepository.insertNewTrips(
+    const holidayTrains = await holidayTrainRepository.lockRunningOn(
       tx,
-      runningTrains.map((train) => ({
-        trainId: train.id,
-        serviceDate,
-        departureAt: toMoment(serviceDate, train.departMin),
-      })),
+      serviceDate,
     );
-    const coachCount = await tripRepository.insertCoaches(
-      tx,
-      newTrips.flatMap(({ id, trainId }) =>
-        plans
-          .filter((plan) => plan.trainId === trainId)
+
+    return tripRepository.insertNewTrips(tx, [
+      ...runningTrains.map(({ id, departMin }) => ({
+        trainId: id,
+        serviceDate,
+        departureAt: toMoment(serviceDate, departMin),
+        coaches: plans
+          .filter(({ trainId }) => trainId === id)
           .reduce(
             // Each plan sees the coaches of the plans before it.
             (coaches, plan) => [
               ...coaches,
               ...buildExtraCoaches(plan, coaches),
             ],
-            coachesByTrain.get(trainId),
-          )
-          .map((coach) => ({ ...coach, tripId: id })),
-      ),
-    );
-
-    return { trips: newTrips.length, coaches: coachCount };
+            coachesByTrain.get(id),
+          ),
+      })),
+      ...holidayTrains.map((train) => buildHolidayTrip(train, serviceDate)),
+    ]);
   }, TRANSACTION_OPTIONS);
 }
 
@@ -95,4 +110,4 @@ async function generateTrips(prisma, now, days = TRIP_DAYS) {
   return added;
 }
 
-module.exports = { generateTrips };
+module.exports = { buildHolidayTrip, generateTrips };
