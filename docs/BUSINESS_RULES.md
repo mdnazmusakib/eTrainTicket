@@ -166,11 +166,11 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-24 | Fare details (R9.2, R9.3) | "Total route distance" = the train's full route (origin → terminal). The 60% floor applies to all ticket types. Order: (billable km × rate) → + extra-coach surcharge → (for standing: × 50%) → round up to whole taka → + BDT 20 service charge. | Matches the document's formula and U2. |
 | BR-25 | Booking shape (R3, R4) | One booking = one trip + one class; seats may be in different coaches of that class; the buyer's details are used for all seats. Changing the class clears the chosen seats (confirmed 2026-12-15). | Matches the screenshots' flow. |
 | BR-26 | Ticket verification (R19, R1.11) | Random 10-character ticket code (PNR) + QR with a link that contains it (2026-12-15); only logged-in roles can verify; NID and phone masked. | Hard to guess, protects privacy. |
-| BR-28 | Email provider (R11, R1.3) | Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
+| BR-28 | Email provider (R11, R1.3) | **Changed by Sakib (2026-12-16): the app never sends a real email or SMS, also online. See "Emails and SMS stay in the app" in section 4.** Before: Nodemailer + Ethereal in development (automated tests use a fake sender, see section 4, 2026-12-14); **Brevo** free plan for the deployed demo (U7). | Brevo's free plan allows about 300 emails/day against Resend's 100/day, and Resend's free test sender only delivers to your own address until you verify a domain you own (this project has no domain). |
 | BR-29 | Real-time seat map (R13) | Socket.IO. Target: other users see a change within 2 seconds (2026-12-15). | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. Login 5/min per IP and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user, and messages about one payment 10/min for this payment (2026-12-15). | Protects the riskiest endpoints. |
+| BR-32 | Rate limits (R15) | Sliding window. Login 20/min per IP (5 until 2026-12-16) and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user, and messages about one payment 10/min for this payment (2026-12-15). | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | The last 5 searches of the user, in the database. **Changed on 2026-12-15: guests have no list any more, because the search needs a login (section 4).** | Works on every device. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -218,7 +218,7 @@ Rounding up happens once, on the fare before the service charge (BR-24).
 | U2 | Base for the 50% standing price | The 50% is taken **before the service charge** (BR-23). |
 | U4 (main part) | Rating scale, grouping, placement | **1–5 stars, per train, visible to users before they buy** (BR-27). |
 | U5 | Which Graphify? | `github.com/safishamsi/graphify` (BR-34). |
-| U7 | Brevo or Resend? | Choose the better free option: **Brevo** (BR-28). |
+| U7 | Brevo or Resend? | Choose the better free option: **Brevo** (BR-28). **Not needed any more (Sakib, 2026-12-16).** |
 | U8 | Is the repo public? | Yes, `github.com/mdnazmusakib/eTrainTicket` is public (BR-49). |
 | U9 | Rename `F_BREATH.png`? | Sakib renamed it to `F_BERTH.png` himself (verified in the folder). |
 | U10 | Counter + online limit | Shared by NID: one person can buy at most 4 tickets per day, from the counter or online (BR-06, BR-08). |
@@ -267,7 +267,7 @@ Trips that already exist are never changed by a new run. A changed night setting
 | Longest password? | **72 bytes.** Longer ones are refused with a message. | bcrypt ignores everything after that. |
 | Email code or link (BR-01)? | **6-digit code, 10 minutes, 5 wrong tries** | Simple to type and to test. |
 | Must the phone be verified at registration? | **No, only the email.** The simulated SMS code is used when the phone number changes (BR-36). | R1.3 asks for one of the two. |
-| Limit for register (BR-32)? | **10 per hour per IP** | Stops mass registration. |
+| Limit for register (BR-32)? | **30 per hour per IP** (Sakib, 2026-12-16; before: 10) | Stops mass registration. |
 | Emails in automated tests? | **A fake sender.** This changes BR-28: Ethereal is for trying by hand, not for automated tests. | CI then needs no internet. |
 | Can the admin's role change, or can there be a second admin? | **No** to both | The admin cannot lock themselves out. |
 | Forgot password? | **Not in P2** | No requirement asks for it. |
@@ -284,6 +284,8 @@ Trips that already exist are never changed by a new run. A changed night setting
 | Redis library? | **`redis`** (the official one) | Maintained by Redis itself. |
 
 ### Real emails: BR-28 (2026-12-14)
+
+**Replaced on 2026-12-16** by "Emails and SMS stay in the app" at the end of this section.
 
 Development stays with Ethereal. Real delivery through Gmail, with an account only for this project, is set up **before the deployment in P9** (Sakib, 2026-12-14). Render's free plan blocks the email ports 25, 465 and 587, so P9 also checks an email service with an HTTPS API.
 
@@ -375,7 +377,7 @@ Development stays with Ethereal. Real delivery through Gmail, with an account on
 
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
-| Limits that the test report asked for? | **10 open seat pages (live connections) for one user, and 30 new access tokens per minute for one IP address.** | Nobody can use up the memory or the database. The second limit must be checked in P9: in a very large network with one IP address, a page load over the limit looks like a logout until the next reload. |
+| Limits that the test report asked for? | **10 open seat pages (live connections) for one user, and 120 new access tokens per minute for one IP address** (Sakib, 2026-12-16; before: 30). | Nobody can use up the memory or the database. The second limit must be checked in P9: in a very large network with one IP address, a page load over the limit looks like a logout until the next reload. |
 | **For P5:** one user holds the same seats again and again without paying? | **A waiting time for this train: 5 minutes after the first unpaid hold, and longer after each further one.** The steps are in the table "Payment" below. | Nobody can block a train without paying. |
 | **For P5:** how do we stop a double payment? | **An idempotency key** for "start payment" (from our page), **and** the transaction number of the payment service, unique in the database, for its confirmations. | The key stops a double click. The payment service does not send our key, and it may send one confirmation twice. |
 
@@ -474,7 +476,7 @@ Details, chosen by me and shown to Sakib in the report:
 
 | Question | What the code does | Reason |
 |---|---|---|
-| Does the page show verification codes? | **No.** The email is in the list, but the code is hidden. The code is not saved as text in the database either. | The code proves that the mailbox belongs to the user (R1.3). If the website showed it, everyone could verify the address of a stranger. |
+| Does the page show verification codes? | **Yes, since 2026-12-16** (see "Emails and SMS stay in the app"). Before: **No.** The email is in the list, but the code is hidden. The code is not saved as text in the database either. | The code proves that the mailbox belongs to the user (R1.3). If the website showed it, everyone could verify the address of a stranger. |
 | Emails that failed or wait? | **Not on the page. Changed by Sakib on 2026-12-16** (before: both were shown). Only emails that were really sent are in the list, like in a real mailbox. | Waiting emails are a matter of the app, not of the user. |
 | Emails from before this version? | They are **not on the page.** | Their text was never saved. |
 | The user changes the email address? | The list **stays.** It belongs to the account, not to the address. | It is the history of the user. |
@@ -708,6 +710,28 @@ Sakib wants an email and an SMS when a seat is free, so nobody has to look at th
 - **One email and one SMS for each journey** (Sakib, 2026-12-16; before, it was one for each stop). Who has got it can look again in "My bookings". A customer of the counter has no account, so they get only the SMS.
 - The message holds no seat and names no seat. The first one who takes it gets it.
 - No message goes out when no seat is free, when the passenger gets off at the next stop, when they have a seat, or while they are paying for one.
+
+### Emails and SMS stay in the app: BR-01, BR-28 (Sakib, 2026-12-16, P9)
+
+Sakib: "u do not need to send user real email or sms". **This replaces** Brevo and Gmail in BR-28.
+
+| Question | Choice | Reason |
+|---|---|---|
+| Does the app send real emails or SMS? | **Never, also online.** Every email is on the page `/email` and every SMS on the page `/sms`. Both have a link in the header. | It is a learning project. No mail company, no password, and no email to a stranger. |
+| Where does a new user find the code? | **In a pop-up** after the registration and after "Send a new code", **and on the page `/email`.** | The user needs it before anything else works. |
+| Other codes (new email, new phone, cancel a ticket)? | **Only on `/email` and `/sms`.** No pop-up. | My reading of "when creating account" (Claude, 2026-12-17). |
+| Ethereal on the own PC? | Still possible, but not needed. The server accepts no other mail server, and online none at all. | Ethereal never delivers an email. |
+
+**What we lose:** the code does not prove any more that the address belongs to the user. Anybody can register with the address of somebody else. This is fine here, because no email goes out. Before a real use, the pop-up must go away and a mail company must come.
+
+### Safe on the internet: BR-32 (Sakib, 2026-12-16, P9 part 1)
+
+| Question | Choice | Reason |
+|---|---|---|
+| Limits for one IP address? | **20 logins per minute, 30 new accounts per hour, 120 new access tokens per minute.** 10 wrong logins in 15 minutes for each phone number stays. Alternative: keep 5, 10 and 30. | Many phones of one mobile company share one address. The limit for each phone number still protects every account. |
+| Logs? | **An own small file** (`lib/logger.js`). Alternative: the package `pino`. | Enough here, and nothing more to update. |
+| How does the server know the real visitor? | Vercel sends a **secret** with every request. Without it, the server does not believe the address (idea of Claude, approved by Sakib). | Otherwise anybody could invent a new address for each request. |
+| An old open tab after a new version? | A message with the button **"Reload"** (idea of Claude, approved by Sakib). | Otherwise the screen would be empty. |
 
 ## 5. Notes for other documents
 

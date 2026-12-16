@@ -1,5 +1,6 @@
 const { TooManyRequestsError } = require('./errors');
 const { withTimeout } = require('./withTimeout');
+const { logger } = require('./logger');
 
 /**
  * @typedef {object} Rule
@@ -41,7 +42,7 @@ function createRateLimiter({ store, fallbackStore, now, timeoutMs = 1_000 }) {
     try {
       return await withTimeout(work(store), timeoutMs);
     } catch (error) {
-      console.warn(`Rate limits use the memory store: ${error.message}`);
+      logger.warn(`Rate limits use the memory store: ${error.message}`);
       return work(fallbackStore);
     }
   }

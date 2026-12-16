@@ -414,3 +414,18 @@ Full explanation: [docs/learn/33-tte-and-upgrades/explanation.md](learn/33-tte-a
 - **Partial unique index:** a unique rule for some rows only. Many old tries, but one that counts
 - **Do not save what you can ask:** a saved "free seat" gets old. A question to the database is always true
 - **Ask before a step that nobody can undo:** the first click asks, the second one does it
+
+## Task 34 (2026-12-17): ready for the internet (P9 part 1)
+
+Full explanation: [docs/learn/34-ready-for-the-internet/explanation.md](learn/34-ready-for-the-internet/explanation.md)
+
+- **Proxy:** online, other servers stand between the user and our server. The connection shows their address, and the real one is only in a header
+- **Anybody can write a header.** Believe it only when a secret proves who wrote it
+- **Error objects can have personal data inside:** a database error repeats the values of the request
+- **Check the settings at the start:** a wrong setting must stop the server, and not surprise a user later
+- **Clean stop:** no new requests, finish the open ones, then close the database
+- **Running and ready are two questions:** a restart helps the first one only
+- **`cors` does not protect WebSockets:** the server must check `Origin` itself
+- **Code splitting:** `lazy(() => import(...))` makes an own file for each page
+- **Error boundary:** catches an error while React draws a page, so the screen is not empty
+- **`NODE_ENV=development` makes a build bigger:** measure only a production build

@@ -25,6 +25,7 @@ describe('email verification (R1.3)', () => {
   let mailer;
   let currentTime;
   let accessToken;
+  let registered;
 
   const wait = (ms) => {
     currentTime = new Date(currentTime.getTime() + ms);
@@ -58,7 +59,7 @@ describe('email verification (R1.3)', () => {
       now: () => currentTime,
     }));
     await prisma.user.deleteMany();
-    await post('/register', RAHIM);
+    registered = await post('/register', RAHIM);
     await login();
   });
 
@@ -71,6 +72,16 @@ describe('email verification (R1.3)', () => {
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe(RAHIM.email);
     expect(mails[0].text).toMatch(/\b\d{6}\b/);
+  });
+
+  it('also gives the code to the website, for the pop-up (Sakib, 2026-12-16)', async () => {
+    expect(registered.body.emailCode).toBe(lastCode());
+
+    const { status, body } = await resend();
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ emailCode: lastCode() });
+    expect((await verify(body.emailCode)).status).toBe(200);
   });
 
   it('verifies the account with the right code', async () => {
@@ -136,7 +147,7 @@ describe('email verification (R1.3)', () => {
   it('sends a new code, and the old one stops working', async () => {
     const oldCode = lastCode();
 
-    expect((await resend()).status).toBe(204);
+    expect((await resend()).status).toBe(200);
 
     // One time in a million both codes are equal. Then there is nothing to check.
     if (lastCode() !== oldCode) {
@@ -182,8 +193,8 @@ describe('email verification (R1.3)', () => {
   );
 
   it('sends at most 3 codes in 10 minutes, the first one included', async () => {
-    expect((await resend()).status).toBe(204);
-    expect((await resend()).status).toBe(204);
+    expect((await resend()).status).toBe(200);
+    expect((await resend()).status).toBe(200);
 
     const fourth = await resend();
 
@@ -192,7 +203,7 @@ describe('email verification (R1.3)', () => {
     expect(mails).toHaveLength(3);
 
     wait(10 * MINUTE);
-    expect((await resend()).status).toBe(204);
+    expect((await resend()).status).toBe(200);
   });
 
   describe('when the mail server is broken', () => {
@@ -214,6 +225,7 @@ describe('email verification (R1.3)', () => {
       });
 
       expect(response.status).toBe(201);
+      expect(response.body.emailCode).toBeNull();
     });
 
     it('tells the user who asks for a new code', async () => {

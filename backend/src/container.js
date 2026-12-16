@@ -20,6 +20,7 @@ const { createEmailOutboxService } = require('./services/emailOutbox.service');
 const {
   createHolidayTrainService,
 } = require('./services/holidayTrain.service');
+const { createHealthService } = require('./services/health.service');
 const { createExtraCoachService } = require('./services/extraCoach.service');
 const { createFeedbackService } = require('./services/feedback.service');
 const { createPaymentService } = require('./services/payment.service');
@@ -246,6 +247,7 @@ function createServices({
     extraCoachService,
     holidayTrainService,
     feedbackService,
+    healthService: createHealthService({ prisma }),
     paymentGateways,
     paymentService,
     profileService,

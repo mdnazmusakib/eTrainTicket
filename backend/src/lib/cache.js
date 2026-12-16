@@ -1,4 +1,5 @@
 const { withTimeout } = require('./withTimeout');
+const { logger } = require('./logger');
 
 /**
  * Keeps texts for some time. In the app, this is Redis.
@@ -18,7 +19,7 @@ const { withTimeout } = require('./withTimeout');
  */
 function createCache({ store, timeoutMs = 1_000 }) {
   const warn = (error) =>
-    console.warn(`The cache does not work: ${error.message}`);
+    logger.warn(`The cache does not work: ${error.message}`);
 
   /**
    * Returns the saved value. When there is none, loads it and saves it.

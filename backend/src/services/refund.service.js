@@ -11,6 +11,7 @@ const bookingRepository = require('../repositories/booking.repository');
 const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const refundRepository = require('../repositories/refund.repository');
+const { logger } = require('../lib/logger');
 
 const MINUTE_MS = 60_000;
 
@@ -187,7 +188,7 @@ function createRefundService({
         await payOne(refund);
       } catch (error) {
         // One problem must not stop the others. This one waits for the next run.
-        console.error(`Refund ${refund.id} was not paid out:`, error.message);
+        logger.error(`Refund ${refund.id} was not paid out:`, error);
       }
     }
   }

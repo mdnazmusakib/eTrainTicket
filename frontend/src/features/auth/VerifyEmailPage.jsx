@@ -1,19 +1,22 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { resendCode, verifyEmail } from '../../api/auth.api';
 import FormPage from '../../components/FormPage';
 import { useAuth } from '../../context/AuthContext';
 import { useSubmit } from '../../hooks/useSubmit';
+import CodeDialog from './CodeDialog';
 import CodeField from './CodeField';
 import PageHeading from '../../components/PageHeading';
 
 /** The user types the 6-digit code from the email (BR-01). */
 export default function VerifyEmailPage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, emailCode, setEmailCode } = useAuth();
+  const [chosenCode, setChosenCode] = useState('');
   const form = useSubmit(async ({ code }) =>
     updateUser(await verifyEmail(code)),
   );
-  const resendForm = useSubmit(resendCode);
+  const resendForm = useSubmit(async () => setEmailCode(await resendCode()));
 
   if (user.isVerified) {
     return (
@@ -33,8 +36,11 @@ export default function VerifyEmailPage() {
       form={form}
       intro={
         <p className="mt-2 break-words">
-          We sent a 6-digit code to <strong>{user.email}</strong>. It works for
-          10 minutes.
+          There is a 6-digit code for <strong>{user.email}</strong> on the page{' '}
+          <Link to="/email" className="text-emerald-800 underline">
+            Emails
+          </Link>
+          . It works for 10 minutes.
         </p>
       }
       footer={
@@ -48,7 +54,7 @@ export default function VerifyEmailPage() {
             </button>
             {resendForm.isDone && (
               <p role="status" className="mt-2">
-                We sent a new code. The old one no longer works.
+                There is a new code. The old one no longer works.
               </p>
             )}
             {resendForm.message && (
@@ -57,6 +63,16 @@ export default function VerifyEmailPage() {
               </p>
             )}
           </form>
+          {emailCode && (
+            <CodeDialog
+              code={emailCode}
+              onUse={() => {
+                setChosenCode(emailCode);
+                setEmailCode(null);
+              }}
+              onClose={() => setEmailCode(null)}
+            />
+          )}
           <p className="mt-4">
             Wrong address?{' '}
             <Link to="/profile" className="text-emerald-800 underline">
@@ -66,7 +82,13 @@ export default function VerifyEmailPage() {
         </>
       }
     >
-      <CodeField error={form.fieldErrors.code} />
+      {/* The key makes a new field, so the chosen code replaces a typed one. */}
+      <CodeField
+        key={chosenCode}
+        defaultValue={chosenCode}
+        autoFocus={chosenCode !== ''}
+        error={form.fieldErrors.code}
+      />
     </FormPage>
   );
 }

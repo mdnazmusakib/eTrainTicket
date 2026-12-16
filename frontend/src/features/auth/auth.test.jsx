@@ -18,6 +18,10 @@ import {
 const realFetch = global.fetch;
 const UNVERIFIED = { ...RAHIM, isVerified: false };
 
+const CODE = '048213';
+const popup = () =>
+  screen.findByRole('dialog', { name: 'Your verification code' });
+
 const fillLogin = (password = PASSWORD) =>
   fill({ 'Mobile number': RAHIM.phone, Password: password });
 const fillRegister = () =>
@@ -116,7 +120,10 @@ describe('login', () => {
 
 describe('register', () => {
   it('creates the account, logs in and asks for the code', async () => {
-    const onRegister = jest.fn(() => [201, { user: UNVERIFIED }]);
+    const onRegister = jest.fn(() => [
+      201,
+      { user: UNVERIFIED, emailCode: CODE },
+    ]);
     open('/register', {
       ...asGuest,
       'POST /auth/register': onRegister,
@@ -136,6 +143,23 @@ describe('register', () => {
       nid: '1234567890',
       password: PASSWORD,
     });
+    // The app sends no real email, so the code is in a pop-up.
+    expect(await popup()).toHaveTextContent(CODE);
+  });
+
+  it('shows no pop-up when there is no code', async () => {
+    open('/register', {
+      ...asGuest,
+      'POST /auth/register': () => [201, { user: UNVERIFIED, emailCode: null }],
+      'POST /auth/login': () => session(UNVERIFIED),
+    });
+    await heading('Create an account');
+
+    fillRegister();
+    clickButton('Create account');
+
+    await heading('Verify your email');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('shows the error next to the right field', async () => {
@@ -162,7 +186,7 @@ describe('register', () => {
   it('goes to the login page when only the login fails', async () => {
     open('/register', {
       ...asGuest,
-      'POST /auth/register': () => [201, { user: UNVERIFIED }],
+      'POST /auth/register': () => [201, { user: UNVERIFIED, emailCode: CODE }],
       'POST /auth/login': () => error(429, 'Too many tries.'),
     });
     await heading('Create an account');
@@ -211,18 +235,40 @@ describe('email code', () => {
     );
   });
 
-  it('sends a new code', async () => {
+  it('shows a new code, and puts it into the form', async () => {
     open('/verify-email', {
       ...asUser(UNVERIFIED),
-      'POST /auth/verify-email/resend': () => [204],
+      'POST /auth/verify-email/resend': () => [200, { emailCode: CODE }],
     });
     await heading('Verify your email');
+    fill({ Code: '111111' });
 
     clickButton('Send a new code');
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'We sent a new code.',
+    expect(await popup()).toHaveTextContent(CODE);
+    expect(screen.getByRole('status', { hidden: true })).toHaveTextContent(
+      'There is a new code.',
     );
+    clickButton('Use this code');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Code')).toHaveValue(CODE);
+    expect(screen.getByLabelText('Code')).toHaveFocus();
+  });
+
+  it('closes the pop-up and keeps the typed code', async () => {
+    open('/verify-email', {
+      ...asUser(UNVERIFIED),
+      'POST /auth/verify-email/resend': () => [200, { emailCode: CODE }],
+    });
+    await heading('Verify your email');
+    fill({ Code: '111111' });
+    clickButton('Send a new code');
+    await popup();
+
+    clickButton('Close');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Code')).toHaveValue('111111');
   });
 
   it('says how long to wait after too many codes', async () => {

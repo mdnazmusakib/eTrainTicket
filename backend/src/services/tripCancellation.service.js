@@ -7,6 +7,7 @@ const emailOutboxRepository = require('../repositories/emailOutbox.repository');
 const paymentRepository = require('../repositories/payment.repository');
 const refundRepository = require('../repositories/refund.repository');
 const tripRepository = require('../repositories/trip.repository');
+const { logger } = require('../lib/logger');
 
 /** The person who clicks waits for these. The job does the rest in the next minute. */
 const BOOKINGS_PER_REQUEST = 50;
@@ -154,10 +155,7 @@ function createTripCancellationService({
         await cancelOne(id);
       } catch (error) {
         // One problem must not stop the others.
-        console.error(
-          `Booking ${id} of a cancelled trip had a problem:`,
-          error.message,
-        );
+        logger.error(`Booking ${id} of a cancelled trip had a problem:`, error);
       }
     }
   }

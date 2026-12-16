@@ -47,7 +47,7 @@ function createBookingController({
       const paymentUrl = await paymentService.start(req.user.id, id, {
         idempotencyKey: req.get('Idempotency-Key'),
         provider: req.body.provider,
-        ip: req.ip,
+        ip: req.clientIp,
       });
       const booking = await bookingService.get(req.user.id, id);
       res.status(201).json({ paymentUrl, booking });
@@ -84,7 +84,7 @@ function createBookingController({
       const paymentUrl = await paymentService.startForUpgrade(req.user.id, id, {
         idempotencyKey: req.get('Idempotency-Key'),
         provider: req.body.provider,
-        ip: req.ip,
+        ip: req.clientIp,
       });
       res.status(201).json({ paymentUrl });
     },

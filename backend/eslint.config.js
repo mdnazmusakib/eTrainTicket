@@ -28,6 +28,13 @@ module.exports = [
   },
 
   {
+    // logger.js hides personal data, "console" does not (DB5).
+    files: ['src/**/*.js'],
+    ignores: ['src/lib/logger.js'],
+    rules: { 'no-console': 'error' },
+  },
+
+  {
     // WHY only tests: describe() or expect() used in src/ is a mistake we want reported.
     files: ['tests/**/*.js'],
     languageOptions: { globals: globals.jest },

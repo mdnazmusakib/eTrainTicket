@@ -241,4 +241,47 @@ describe('live seat updates (R13, BR-29)', () => {
 
     expect(result).toBe('NOT_LOGGED_IN');
   });
+
+  describe('online, with a line directly to Render (P9)', () => {
+    const WEBSITE = 'https://etrain.example.com';
+
+    beforeEach(async () => {
+      await io.close();
+      server = http.createServer();
+      io = startSeatUpdates({
+        httpServer: server,
+        ...services,
+        allowedOrigin: WEBSITE,
+      });
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+    });
+
+    it.each([
+      ['our website', WEBSITE, 'websocket', 'connect'],
+      ['our website', WEBSITE, 'polling', 'connect'],
+      ['another one', 'https://evil.example.com', 'websocket', 'connect_error'],
+      ['another one', 'https://evil.example.com', 'polling', 'connect_error'],
+      ['a program', undefined, 'websocket', 'connect_error'],
+    ])('%s (%s) with %s: %s', async (_name, origin, transport, expected) => {
+      const socket = connect(address(), {
+        auth: { token: createToken(rahim.id, currentTime) },
+        reconnection: false,
+        transports: [transport],
+        extraHeaders: origin && { Origin: origin },
+      });
+      sockets.push(socket);
+
+      const result = await Promise.race(
+        ['connect', 'connect_error'].map(
+          (name) =>
+            new Promise((resolve) => {
+              socket.on(name, () => resolve(name));
+            }),
+        ),
+      );
+
+      expect(result).toBe(expected);
+    });
+  });
 });

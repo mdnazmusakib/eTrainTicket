@@ -1,5 +1,7 @@
 const { createClient } = require('redis');
 
+const { logger } = require('./logger');
+
 /**
  * Upstash and many routers close a connection that is quiet for some minutes. A
  * small "are you there?" keeps it open.
@@ -31,13 +33,13 @@ function connectRedis(url, { pingMs = PING_MS } = {}) {
   client.on('error', (error) => {
     // Only the first error: the client tries again many times.
     if (!isDown) {
-      console.warn(`Redis is not available: ${error.code ?? error.name}`);
+      logger.warn(`Redis is not available: ${error.code ?? error.name}`);
     }
     isDown = true;
   });
   client.on('ready', () => {
     isDown = false;
-    console.log(wasReady ? 'Redis is connected again.' : 'Redis is connected.');
+    logger.info(wasReady ? 'Redis is connected again.' : 'Redis is connected.');
     wasReady = true;
   });
 

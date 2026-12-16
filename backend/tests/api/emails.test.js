@@ -143,7 +143,8 @@ describe('emails of a user', () => {
     });
   });
 
-  it('never shows or saves a verification code (R1.3)', async () => {
+  // No real email goes out, so this page is the only mailbox (Sakib, 2026-12-16).
+  it('shows a verification code to its owner, and to nobody else', async () => {
     await prisma.user.update({
       where: { id: rahim.id },
       data: { isVerified: false },
@@ -151,19 +152,17 @@ describe('emails of a user', () => {
 
     const response = await call('post', '/auth/verify-email/resend', rahim);
 
-    expect(response.status).toBe(204);
+    expect(response.status).toBe(200);
     const code = mails[0].text.match(/\b\d{6}\b/)[0];
     const [email] = (await list()).emails;
     expect(email.subject).toBe('Your verification code');
-    expect(email.text).toContain('****** (only in your mailbox)');
-    const saved = await prisma.emailLog.findMany();
-    expect(saved).toHaveLength(1);
-    expect(JSON.stringify(saved)).not.toContain(code);
+    expect(email.text).toContain(`Your code is ${code}.`);
+    expect((await list(karim)).emails).toEqual([]);
     // The real email has nothing more than subject and text.
     expect(Object.keys(mails[0]).sort()).toEqual(['subject', 'text', 'to']);
   });
 
-  it('does not show a code email that could not be sent, and saves it without the code', async () => {
+  it('does not show a code email that could not be sent', async () => {
     await prisma.user.update({
       where: { id: rahim.id },
       data: { isVerified: false },
@@ -173,11 +172,9 @@ describe('emails of a user', () => {
     const response = await call('post', '/auth/verify-email/resend', rahim);
 
     expect(response.status).toBe(503);
-    const code = mailer.send.mock.calls[0][0].text.match(/\b\d{6}\b/)[0];
     expect((await list()).emails).toEqual([]);
     const saved = await prisma.emailLog.findMany();
     expect(saved).toMatchObject([{ status: 'FAILED' }]);
-    expect(saved[0].text).not.toContain(code);
   });
 
   it('never shows an email that could not be sent (Sakib, 2026-12-16)', async () => {

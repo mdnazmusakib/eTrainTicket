@@ -14,8 +14,8 @@ const {
 function createAuthController({ authService, verificationService }) {
   return {
     async register(req, res) {
-      const user = await authService.register(req.body);
-      res.status(201).json({ user });
+      const { user, emailCode } = await authService.register(req.body);
+      res.status(201).json({ user, emailCode });
     },
 
     async login(req, res) {
@@ -33,8 +33,8 @@ function createAuthController({ authService, verificationService }) {
     },
 
     async resendCode(req, res) {
-      await verificationService.sendCode(req.user.id);
-      res.status(204).end();
+      const emailCode = await verificationService.sendCode(req.user.id);
+      res.status(200).json({ emailCode });
     },
 
     async verifyEmail(req, res) {

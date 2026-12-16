@@ -182,14 +182,14 @@ describe('attacks that must fail', () => {
       const appWithoutRedis = createApp(services);
 
       const statuses = [];
-      for (let i = 0; i < 6; i += 1) {
+      for (let i = 0; i < 21; i += 1) {
         const response = await request(appWithoutRedis)
           .post('/api/auth/login')
           .send({});
         statuses.push(response.status);
       }
 
-      expect(statuses).toEqual([400, 400, 400, 400, 400, 429]);
+      expect(statuses).toEqual([...Array(20).fill(400), 429]);
     });
   });
 

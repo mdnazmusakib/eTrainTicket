@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 
 const { generateTrips } = require('../services/tripGeneration.service');
+const { logger } = require('../lib/logger');
 
 /**
  * @typedef {object} Job
@@ -43,7 +44,7 @@ function createJobs({
       async run() {
         const count = await bookingLifecycle.expireOverdue();
         if (count > 0) {
-          console.log(`Holds ended: ${count}`);
+          logger.info(`Holds ended: ${count}`);
         }
       },
     },
@@ -88,7 +89,7 @@ function createJobs({
       async run() {
         const { trips } = await generateTrips(prisma, now());
         if (trips > 0) {
-          console.log(`New trips: ${trips}`);
+          logger.info(`New trips: ${trips}`);
         }
       },
     },
@@ -102,21 +103,37 @@ function createJobs({
  *
  * @param {Job[]} jobs
  * @param {typeof cron.schedule} [schedule]
+ * @returns {() => Promise<void>} starts no new run, and waits for the running ones
  */
 function startJobs(jobs, schedule = cron.schedule) {
+  const tasks = [];
+  const running = new Set();
+
   for (const { name, schedule: times, run } of jobs) {
     // A problem in a job must never stop the server. The next run tries again.
-    const runSafely = () =>
-      run().catch((error) => console.error(`Job "${name}" failed:`, error));
+    const runSafely = () => {
+      const work = run()
+        .catch((error) => logger.error(`Job "${name}" failed:`, error))
+        .finally(() => running.delete(work));
+      running.add(work);
+      return work;
+    };
 
-    schedule(times, runSafely, {
-      name,
-      timezone: 'Asia/Dhaka',
-      // A slow run is not joined by a second one.
-      noOverlap: true,
-    });
+    tasks.push(
+      schedule(times, runSafely, {
+        name,
+        timezone: 'Asia/Dhaka',
+        // A slow run is not joined by a second one.
+        noOverlap: true,
+      }),
+    );
     runSafely();
   }
+
+  return async () => {
+    await Promise.all(tasks.map((task) => task.stop()));
+    await Promise.all(running);
+  };
 }
 
 module.exports = { createJobs, startJobs };

@@ -11,11 +11,13 @@ import { PHONE_INPUT } from './phoneInput';
 
 /** Creates an account and logs in. Then GuestRoute opens the page for the code. */
 export default function RegisterPage() {
-  const { login } = useAuth();
+  const { login, setEmailCode } = useAuth();
   const navigate = useNavigate();
 
   const form = useSubmit(async (account) => {
-    await register(account);
+    const { emailCode } = await register(account);
+    // Before the login, because this page is gone right after it.
+    setEmailCode(emailCode);
 
     try {
       await login({ phone: account.phone, password: account.password });
@@ -60,7 +62,7 @@ export default function RegisterPage() {
         name="email"
         type="email"
         autoComplete="email"
-        hint="We send a 6-digit code to this address."
+        hint="We never send a real email. You read your emails on this website."
         error={errors.email}
       />
       <TextField {...PHONE_INPUT} error={errors.phone} />

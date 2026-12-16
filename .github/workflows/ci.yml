@@ -29,7 +29,10 @@ jobs:
     # password is visible: it protects nothing real and disappears with the job.
     services:
       postgres:
-        image: postgres:16
+        # WHY not Docker Hub: GitHub's machines share their addresses, and Docker Hub
+        # sometimes refuses them ("429 Too Many Requests"). Amazon has a copy of the
+        # same official images.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ci_user
           POSTGRES_PASSWORD: ci_only_password
@@ -44,7 +47,7 @@ jobs:
           --health-retries 10
       # A real Redis for the rate limit tests. On a PC, they use a small one in memory.
       redis:
-        image: redis:8
+        image: public.ecr.aws/docker/library/redis:8
         ports:
           - 6379:6379
         options: >-

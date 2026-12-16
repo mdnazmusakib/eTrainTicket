@@ -13,6 +13,8 @@ export function AuthProvider({ children }) {
   // "loading" = we do not know yet. Without it, a logged-in user would see the
   // login page for a moment after each reload.
   const [session, setSession] = useState({ status: 'loading', user: null });
+  // The code of a new account, until the user closes the pop-up. Only in memory.
+  const [emailCode, setEmailCode] = useState(null);
   const otherTabs = useRef(null);
 
   useEffect(() => {
@@ -42,6 +44,8 @@ export function AuthProvider({ children }) {
 
   const value = {
     ...session,
+    emailCode,
+    setEmailCode,
     updateUser,
     async login(input) {
       updateUser(await authApi.login(input));
@@ -50,6 +54,7 @@ export function AuthProvider({ children }) {
     async logout() {
       await authApi.logout();
       setSession(GUEST);
+      setEmailCode(null);
       otherTabs.current.tell('logout');
     },
   };
@@ -61,6 +66,8 @@ export function AuthProvider({ children }) {
  * @returns {{
  *   status: 'loading' | 'guest' | 'loggedIn',
  *   user: import('../api/auth.api').User | null,
+ *   emailCode: string | null,
+ *   setEmailCode: (code: string | null) => void,
  *   updateUser: (user: import('../api/auth.api').User) => void,
  *   login: (input: { phone: string, password: string }) => Promise<void>,
  *   logout: () => Promise<void>,

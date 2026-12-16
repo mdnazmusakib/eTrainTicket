@@ -16,6 +16,7 @@ const {
 const otpRepository = require('../repositories/otp.repository');
 const refreshTokenRepository = require('../repositories/refreshToken.repository');
 const userRepository = require('../repositories/user.repository');
+const { logger } = require('../lib/logger');
 
 const REFRESH_TOKEN_MS = REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
 
@@ -84,15 +85,16 @@ function createAuthService({
       passwordHash,
     });
 
+    let emailCode = null;
     try {
-      await verificationService.sendCode(user.id);
+      emailCode = await verificationService.sendCode(user.id);
     } catch (error) {
       // WHY not an error for the user: the account exists. They can log in and
       // ask for a new code.
-      console.error('The first email code was not sent:', error.message);
+      logger.error('The first email code was not sent:', error);
     }
 
-    return user;
+    return { user, emailCode };
   }
 
   /**

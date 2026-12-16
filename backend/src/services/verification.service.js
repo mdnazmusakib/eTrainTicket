@@ -5,6 +5,7 @@ const {
 } = require('../lib/errors');
 const { codeEmail } = require('../lib/messages');
 const userRepository = require('../repositories/user.repository');
+const { logger } = require('../lib/logger');
 
 const PURPOSE = 'VERIFY_EMAIL';
 
@@ -39,14 +40,19 @@ function createVerificationService({
   /**
    * Sends a new code. The older code stops working.
    *
+   * WHY it returns the code: the app sends no real emails. So the website shows
+   * the code of a new account in a pop-up (Sakib, 2026-12-16). With real emails,
+   * this must go away: the code would no longer prove who owns the address.
+   *
    * @param {number} userId
+   * @returns {Promise<string>}
    * @throws {import('../lib/errors').TooManyRequestsError}
    * @throws {EmailNotSentError}
    */
   async function sendCode(userId) {
     const { email } = await findUnverifiedUser(userId);
 
-    await oneTimeCodeService.send({
+    return oneTimeCodeService.send({
       userId,
       purpose: PURPOSE,
       email,
@@ -80,7 +86,7 @@ async function sendCodeEmail(emailSender, { userId, to, code }) {
   try {
     await emailSender.send({ userId, to, ...codeEmail({ code }) });
   } catch (error) {
-    console.error('A code email was not sent:', error.message);
+    logger.error('A code email was not sent:', error);
     throw new EmailNotSentError();
   }
 }

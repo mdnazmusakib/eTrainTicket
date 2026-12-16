@@ -82,6 +82,8 @@ async function register(page, person) {
   await expect(
     page.getByRole('heading', { name: 'Verify your email' }),
   ).toBeVisible();
+  // The pop-up with the code. account.spec.js uses the code in it.
+  await page.getByRole('button', { name: 'Close' }).click();
 }
 
 async function verifyEmail(page, request, email) {

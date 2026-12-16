@@ -1,14 +1,11 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../context/AuthContext';
+import Loading from '../components/Loading';
 import PageHeading from '../components/PageHeading';
 
 // These guards only make the pages comfortable. A user can change any code in the
 // browser, so the real protection is in the backend (R1.7).
-
-function Loading() {
-  return <p role="status">Loading...</p>;
-}
 
 /**
  * Pages for logged-in users. Others go to the login page and come back later,

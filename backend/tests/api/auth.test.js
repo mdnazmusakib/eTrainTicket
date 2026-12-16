@@ -95,6 +95,8 @@ describe('/api/auth', () => {
           role: 'USER',
           isVerified: false,
         },
+        // For the pop-up, because the app sends no real email (Sakib, 2026-12-16).
+        emailCode: expect.stringMatching(/^\d{6}$/),
       });
     });
 

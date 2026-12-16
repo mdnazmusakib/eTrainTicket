@@ -1,4 +1,5 @@
 const emailLogRepository = require('../repositories/emailLog.repository');
+const { logger } = require('./logger');
 
 /**
  * Creates the one way to send an email to a user. It also saves the email, so the
@@ -21,7 +22,7 @@ function createEmailSender({ prisma, mailer, now }) {
         createdAt: now(),
       });
     } catch (error) {
-      console.error('An email was not saved:', error.code ?? error.name);
+      logger.error('An email was not saved:', error.code ?? error.name);
     }
   }
 
@@ -32,19 +33,11 @@ function createEmailSender({ prisma, mailer, now }) {
      * @param {string} email.to
      * @param {string} email.subject
      * @param {string} email.text
-     * @param {string} [email.savedText] what we save, when the text has a secret
      * @param {boolean} [email.willRetry] true = do not save a failed try
      * @throws the error of the mail server
      */
-    async send({
-      userId,
-      to,
-      subject,
-      text,
-      savedText = text,
-      willRetry = false,
-    }) {
-      const data = { userId, toEmail: to, subject, text: savedText };
+    async send({ userId, to, subject, text, willRetry = false }) {
+      const data = { userId, toEmail: to, subject, text };
       try {
         await mailer.send({ to, subject, text });
       } catch (error) {

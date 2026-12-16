@@ -21,7 +21,9 @@ const RETRY_TOO_MANY_MS = 30_000;
  */
 export function watchSeats(tripId, { onChange, onViewers, onLive }) {
   // A function, so every new connection uses the newest token.
-  const socket = io({ auth: (send) => send({ token: getAccessToken() }) });
+  const socket = io(__LIVE_URL__ || window.location.origin, {
+    auth: (send) => send({ token: getAccessToken() }),
+  });
   let isClosed = false;
   let retryTimer;
   let changeTimer = null;

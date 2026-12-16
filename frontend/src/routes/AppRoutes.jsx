@@ -1,40 +1,56 @@
+import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router';
 
 import Layout from '../components/Layout';
-import AdminPage from '../features/admin/AdminPage';
-import FeedbackListPage from '../features/admin/FeedbackListPage';
+import Loading from '../components/Loading';
 import LoginPage from '../features/auth/LoginPage';
-import RegisterPage from '../features/auth/RegisterPage';
-import VerifyEmailPage from '../features/auth/VerifyEmailPage';
-import BookingPage from '../features/booking/BookingPage';
-import CancelPage from '../features/booking/CancelPage';
-import MyBookingsPage from '../features/booking/MyBookingsPage';
-import SeatPage from '../features/booking/SeatPage';
-import StandingPage from '../features/booking/StandingPage';
-import UpgradePage from '../features/booking/UpgradePage';
-import RefundPage from '../features/counter/RefundPage';
-import SaleTicketPage from '../features/counter/SaleTicketPage';
-import SellPage from '../features/counter/SellPage';
-import TodayPage from '../features/counter/TodayPage';
-import EmailPage from '../features/email/EmailPage';
-import FeedbackPage from '../features/feedback/FeedbackPage';
 import HomePage from '../features/home/HomePage';
 import NotFoundPage from '../features/notFound/NotFoundPage';
-import TestPaymentPage from '../features/payment/TestPaymentPage';
-import ExtraCoachesPage from '../features/organizer/ExtraCoachesPage';
-import HolidayTrainsPage from '../features/organizer/HolidayTrainsPage';
-import ProfilePage from '../features/profile/ProfilePage';
-import SearchPage from '../features/search/SearchPage';
-import SmsPage from '../features/sms/SmsPage';
-import TripsPage from '../features/staff/TripsPage';
-import TicketPage from '../features/ticket/TicketPage';
-import VerifyTicketPage from '../features/ticket/VerifyTicketPage';
-import TrainInfoPage from '../features/trains/TrainInfoPage';
-import CashPage from '../features/tte/CashPage';
-import TrainListPage from '../features/tte/TrainListPage';
-import TrainPage from '../features/tte/TrainPage';
 import { GuestRoute, ProtectedRoute, RoleRoute } from './guards';
 import { ROLE_PAGES } from './rolePages';
+
+// Each of these pages is an own file. The browser loads it when the user opens the
+// page, so a passenger never loads the pages of the staff. WHY not the pages above:
+// nearly every visit starts with one of them.
+const AdminPage = lazy(() => import('../features/admin/AdminPage'));
+const FeedbackListPage = lazy(
+  () => import('../features/admin/FeedbackListPage'),
+);
+const RegisterPage = lazy(() => import('../features/auth/RegisterPage'));
+const VerifyEmailPage = lazy(() => import('../features/auth/VerifyEmailPage'));
+const BookingPage = lazy(() => import('../features/booking/BookingPage'));
+const CancelPage = lazy(() => import('../features/booking/CancelPage'));
+const MyBookingsPage = lazy(() => import('../features/booking/MyBookingsPage'));
+const SeatPage = lazy(() => import('../features/booking/SeatPage'));
+const StandingPage = lazy(() => import('../features/booking/StandingPage'));
+const UpgradePage = lazy(() => import('../features/booking/UpgradePage'));
+const RefundPage = lazy(() => import('../features/counter/RefundPage'));
+const SaleTicketPage = lazy(() => import('../features/counter/SaleTicketPage'));
+const SellPage = lazy(() => import('../features/counter/SellPage'));
+const TodayPage = lazy(() => import('../features/counter/TodayPage'));
+const EmailPage = lazy(() => import('../features/email/EmailPage'));
+const FeedbackPage = lazy(() => import('../features/feedback/FeedbackPage'));
+const TestPaymentPage = lazy(
+  () => import('../features/payment/TestPaymentPage'),
+);
+const ExtraCoachesPage = lazy(
+  () => import('../features/organizer/ExtraCoachesPage'),
+);
+const HolidayTrainsPage = lazy(
+  () => import('../features/organizer/HolidayTrainsPage'),
+);
+const ProfilePage = lazy(() => import('../features/profile/ProfilePage'));
+const SearchPage = lazy(() => import('../features/search/SearchPage'));
+const SmsPage = lazy(() => import('../features/sms/SmsPage'));
+const TripsPage = lazy(() => import('../features/staff/TripsPage'));
+const TicketPage = lazy(() => import('../features/ticket/TicketPage'));
+const VerifyTicketPage = lazy(
+  () => import('../features/ticket/VerifyTicketPage'),
+);
+const TrainInfoPage = lazy(() => import('../features/trains/TrainInfoPage'));
+const CashPage = lazy(() => import('../features/tte/CashPage'));
+const TrainListPage = lazy(() => import('../features/tte/TrainListPage'));
+const TrainPage = lazy(() => import('../features/tte/TrainPage'));
 
 /** The pages in the header of one role. */
 const PAGES = {
@@ -56,7 +72,14 @@ export default function AppRoutes() {
   return (
     <Routes>
       {/* The page of "another company", so it has not our layout. */}
-      <Route path="/test-payment/:tranId" element={<TestPaymentPage />} />
+      <Route
+        path="/test-payment/:tranId"
+        element={
+          <Suspense fallback={<Loading />}>
+            <TestPaymentPage />
+          </Suspense>
+        }
+      />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="/trains/:number?" element={<TrainInfoPage />} />

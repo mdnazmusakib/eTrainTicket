@@ -267,12 +267,14 @@ const MINUTE_MS = 60 * 1000;
 
 /** At most "limit" requests in any period of "windowMs" (BR-32). */
 const RATE_LIMITS = Object.freeze({
-  LOGIN: { name: 'login', limit: 5, windowMs: MINUTE_MS },
+  // WHY so many: thousands of phones of one mobile company can share one address.
+  // WRONG_LOGIN protects each account.
+  LOGIN: { name: 'login', limit: 20, windowMs: MINUTE_MS },
   // Wrong logins for one phone number, from all IP addresses together.
   WRONG_LOGIN: { name: 'wrong-login', limit: 10, windowMs: 15 * MINUTE_MS },
-  REGISTER: { name: 'register', limit: 10, windowMs: 60 * MINUTE_MS },
+  REGISTER: { name: 'register', limit: 30, windowMs: 60 * MINUTE_MS },
   // Every page load asks once for a new access token.
-  REFRESH: { name: 'refresh', limit: 30, windowMs: MINUTE_MS },
+  REFRESH: { name: 'refresh', limit: 120, windowMs: MINUTE_MS },
   // Email and SMS codes together.
   CODE: { name: 'code', limit: 3, windowMs: 10 * MINUTE_MS },
   // Code emails to one address, from all accounts together.

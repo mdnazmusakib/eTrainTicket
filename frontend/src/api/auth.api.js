@@ -11,7 +11,10 @@ import { authorizedRequest, forgetSession, saveSession } from './session';
  * @property {boolean} isVerified
  */
 
-/** @param {{ name: string, email: string, phone: string, nid: string, password: string }} account */
+/**
+ * @param {{ name: string, email: string, phone: string, nid: string, password: string }} account
+ * @returns {Promise<{ user: User, emailCode: string | null }>}
+ */
 export function register(account) {
   return apiRequest('/auth/register', { method: 'POST', body: account });
 }
@@ -44,6 +47,11 @@ export async function verifyEmail(code) {
   return user;
 }
 
-export function resendCode() {
-  return authorizedRequest('/auth/verify-email/resend', { method: 'POST' });
+/** @returns {Promise<string>} the new code */
+export async function resendCode() {
+  const { emailCode } = await authorizedRequest('/auth/verify-email/resend', {
+    method: 'POST',
+  });
+
+  return emailCode;
 }

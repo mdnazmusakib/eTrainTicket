@@ -91,7 +91,15 @@ export default function ProfilePage() {
             type: 'email',
             autoComplete: 'email',
           }}
-          sentText="We sent a code to the new address."
+          sentText={
+            <>
+              There is a new email. You find the code in{' '}
+              <Link to="/email" target="_blank" className="underline">
+                Emails
+              </Link>{' '}
+              (opens a new tab).
+            </>
+          }
           request={requestEmailChange}
           confirm={confirmEmailChange}
         />
@@ -103,7 +111,7 @@ export default function ProfilePage() {
           input={{ ...PHONE_INPUT, label: 'New mobile number' }}
           sentText={
             <>
-              We sent a simulated SMS. You find the code in{' '}
+              There is a new SMS. You find the code in{' '}
               <Link to="/sms" target="_blank" className="underline">
                 SMS messages
               </Link>{' '}
