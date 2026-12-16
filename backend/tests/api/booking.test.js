@@ -118,6 +118,7 @@ describe('bookings (R3, R4, R5, R7, R8)', () => {
         },
         class: 'SHOVAN',
         isExtra: false,
+        isStanding: false,
         isRefundable: true,
         from: 'CGP',
         to: 'DAC',

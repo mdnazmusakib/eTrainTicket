@@ -12,6 +12,7 @@ import { authorizedRequest } from './session';
  * @property {string} to
  * @property {string} class
  * @property {boolean} isExtra
+ * @property {boolean} isStanding a ticket without a seat
  * @property {{ label: string }[]} seats
  * @property {number} totalPaisa
  * @property {string} soldAt
@@ -30,6 +31,12 @@ const post = (path, body) =>
  * @returns {Promise<{ booking: CounterTicket }>}
  */
 export const sellTicket = (input) => post('/sales', input);
+
+/**
+ * @param {object} input the journey, and name, phone and nid of the customer
+ * @returns {Promise<{ booking: CounterTicket }>}
+ */
+export const sellStandingTicket = (input) => post('/sales/standing', input);
 
 /** @param {TicketProof} proof @returns {Promise<{ booking: CounterTicket }>} */
 export const findTicket = (proof) => post('/tickets/find', proof);

@@ -12,12 +12,13 @@ const bookingRepository = require('../repositories/booking.repository');
  */
 function createTicketService({ prisma, now }) {
   /**
-   * What the paper says. WHY a "type" for each place: standing tickets come in
-   * P8. They are in a coach, but have no seat.
+   * What the paper says. WHY a "type" for each place: people with a standing ticket
+   * are in a coach, but have no seat.
    */
   function toTicket(booking) {
-    const { train, from, to, departureAt, arrivalAt, seats } =
+    const { train, from, to, departureAt, arrivalAt, isStanding, seats } =
       describeBooking(booking);
+    const type = isStanding ? 'STANDING' : 'SEAT';
 
     return {
       train,
@@ -27,7 +28,7 @@ function createTicketService({ prisma, now }) {
       to: to.code,
       departureAt,
       arrivalAt,
-      seats: seats.map(({ label }) => ({ type: 'SEAT', label })),
+      seats: seats.map(({ label }) => ({ type, label })),
       passenger: describePassenger(getPassenger(booking)),
     };
   }

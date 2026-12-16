@@ -114,6 +114,19 @@ const MIN_DISTANCE_PERCENT = 60;
 /** Added to every ticket: 20 taka, only for online users (BR-23; Sakib, 2026-12-16). */
 const SERVICE_CHARGE_PAISA = Object.freeze({ ONLINE: 2_000, COUNTER: 0 });
 
+/**
+ * Standing tickets (R12, BR-21, BR-23). Sakib, 2026-12-15 and 2026-12-16: the fare
+ * is half of the SHOVAN fare, but never below or above these limits. The sale
+ * starts at 00:00 on the day before the journey. The database also has the 5.
+ */
+const STANDING = Object.freeze({
+  CLASS_CODE: 'SHOVAN',
+  MAX_PER_COACH: 5,
+  MIN_FARE_PAISA: 6_000,
+  MAX_FARE_PAISA: 12_000,
+  OPEN_DAYS: 1,
+});
+
 /** From this moment on, every journey can be booked (BR-17). */
 const OPEN_POOL_HOURS = 48;
 
@@ -323,5 +336,6 @@ module.exports = {
   SALES_OPEN_DAYS,
   SEAT_LOCK_MS,
   SERVICE_CHARGE_PAISA,
+  STANDING,
   TRIP_DAYS,
 };

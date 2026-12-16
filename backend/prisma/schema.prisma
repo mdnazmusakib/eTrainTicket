@@ -109,12 +109,13 @@ model Trip {
   /// The row stays, because bookings that have ended point to it.
   removedAt       DateTime? @db.Timestamptz(3)
 
-  cancelledBy User?             @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelledBy User?               @relation(fields: [cancelledById], references: [id], onDelete: SetNull)
   // Restrict: a train that has trips cannot be deleted.
-  train       Train             @relation(fields: [trainId], references: [id], onDelete: Restrict)
+  train       Train               @relation(fields: [trainId], references: [id], onDelete: Restrict)
   coaches     Coach[]
   bookings    Booking[]
   quotas      QuotaAllocation[]
+  standing    StandingPassenger[]
 
   // One trip per train per day, even if trip generation runs twice.
   @@unique([trainId, serviceDate])
@@ -142,6 +143,7 @@ model Coach {
   plan         ExtraCoachPlan?   @relation(fields: [planId], references: [id], onDelete: Restrict)
   bookingSeats BookingSeat[]
   reservations SeatReservation[]
+  standing     StandingCount[]
   // The migration also has: code and position are unique in one trip, without
   // the removed coaches. So the name XTRA-KA can be used again.
 
@@ -373,6 +375,9 @@ model Booking {
   classCode        CoachClass
   /// true = the seats are in XTRA coaches: another price, and no refund (BR-40).
   isExtra          Boolean        @default(false)
+  /// true = one ticket without a seat, in a normal SHOVAN coach (R12). The
+  /// migration has a check for it.
+  isStanding       Boolean        @default(false)
   /// Where the passengers get on and off, as positions on the route.
   fromStopIndex    Int
   toStopIndex      Int
@@ -415,12 +420,13 @@ model Booking {
   @@index([tripId])
 }
 
-/// One ticket: one seat of a booking, with the price at the time of the hold.
+/// One ticket: one seat or one standing place of a booking, with the price at the time of the hold.
 model BookingSeat {
-  id                 Int @id @default(autoincrement())
+  id                 Int  @id @default(autoincrement())
   bookingId          Int
   coachId            Int
-  seatNumber         Int
+  /// Empty = a standing ticket: the passenger is in this coach, but has no seat.
+  seatNumber         Int?
   basePaisa          Int
   serviceChargePaisa Int
 
@@ -449,6 +455,31 @@ model SeatReservation {
   @@id([coachId, seatNumber, segmentIndex])
   // "Free the seats of this booking"
   @@index([bookingSeatId])
+}
+
+/// How many people stand in a coach on one part of the route (R12.2). WHY a number,
+/// and no row for each place: nobody has "standing place 3". A CHECK allows 0 to 5.
+model StandingCount {
+  coachId      Int
+  segmentIndex Int
+  used         Int
+
+  coach Coach @relation(fields: [coachId], references: [id], onDelete: Cascade)
+
+  @@id([coachId, segmentIndex])
+}
+
+/// "This person has a standing ticket on this trip." The rows exist only while the
+/// booking is active.
+model StandingPassenger {
+  tripId Int
+  /// Written as in DailyTicketCount.
+  nid    String
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  // THE GUARD: one for each person (BR-21).
+  @@id([tripId, nid])
 }
 
 /// How many tickets one person has bought on one day (BR-08). By NID, because

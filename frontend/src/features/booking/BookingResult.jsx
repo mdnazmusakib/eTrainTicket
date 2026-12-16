@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 
 import { formatMoment, toDhakaDay } from '../../lib/dates';
-import { toSearchUrl, toSeatsUrl } from '../search/searchUrls';
+import { toSearchUrl, toSeatsUrl, toStandingUrl } from '../search/searchUrls';
 import {
   REFUND_TEXT,
   formatFare,
@@ -39,8 +39,8 @@ export function ConfirmingPanel({ isOver }) {
       </p>
       {isOver && (
         <p className="mt-2">
-          The time for your seats is over. If you have paid, you still get the
-          seats when they are free. If not, you get all your money back.
+          The time for your booking is over. If you have paid, you still get
+          your place when it is free. If not, you get all your money back.
         </p>
       )}
     </section>
@@ -73,6 +73,8 @@ function RefundNotice({ reason, status, amountPaisa, deductionPaisa, paidAt }) {
 export function BookingResult({ booking }) {
   const { id, pnr, status, trip, totalPaisa, refunds, departureAt } = booking;
   const isByRailway = isCancelledByRailway(booking);
+  const toPlaceUrl = booking.isStanding ? toStandingUrl : toSeatsUrl;
+  const toPlaceText = booking.isStanding ? 'Try again' : 'Choose seats again';
 
   return (
     <>
@@ -81,7 +83,11 @@ export function BookingResult({ booking }) {
           <section className="mt-6 flex gap-4 rounded-lg border-2 border-emerald-800 bg-emerald-50 p-4">
             <Check />
             <div>
-              <h2 className="text-lg font-bold">Your seats are booked</h2>
+              <h2 className="text-lg font-bold">
+                {booking.isStanding
+                  ? 'Your standing ticket is booked'
+                  : 'Your seats are booked'}
+              </h2>
               <p className="mt-1">
                 We have received your payment of {formatFare(totalPaisa)}.
               </p>
@@ -122,11 +128,11 @@ export function BookingResult({ booking }) {
                   class: booking.class,
                   date: toDhakaDay(new Date(departureAt)),
                 })
-              : toSeatsUrl(trip.id, booking)
+              : toPlaceUrl(trip.id, booking)
           }
           className="mt-4 inline-block rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
         >
-          {trip.cancelReason ? 'Find another train' : 'Choose seats again'}
+          {trip.cancelReason ? 'Find another train' : toPlaceText}
         </Link>
       )}
     </>

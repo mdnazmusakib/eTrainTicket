@@ -1,6 +1,6 @@
 const { z } = require('zod');
 
-const { seatChoice } = require('./booking.validator');
+const { seatChoice, standingChoice } = require('./booking.validator');
 const { idText, name, nid, phone } = require('./fields');
 const { pnrSchema } = require('./ticket.validator');
 const { isOtherStation } = require('./travel.validator');
@@ -8,6 +8,10 @@ const { isOtherStation } = require('./travel.validator');
 /** The seats, and the customer who stands at the counter (R1.9). */
 const saleSchema = z
   .strictObject({ ...seatChoice, name, phone, nid })
+  .refine(...isOtherStation);
+
+const standingSaleSchema = z
+  .strictObject({ ...standingChoice, name, phone, nid })
   .refine(...isOtherStation);
 
 /** Both prove that the ticket belongs to the customer (BR-39). */
@@ -25,4 +29,5 @@ module.exports = {
   counterTicketSchema,
   saleIdSchema,
   saleSchema,
+  standingSaleSchema,
 };

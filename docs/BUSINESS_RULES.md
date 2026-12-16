@@ -607,7 +607,7 @@ Details, chosen by me and shown to Sakib in the report:
 
 ### Standing tickets: BR-21, BR-22, BR-23 (2026-12-15, for P8)
 
-Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". **The code changes in P8.** Until then, `domain/fare.js` still has the old price, but nobody can buy a standing ticket.
+Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold out", "50% + 20 taka" and "the upgrade is free". Built in P8 part 4 (2026-12-16). The details are in "Details of standing tickets" below.
 
 | Question | Choice (Sakib, 2026-12-15) | Reason |
 |---|---|---|
@@ -622,14 +622,26 @@ Sakib changed these rules on 2026-12-15. They replace "only when SHOVAN is sold 
 
 What the new price means for the 122 trains: the half fare is never below 61 taka, so the minimum is never needed. 68% of all journeys reach the maximum of 120 taka. Example: train 701 CGP → DAC: 50% of 351 = 176 → 120, + 20 = **140 taka**.
 
-### Still open
+### Details of standing tickets: BR-21, BR-22, BR-23 (2026-12-16, P8 part 4)
 
-Details of standing tickets. My reading, **to confirm with Sakib when P8 is planned:**
+| Question | Options | Choice (Sakib, 2026-12-16) | Reason |
+|---|---|---|---|
+| When are they sold? | A) from 00:00 (Bangladesh time) on the day before the journey. B) from exactly 24 hours before | **A** | The same for all trains of a day, and easy to remember. The day counts at the station of the passenger. Online, it ends 30 minutes before the train leaves this station. At the counter, when it leaves. |
+| What does "one for each person" mean? | A) one for each NID on one train and day. B) one for each NID and purchase day | **A** | After cancelling, the person can buy again. |
+| No 20 taka at the counter for them too? | A) yes: 60 to 120 taka at the counter, 80 to 140 online. B) + 20 everywhere | **A** | "the 20 taka is only for online users" (Sakib) |
+| Can they be cancelled? | A) like a SHOVAN seat. B) no | **A** | They are always sold less than 48 hours before, so the minimum deduction is 40 taka. From 120 taka, 80 go back (24 to 48 hours before), 60 (12 to 24 hours) or 30 (6 to 12 hours). |
+| In which SHOVAN coaches? | A) normal and holiday trains, no XTRA coaches. B) also XTRA coaches | **A** | One train has one standing price and one refund rule. On a holiday train, the half is taken from the higher fare, and there is no refund (BR-40). |
+| How are the 50 taka for the change to a seat paid? (part 5) | A) online, or in cash to the TTE (simulated). B) only to the TTE | **A** | Both ways of changing then have a way to pay. |
 
-1. "1 day before" starts at 00:00 (Bangladesh time) on the day before the journey. Online, it ends with the normal sale. At the counter, it ends when the train leaves.
-2. "One for each person" means one standing ticket for each NID and journey. It also counts for the 4 tickets per day (BR-08).
-3. The 50 taka are paid online with the payment companies, or to the TTE as cash (simulated).
-4. At the counter, a standing ticket costs no service charge: 50% of the SHOVAN fare, at least 60 and at most 120 taka, without + 20. This follows from "the 20 taka is only for online users" (Sakib, 2026-12-16).
+Also approved by Sakib on 2026-12-16 with the plan:
+
+- At most 5 standing passengers are in one coach **at the same time**. When somebody gets off, the place is free for the rest of the way.
+- A standing ticket is its own booking with 1 ticket. It is never mixed with seats.
+- The same NID can also have seats on this train, for example for the family. All tickets count for the 4 per day (BR-08).
+- The system chooses the coach with the fewest standing passengers.
+- The normal rules for holds also count: holds on only one train, and the waiting time after unpaid holds (BR-32).
+- Before the payment, the page says clearly that there is no seat.
+- The organizer cannot remove a day of a holiday train that has standing passengers.
 
 ## 5. Notes for other documents
 

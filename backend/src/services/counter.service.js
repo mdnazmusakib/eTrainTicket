@@ -37,9 +37,12 @@ function createCounterService({
     const soldAt = now();
     const purchaseDate = toServiceDate(soldAt);
     // The same guards as online. The limit of 4 is one number for both (BR-08).
-    await seatSale.takeSeats(tx, plan, { nid: customer.nid, purchaseDate });
+    const seats = await seatSale.takeSeats(tx, plan, {
+      nid: customer.nid,
+      purchaseDate,
+    });
 
-    const bookingId = await seatSale.insertBooking(tx, plan, {
+    const bookingId = await seatSale.insertBooking(tx, plan, seats, {
       customerName: customer.name,
       customerPhone: customer.phone,
       customerNid: customer.nid,
@@ -60,7 +63,7 @@ function createCounterService({
       idempotencyKey: receipt,
       tranId: receipt,
       valId: receipt,
-      amountPaisa: plan.fare.totalPaisa * plan.seats.length,
+      amountPaisa: plan.fare.totalPaisa * seats.length,
       createdAt: soldAt,
       finishedAt: soldAt,
     });
@@ -69,13 +72,14 @@ function createCounterService({
   }
 
   /**
-   * Sells up to 4 seats to one customer, who has paid in cash.
+   * Sells up to 4 seats, or one standing ticket, to one customer, who has paid in
+   * cash.
    *
    * A second click, or a second try after a lost answer, sells nothing twice: the
-   * seats are taken then.
+   * seats are taken then, and a person can have only one standing ticket.
    *
    * @param {number} staffId
-   * @param {import('./seatSale.service').SeatChoice} choice
+   * @param {import('./seatSale.service').TicketChoice} choice
    * @param {{ name: string, phone: string, nid: string }} customer
    * @throws {NotFoundError | ValidationError | ConflictError}
    */

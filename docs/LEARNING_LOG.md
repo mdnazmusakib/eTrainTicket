@@ -379,3 +379,14 @@ Full explanation: [docs/learn/30-ticket-counter/explanation.md](learn/30-ticket-
 - **Transaction:** ticket, seats and cash are saved together, or nothing is saved
 - **No personal numbers in an address:** use POST, because addresses are written into logs
 - **A job cannot pay cash:** this refund waits for a person
+
+## Task 31 (2026-12-16): standing tickets (P8 part 4)
+
+Full explanation: [docs/learn/31-standing-tickets/explanation.md](learn/31-standing-tickets/explanation.md)
+
+- **Count for each part of the route:** 5 people to Laksam and 5 others from Laksam fit into one coach. So the fullest part decides, not the sum
+- **Two kinds of guards:** a seat has a name, so a unique key protects it. A number of people needs a counter with a CHECK
+- **"One for each person":** a small table whose key is (trip, person). The second row is impossible
+- **A lock can also be for fairness:** the counter alone stops the 6th person. The lock makes sure that the next person gets the emptiest coach
+- **`generate_series`:** PostgreSQL makes the rows 0, 1, 2... itself, so one question changes all parts of the route
+- **A new kind of ticket, the old way:** only the taking and the giving back are new. Payment, refund and emails stay the same

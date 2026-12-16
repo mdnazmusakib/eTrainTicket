@@ -147,7 +147,7 @@ describe('paying with a real company, from the click to the ticket (R10)', () =>
       cus_email: user.email,
       cus_phone: user.phone,
       product_name: expect.stringMatching(
-        /^Train ticket: .+ \(703\), seats: 2$/,
+        /^Train ticket: .+ \(703\), tickets: 2$/,
       ),
     });
     expect(JSON.stringify(fake.sessions)).not.toContain(user.nid);

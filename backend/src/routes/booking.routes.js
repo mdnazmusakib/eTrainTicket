@@ -15,6 +15,7 @@ const {
   idempotencyKeySchema,
   pastSchema,
   paymentSchema,
+  standingSchema,
 } = require('../validators/booking.validator');
 const { feedbackSchema } = require('../validators/feedback.validator');
 
@@ -58,6 +59,13 @@ function createBookingRoutes({
     rateLimit(RATE_LIMITS.HOLD),
     validate(holdSchema),
     controller.hold,
+  );
+  router.post(
+    '/standing',
+    requireVerified,
+    rateLimit(RATE_LIMITS.HOLD),
+    validate(standingSchema),
+    controller.holdStanding,
   );
   // Before "/:id", because "past" would be read as an id.
   router.get('/past', validate(pastSchema, 'query'), controller.listPast);

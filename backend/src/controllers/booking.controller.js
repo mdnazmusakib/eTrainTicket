@@ -17,6 +17,14 @@ function createBookingController({
       res.status(201).json({ booking });
     },
 
+    async holdStanding(req, res) {
+      const booking = await bookingService.hold(req.user.id, {
+        ...req.body,
+        isStanding: true,
+      });
+      res.status(201).json({ booking });
+    },
+
     async list(req, res) {
       res.status(200).json(await bookingService.list(req.user.id));
     },

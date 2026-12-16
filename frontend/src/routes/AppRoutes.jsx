@@ -10,6 +10,7 @@ import BookingPage from '../features/booking/BookingPage';
 import CancelPage from '../features/booking/CancelPage';
 import MyBookingsPage from '../features/booking/MyBookingsPage';
 import SeatPage from '../features/booking/SeatPage';
+import StandingPage from '../features/booking/StandingPage';
 import RefundPage from '../features/counter/RefundPage';
 import SaleTicketPage from '../features/counter/SaleTicketPage';
 import SellPage from '../features/counter/SellPage';
@@ -63,6 +64,7 @@ export default function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/search" element={<SearchPage />} />
           <Route path="/trips/:tripId/seats" element={<SeatPage />} />
+          <Route path="/trips/:tripId/standing" element={<StandingPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:id" element={<BookingPage />} />
           <Route path="/bookings/:id/cancel" element={<CancelPage />} />
@@ -77,6 +79,10 @@ export default function AppRoutes() {
           <Route element={<RoleRoute role="COUNTER_STAFF" />}>
             <Route path="/counter/search" element={<SearchPage />} />
             <Route path="/counter/trips/:tripId/seats" element={<SeatPage />} />
+            <Route
+              path="/counter/trips/:tripId/standing"
+              element={<StandingPage />}
+            />
             <Route path="/counter/sales/:id" element={<SaleTicketPage />} />
           </Route>
           {Object.entries(ROLE_PAGES).map(([role, pages]) => (

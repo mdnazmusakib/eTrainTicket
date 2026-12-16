@@ -229,7 +229,7 @@ function createPaymentService({
         closesAt: getClosingTime(booking),
         returnUrl: `/bookings/${booking.id}?payment=return`,
         customer: { ...user, ip },
-        productName: `Train ticket: ${nameEn} (${number}), seats: ${_count.seats}`,
+        productName: `Train ticket: ${nameEn} (${number}), tickets: ${_count.seats}`,
       });
       pause.clear(provider);
       await paymentRepository.updatePayment(prisma, payment.id, {

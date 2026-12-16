@@ -17,6 +17,7 @@ const {
   counterTicketSchema,
   saleIdSchema,
   saleSchema,
+  standingSaleSchema,
 } = require('../validators/counter.validator');
 const { tripSearchSchema } = require('../validators/travel.validator');
 
@@ -60,6 +61,12 @@ function createCounterRoutes({ authService, rateLimiter, ...services }) {
     rateLimit(RATE_LIMITS.COUNTER_SALE),
     validate(saleSchema),
     controller.sell,
+  );
+  router.post(
+    '/sales/standing',
+    rateLimit(RATE_LIMITS.COUNTER_SALE),
+    validate(standingSaleSchema),
+    controller.sellStanding,
   );
   router.get(
     '/sales/:id',

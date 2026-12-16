@@ -2,12 +2,24 @@ const { describeJourney } = require('./journey');
 const { formatSeatLabel } = require('./seatLayouts');
 
 /**
+ * The name of a place. A standing ticket has a coach, but no seat (R12).
+ *
+ * @example 'KA-12' or 'Standing, coach KA'
+ */
+function formatPlaceLabel({ coach, seatNumber }, classCode) {
+  return seatNumber === null
+    ? `Standing, coach ${coach.code}`
+    : formatSeatLabel(coach.code, classCode, seatNumber);
+}
+
+/**
  * What every page, check and email about a booking needs.
  *
  * @param {object} booking with trip, stops and seats (see DETAILS in booking.repository.js)
  */
 function describeBooking({
   classCode,
+  isStanding,
   fromStopIndex,
   toStopIndex,
   seats,
@@ -26,8 +38,9 @@ function describeBooking({
     to: stops[toStopIndex].station,
     departureAt,
     arrivalAt,
+    isStanding,
     seats: seats.map((seat) => ({
-      label: formatSeatLabel(seat.coach.code, classCode, seat.seatNumber),
+      label: formatPlaceLabel(seat, classCode),
       coachId: seat.coachId,
       seatNumber: seat.seatNumber,
       farePaisa: seat.basePaisa + seat.serviceChargePaisa,

@@ -1,4 +1,4 @@
-const { MAX_TICKETS_PER_DAY } = require('../config/business');
+const { MAX_TICKETS_PER_DAY, STANDING } = require('../config/business');
 const { calculateFare } = require('../domain/fare');
 const { getWaitUntil } = require('../domain/holdWait');
 const { findJourney, getSegments } = require('../domain/journey');
@@ -152,25 +152,26 @@ function createSeatMapService({
     }
 
     const channel = viewerId ? 'ONLINE' : 'COUNTER';
-    const [[{ phase, classes }], statesByCoach, limits] = await Promise.all([
-      seatAvailabilityService.addFreeSeats(
-        [
-          {
-            ...journey,
-            tripId,
-            originDepartureAt: trip.departureAt,
-            classes: sumSeatsByClass(trip.coaches),
-          },
-        ],
-        channel,
-      ),
-      findSeatStates(
-        coaches.map(({ id }) => id),
-        getSegments(journey),
-        viewerId,
-      ),
-      findLimits(viewerId, tripId),
-    ]);
+    const [[{ phase, classes, standing }], statesByCoach, limits] =
+      await Promise.all([
+        seatAvailabilityService.addFreeSeats(
+          [
+            {
+              ...journey,
+              tripId,
+              originDepartureAt: trip.departureAt,
+              classes: sumSeatsByClass(trip.coaches),
+            },
+          ],
+          channel,
+        ),
+        findSeatStates(
+          coaches.map(({ id }) => id),
+          getSegments(journey),
+          viewerId,
+        ),
+        findLimits(viewerId, tripId),
+      ]);
     const { aisleAfterColumn, gapsAfterRows, rows } = buildCoachGrid(classCode);
 
     return {
@@ -191,6 +192,15 @@ function createSeatMapService({
           channel,
         }),
       })),
+      // One person without a seat, in a SHOVAN coach (R12). null = not on this train.
+      standing: standing && {
+        ...standing,
+        farePaisa: getFare(journey, STANDING.CLASS_CODE, {
+          isStanding: true,
+          isHoliday: trip.specialOccasion,
+          channel,
+        }),
+      },
       // All coaches of one class look the same, so the layout is sent only once.
       layout: {
         aisleAfterColumn,
