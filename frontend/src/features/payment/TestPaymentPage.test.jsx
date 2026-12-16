@@ -1,5 +1,6 @@
 import { act, screen } from '@testing-library/react';
 
+import { wait } from '../../../tests/clock';
 import {
   asGuest,
   clickButton,
@@ -75,7 +76,7 @@ describe('TestPaymentPage', () => {
     await screen.findByText('৳1,710');
     backend.payment = { ...PAYMENT, status: 'CANCELLED', remainingMs: 0 };
 
-    await act(() => jest.advanceTimersByTimeAsync(2_500));
+    await wait(2_500);
 
     expect(
       screen.getByText('This payment page is closed.'),

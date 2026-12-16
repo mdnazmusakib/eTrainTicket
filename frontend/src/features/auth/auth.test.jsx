@@ -326,11 +326,19 @@ describe('protected pages', () => {
   });
 
   it('shows "Loading" and not the login page until the answer is there', async () => {
+    let answer;
     open('/verify-email', {
-      'POST /auth/refresh': () => new Promise(() => {}),
+      'POST /auth/refresh': () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
     });
 
     expect(screen.getByText('Loading...')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Log in' })).toBeNull();
+
+    // Only one refresh runs at a time, so an open one would stop the next tests.
+    answer(error(401, 'No.'));
+    expect(await heading('Log in')).toBeInTheDocument();
   });
 });
