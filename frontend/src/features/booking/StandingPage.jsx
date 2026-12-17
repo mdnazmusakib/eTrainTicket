@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import { sellStandingTicket } from '../../api/counter.api';
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
+import Notice from '../../components/Notice';
+import SideLayout from '../../components/SideLayout';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
 import { toDhakaDay } from '../../lib/dates';
@@ -83,60 +86,8 @@ function StandingOffer({ tripId, from, to, className }) {
   const saleNote = getStandingNote(phase, freePlaces, isCounter);
   const isWaiting = trip.waitMs > 0;
   const day = toDhakaDay(new Date(trip.departureAt));
-
-  return (
+  const nextStep = (
     <>
-      <Link
-        to={toSearchUrl({ ...journey, date: day }, area)}
-        className="mb-1 inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
-        Back to the trains
-      </Link>
-      <JourneyCard
-        step="Standing ticket"
-        {...trip}
-        from={from.nameEn}
-        to={to.nameEn}
-        className={className}
-        seats={[]}
-        isStanding
-      />
-      <section className="mt-4 rounded-lg border-2 border-amber-600 bg-amber-50 p-4">
-        <h2 className="text-lg font-bold">
-          {isCounter
-            ? 'Please tell the customer: there is no seat'
-            : 'You have no seat with this ticket'}
-        </h2>
-        <p className="mt-1">
-          A standing ticket costs less, but the passenger stands for the whole
-          journey. We choose the {className} coach with the most space. Each
-          person can have only one standing ticket for this train.
-        </p>
-      </section>
-      {error && <LoadState error={error} />}
-      {saleNote ? (
-        <div role="status">
-          <Note>{saleNote}</Note>
-        </div>
-      ) : (
-        <p className="mt-4 text-lg">
-          <strong className="tabular-nums">{formatFare(farePaisa)}</strong>,{' '}
-          {freePlaces} standing {freePlaces === 1 ? 'place' : 'places'} free
-        </p>
-      )}
-      {!trip.isRefundable && (
-        <Note>
-          <strong>
-            {isCounter
-              ? 'Please tell the customer: this ticket is not refundable.'
-              : NOT_REFUNDABLE}
-          </strong>
-        </Note>
-      )}
-      {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
-      {trip.ticketsLeftToday === 0 && (
-        <Note>You have 4 tickets today. This is the limit for one day.</Note>
-      )}
       {holdError && !isWaiting && <HoldError error={holdError} />}
       {!saleNote && isCounter && (
         <CustomerForm
@@ -155,6 +106,61 @@ function StandingOffer({ tripId, from, to, className }) {
           onContinue={hold}
         />
       )}
+    </>
+  );
+
+  return (
+    <>
+      <TextLink to={toSearchUrl({ ...journey, date: day }, area)}>
+        Back to the trains
+      </TextLink>
+      <JourneyCard
+        step="Standing ticket"
+        {...trip}
+        from={from.nameEn}
+        to={to.nameEn}
+        className={className}
+        seats={[]}
+        isStanding
+      />
+      <SideLayout side={nextStep}>
+        <Notice tone="warning">
+          <h2 className="text-lg font-bold">
+            {isCounter
+              ? 'Please tell the customer: there is no seat'
+              : 'You have no seat with this ticket'}
+          </h2>
+          <p className="mt-1">
+            A standing ticket costs less, but the passenger stands for the whole
+            journey. We choose the {className} coach with the most space. Each
+            person can have only one standing ticket for this train.
+          </p>
+        </Notice>
+        {error && <LoadState error={error} />}
+        {saleNote ? (
+          <div role="status">
+            <Note>{saleNote}</Note>
+          </div>
+        ) : (
+          <p className="mt-4 text-lg">
+            <strong className="tabular-nums">{formatFare(farePaisa)}</strong>,{' '}
+            {freePlaces} standing {freePlaces === 1 ? 'place' : 'places'} free
+          </p>
+        )}
+        {!trip.isRefundable && (
+          <Note>
+            <strong>
+              {isCounter
+                ? 'Please tell the customer: this ticket is not refundable.'
+                : NOT_REFUNDABLE}
+            </strong>
+          </Note>
+        )}
+        {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
+        {trip.ticketsLeftToday === 0 && (
+          <Note>You have 4 tickets today. This is the limit for one day.</Note>
+        )}
+      </SideLayout>
     </>
   );
 }

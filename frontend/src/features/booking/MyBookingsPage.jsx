@@ -40,7 +40,7 @@ export default function MyBookingsPage() {
             {data.upcoming.length === 0 && (
               <p className="mt-2">
                 You have no upcoming journeys.{' '}
-                <Link to="/" className="text-emerald-800 underline">
+                <Link to="/" className="text-brand underline">
                   Search for a train
                 </Link>
               </p>

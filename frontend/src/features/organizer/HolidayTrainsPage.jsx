@@ -83,7 +83,7 @@ export default function HolidayTrainsPage() {
       />
       <h2 className="mt-8 text-lg font-bold">Now and later</h2>
       {message && (
-        <p role="status" className="mt-2 font-medium text-emerald-800">
+        <p role="status" className="mt-2 font-medium text-brand">
           {message}
         </p>
       )}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useSubmit } from '../hooks/useSubmit';
+import Button from './Button';
+import Notice from './Notice';
 import SubmitForm from './SubmitForm';
 
 /**
@@ -26,29 +28,25 @@ export default function ConfirmButton({ button, question, yes, onConfirm }) {
 
   if (!isAsking) {
     return (
-      <button
-        type="button"
-        onClick={() => setIsAsking(true)}
-        className="mt-3 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900"
-      >
+      <Button onClick={() => setIsAsking(true)} className="mt-3 w-full">
         {button}
-      </button>
+      </Button>
     );
   }
   return (
-    <div className="mt-3 rounded-md border-2 border-amber-600 bg-amber-50 p-3">
+    <Notice tone="warning" className="mt-3">
       <p ref={questionRef} tabIndex={-1} className="font-medium outline-none">
         {question}
       </p>
       <SubmitForm form={form} button={yes} />
-      <button
-        type="button"
+      <Button
+        look="quiet"
         disabled={form.isSending}
         onClick={() => setIsAsking(false)}
-        className="mt-3 min-h-11 w-full cursor-pointer rounded-md border border-slate-400 bg-white px-4 py-2 font-medium"
+        className="mt-3 w-full"
       >
         No, go back
-      </button>
-    </div>
+      </Button>
+    </Notice>
   );
 }

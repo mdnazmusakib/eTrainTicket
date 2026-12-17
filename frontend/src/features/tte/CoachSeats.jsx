@@ -24,7 +24,7 @@ function SeatRow({ seat, nameOf }) {
         {state === 'IN_PROGRESS' && <p>Somebody is paying for it now</p>}
         {state === 'EMPTY' && !free && <p>Empty now, but taken soon</p>}
         {free && (
-          <p className="font-medium text-emerald-800">
+          <p className="font-medium text-brand">
             Free from {nameOf(free.from)}
             {free.until && ` to ${nameOf(free.until)}`}
           </p>
@@ -81,7 +81,7 @@ export default function CoachSeats({
       {data && (
         <ul
           aria-label={`Seats of coach ${data.coach.code}`}
-          className="mt-4 rounded-lg border border-slate-300 bg-white px-4"
+          className="mt-4 rounded-lg border border-line bg-white px-4 sm:px-6"
         >
           {data.coach.seats.map((seat) => (
             <SeatRow key={seat.seatNumber} seat={seat} nameOf={nameOf} />

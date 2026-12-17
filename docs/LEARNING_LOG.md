@@ -485,3 +485,18 @@ Full explanation: [docs/learn/38-final-review/explanation.md](learn/38-final-rev
 - **Hub:** a dot with very many lines. A change there touches many places
 - **Documents get old:** compare them with the code before you finish
 - **Known limitation:** say honestly what does not work, and why
+
+## Task 39 (2026-12-17): a simpler website
+
+Full explanation: [docs/learn/39-simple-ui/explanation.md](learn/39-simple-ui/explanation.md)
+
+- **Disclosure:** a button that shows and hides a part of the page. `aria-expanded` says if it is open
+- **Mobile-first:** classes without a prefix are for the phone, `lg:` is only for wide windows
+- **Design token:** a name for what a colour is for, such as `brand`
+- **Shared component:** one place for one look, so a change is made only once
+- **Event listener clean-up:** what an effect adds, it must also remove
+- **Jest knows no CSS:** only a real browser can say if people see something
+- **Visual hierarchy:** what people look for (time, price) is big, the rest is normal or grey
+- **`position: sticky`:** scrolls, but stops at the edge of the window. It never leaves its parent
+- **`display: contents`:** the box disappears, and only its children stay
+- **Contrast:** how different the text and its background are. Normal text needs at least 4.5 to 1

@@ -19,9 +19,9 @@ function TrainCard({ trip, names }) {
     <li>
       <Link
         to={`/tte/trips/${id}`}
-        className="mt-3 block rounded-lg border border-slate-300 bg-white p-4 hover:border-emerald-800"
+        className="mt-3 block rounded-lg border border-line bg-white p-4 hover:border-brand sm:px-6"
       >
-        <span className="block font-bold text-emerald-900 underline">
+        <span className="block font-bold text-brand-dark underline">
           {train.nameEn} ({train.number})
         </span>
         <span className="mt-1 block">

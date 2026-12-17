@@ -25,16 +25,16 @@ function EmailRow({ email }) {
   const { toEmail, subject, text, createdAt } = email;
 
   return (
-    <li className="mt-3 rounded-lg border border-slate-300 bg-white">
+    <li className="mt-3 rounded-lg border border-line bg-white">
       {/* The browser opens and closes it, also with the keyboard. */}
       <details>
-        <summary className="cursor-pointer p-4 wrap-anywhere">
+        <summary className="cursor-pointer p-4 wrap-anywhere sm:px-6">
           <span className="font-bold">{subject}</span>
           <span className="mt-1 block text-sm text-slate-600">
             Sent to {toEmail}, {formatMoment(createdAt)}
           </span>
         </summary>
-        <p className="border-t border-slate-200 p-4 wrap-anywhere whitespace-pre-line">
+        <p className="border-t border-slate-200 p-4 sm:p-6 wrap-anywhere whitespace-pre-line">
           <EmailText text={text} />
         </p>
       </details>

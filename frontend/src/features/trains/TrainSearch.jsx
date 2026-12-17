@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import Button from '../../components/Button';
+import Card from '../../components/Card';
 import LoadState from '../../components/LoadState';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
@@ -42,10 +44,7 @@ export default function TrainSearch() {
     return <LoadState error={error} />;
   }
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mt-4 rounded-xl border border-slate-300 bg-white p-4 shadow-sm sm:p-6"
-    >
+    <Card as="form" onSubmit={handleSubmit} className="mt-4">
       <div className="sm:flex sm:items-start sm:gap-3">
         <div className="-mt-4 flex-1">
           <TextField
@@ -59,9 +58,9 @@ export default function TrainSearch() {
             }}
           />
         </div>
-        <button className="mt-3 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-6 font-medium text-white hover:bg-emerald-900 sm:mt-7 sm:w-auto">
+        <Button type="submit" className="mt-4 w-full sm:mt-7 sm:w-auto">
           Show train
-        </button>
+        </Button>
       </div>
       {text.trim() && (
         <>
@@ -78,7 +77,7 @@ export default function TrainSearch() {
                     onClick={() => setText('')}
                     className="flex min-h-11 flex-wrap items-center gap-x-3 rounded px-2 py-2 hover:bg-emerald-50"
                   >
-                    <span className="w-12 font-bold text-emerald-800 tabular-nums">
+                    <span className="w-12 font-bold text-brand tabular-nums">
                       {number}
                     </span>
                     <span className="font-medium">{nameEn}</span>
@@ -91,6 +90,6 @@ export default function TrainSearch() {
           </ul>
         </>
       )}
-    </form>
+    </Card>
   );
 }

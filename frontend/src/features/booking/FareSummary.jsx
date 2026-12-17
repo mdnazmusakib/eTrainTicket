@@ -1,4 +1,5 @@
 import AmountList from '../../components/AmountList';
+import Card from '../../components/Card';
 import { countTickets, formatFare } from './bookingText';
 
 /**
@@ -35,10 +36,10 @@ export default function FareSummary({
   ];
 
   return (
-    <section className="mt-4 rounded-lg border border-slate-300 bg-white p-4">
+    <Card as="section" className="mt-4">
       <h2 className="font-bold">Price</h2>
       <AmountList rows={rows} total={['Total', formatFare(totalPaisa)]} />
       {note && <p className="mt-3 font-medium text-amber-900">{note}</p>}
-    </section>
+    </Card>
   );
 }

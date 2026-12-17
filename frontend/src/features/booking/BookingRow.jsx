@@ -1,5 +1,8 @@
 import { Link } from 'react-router';
 
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import TextLink from '../../components/TextLink';
 import { formatDay, formatTime, toDhakaDay } from '../../lib/dates';
 import { countStars } from '../feedback/starText';
 import {
@@ -8,9 +11,6 @@ import {
   getStatusText,
   isCancelledByRailway,
 } from './bookingText';
-
-const LINK =
-  'inline-flex min-h-11 items-center font-medium text-emerald-800 underline';
 
 /** Why there is no link to cancel (R22.5, R22.10, R22.11). */
 const NO_CANCEL = {
@@ -37,13 +37,23 @@ export default function BookingRow({ booking, names }) {
   const cancelPhase =
     phase === 'TOO_EARLY' ? booking.cancellation?.phase : undefined;
 
+  const hasActions =
+    isPaid || booking.canUpgrade || cancelPhase === 'OPEN' || phase === 'OPEN';
+
   return (
-    <li className="mt-3 rounded-lg border border-slate-300 bg-white p-4">
-      <h3 className="font-bold">
-        <Link to={`/bookings/${id}`} className="underline">
-          {trip.train.nameEn} ({trip.train.number})
-        </Link>
-      </h3>
+    <Card as="li" className="mt-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="text-lg font-bold">
+          <Link to={`/bookings/${id}`} className="underline">
+            {trip.train.nameEn} ({trip.train.number})
+          </Link>
+        </h3>
+        <p className="text-sm font-medium text-slate-700">
+          {[getStatusText(booking), ...getRefundNotes(booking.refunds)].join(
+            '. ',
+          )}
+        </p>
+      </div>
       <p className="mt-1">
         {from} to {to}, {formatDay(day)}, {formatTime(departureAt, day)}
       </p>
@@ -51,49 +61,18 @@ export default function BookingRow({ booking, names }) {
         {className}: {seats.map(({ label }) => label).join(', ')},{' '}
         {formatFare(totalPaisa)}
       </p>
-      <p className="mt-1 text-sm font-medium text-slate-700">
-        {[getStatusText(booking), ...getRefundNotes(booking.refunds)].join(
-          '. ',
-        )}
-      </p>
+      {isPaid && (
+        <p className="mt-1">
+          PNR: <span className="font-mono font-bold">{pnr}</span>
+        </p>
+      )}
       {isCancelledByRailway(booking) && (
         <p className="mt-1 text-sm wrap-anywhere text-slate-700">
           Reason: {trip.cancelReason}
         </p>
       )}
-      {isPaid && (
-        <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
-          <span>
-            PNR: <span className="font-mono font-bold">{pnr}</span>
-          </span>
-          <Link to={`/bookings/${id}/ticket`} className={LINK}>
-            View ticket
-          </Link>
-        </p>
-      )}
-      {booking.canUpgrade && (
-        <Link to={`/bookings/${id}/upgrade`} className={LINK}>
-          Look for a free seat
-        </Link>
-      )}
-      {cancelPhase === 'OPEN' && (
-        <Link to={`/bookings/${id}/cancel`} className={LINK}>
-          Cancel ticket
-        </Link>
-      )}
       {cancelPhase && cancelPhase !== 'OPEN' && (
         <p className="mt-1 text-sm text-slate-700">{NO_CANCEL[cancelPhase]}</p>
-      )}
-      {phase === 'OPEN' && (
-        // Also for users who have missed the email.
-        <p className="flex flex-wrap gap-x-6">
-          <Link to={`/bookings/${id}/feedback`} className={LINK}>
-            Rate this journey
-          </Link>
-          <Link to={`/bookings/${id}/feedback#complaint`} className={LINK}>
-            Make a complaint
-          </Link>
-        </p>
       )}
       {phase === 'DONE' && (
         <p className="mt-1 text-sm text-slate-700">
@@ -107,6 +86,34 @@ export default function BookingRow({ booking, names }) {
           Feedback is closed. It was open for 30 days after the arrival.
         </p>
       )}
-    </li>
+      {hasActions && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
+          {isPaid && (
+            <Button look="quiet" to={`/bookings/${id}/ticket`}>
+              View ticket
+            </Button>
+          )}
+          {booking.canUpgrade && (
+            <TextLink to={`/bookings/${id}/upgrade`}>
+              Look for a free seat
+            </TextLink>
+          )}
+          {cancelPhase === 'OPEN' && (
+            <TextLink to={`/bookings/${id}/cancel`}>Cancel ticket</TextLink>
+          )}
+          {phase === 'OPEN' && (
+            // Also for users who have missed the email.
+            <>
+              <TextLink to={`/bookings/${id}/feedback`}>
+                Rate this journey
+              </TextLink>
+              <TextLink to={`/bookings/${id}/feedback#complaint`}>
+                Make a complaint
+              </TextLink>
+            </>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

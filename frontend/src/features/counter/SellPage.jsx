@@ -13,7 +13,7 @@ export default function SellPage() {
   return (
     <>
       <PageHeading>Sell tickets</PageHeading>
-      <p className="mt-2 max-w-md">
+      <p className="mt-2">
         Choose the train and the seats, and take the cash. There is no service
         charge at the counter.
       </p>

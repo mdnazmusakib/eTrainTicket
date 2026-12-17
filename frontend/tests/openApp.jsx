@@ -45,7 +45,6 @@ export const asUser = (user) => ({ 'POST /auth/refresh': () => session(user) });
 /** Opens the whole app at this URL, with a fake backend. */
 export function open(url, routes) {
   fakeBackend({
-    'GET /health': () => [200, { status: 'ok' }],
     ...travelRoutes,
     ...routes,
   });

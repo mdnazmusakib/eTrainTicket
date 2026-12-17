@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { sellTicket } from '../../api/counter.api';
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
+import SideLayout from '../../components/SideLayout';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
 import { toDhakaDay } from '../../lib/dates';
@@ -175,15 +177,14 @@ function SeatChooser({ tripId, from, to, info }) {
   const saleNote = getSaleNote(trip.phase, freeSeats, isCounter);
   const top = (
     <>
-      <Link
+      <TextLink
         to={toSearchUrl(
           { from: from.code, to: to.code, date: day, class: classCode },
           area,
         )}
-        className="mb-1 inline-flex min-h-11 items-center text-emerald-800 underline"
       >
         Back to the trains
-      </Link>
+      </TextLink>
       <JourneyCard
         step="Select seats"
         {...trip}
@@ -206,88 +207,99 @@ function SeatChooser({ tripId, from, to, info }) {
       </>
     );
   }
+  const nextStep = coach && (
+    <>
+      {/* The note beside it already says how long to wait. */}
+      {holdError && !isWaiting && <HoldError error={holdError} />}
+      {isCounter ? (
+        <CustomerForm
+          form={saleForm}
+          count={free.length}
+          farePaisa={chosenClass.farePaisa}
+        />
+      ) : (
+        <ContinueBar
+          label={`${countSeats(free.length)} selected`}
+          totalPaisa={free.length * chosenClass.farePaisa}
+          isDisabled={free.length === 0 || isWaiting}
+          isSending={isSending}
+          onContinue={() => hold(free)}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
       {top}
-      <Note>
-        Other people may be buying seats on this train right now. A green seat
-        can become free again, for example when a payment fails.
-        {viewers > 1 && ` ${viewers} people are looking at this train now.`}
-      </Note>
-      {!isLive && (
-        <p role="status" className="mt-2 text-sm font-medium text-amber-900">
-          No live updates right now. We are trying to connect again.
-        </p>
-      )}
+      <SideLayout side={nextStep}>
+        <Note>
+          Other people may be buying seats on this train right now. A green seat
+          can become free again, for example when a payment fails.
+          {viewers > 1 && ` ${viewers} people are looking at this train now.`}
+        </Note>
+        {!isLive && (
+          <p role="status" className="mt-2 text-sm font-medium text-amber-900">
+            No live updates right now. We are trying to connect again.
+          </p>
+        )}
 
-      <ClassPicker
-        classes={trip.classes}
-        classNames={classNames}
-        value={line}
-        onChange={changeClass}
-      />
-      {message && (
-        <p role="status" className="mt-3 font-medium text-amber-900">
-          {message}
-        </p>
-      )}
-      {error && <LoadState error={error} />}
-      {!data && !error && <LoadState />}
-      {coach && (
-        <>
-          {saleNote && <Note>{saleNote}</Note>}
-          {!data.seatMap.isRefundable && (
-            <Note>
-              <strong>
-                {isCounter
-                  ? 'Please tell the customer: this ticket is not refundable.'
-                  : NOT_REFUNDABLE}
-              </strong>
-            </Note>
-          )}
-          {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
-          {trip.ticketsLeftToday === 0 && (
-            <Note>
-              You have 4 tickets today. This is the limit for one day, so you
-              can only look at the seats.
-            </Note>
-          )}
-          <CoachPicker coaches={coaches} value={coach} onChange={setCoachId} />
-          <section className="mt-6">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-lg font-bold">Select seats</h2>
-              <p className="text-sm font-medium text-emerald-800">
-                {free.length} selected
-              </p>
-            </div>
-            <Legend />
-            <SeatGrid
-              layout={data.seatMap.layout}
-              coach={coach}
-              seats={free}
-              isOnSale={maxSeats > 0}
-              onToggle={toggle}
+        <ClassPicker
+          classes={trip.classes}
+          classNames={classNames}
+          value={line}
+          onChange={changeClass}
+        />
+        {message && (
+          <p role="status" className="mt-3 font-medium text-amber-900">
+            {message}
+          </p>
+        )}
+        {error && <LoadState error={error} />}
+        {!data && !error && <LoadState />}
+        {coach && (
+          <>
+            {saleNote && <Note>{saleNote}</Note>}
+            {!data.seatMap.isRefundable && (
+              <Note>
+                <strong>
+                  {isCounter
+                    ? 'Please tell the customer: this ticket is not refundable.'
+                    : NOT_REFUNDABLE}
+                </strong>
+              </Note>
+            )}
+            {isWaiting && <WaitNote waitMs={trip.waitMs} onEnd={reload} />}
+            {trip.ticketsLeftToday === 0 && (
+              <Note>
+                You have 4 tickets today. This is the limit for one day, so you
+                can only look at the seats.
+              </Note>
+            )}
+            <CoachPicker
+              coaches={coaches}
+              value={coach}
+              onChange={setCoachId}
             />
-          </section>
-          {/* The note above already says how long to wait. */}
-          {holdError && !isWaiting && <HoldError error={holdError} />}
-          {isCounter ? (
-            <CustomerForm
-              form={saleForm}
-              count={free.length}
-              farePaisa={chosenClass.farePaisa}
-            />
-          ) : (
-            <ContinueBar
-              label={`${countSeats(free.length)} selected`}
-              totalPaisa={free.length * chosenClass.farePaisa}
-              isDisabled={free.length === 0 || isWaiting}
-              isSending={isSending}
-              onContinue={() => hold(free)}
-            />
-          )}
-        </>
-      )}
+            <section className="mt-6">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-lg font-bold">Select seats</h2>
+                <p className="text-sm font-medium text-brand">
+                  {free.length} selected
+                </p>
+              </div>
+              <Legend />
+              <SeatGrid
+                layout={data.seatMap.layout}
+                coach={coach}
+                seats={free}
+                isOnSale={maxSeats > 0}
+                onToggle={toggle}
+              />
+            </section>
+          </>
+        )}
+      </SideLayout>
       {lost.length > 0 && !isSending && !saleForm.isSending && (
         <LostSeatsDialog
           lost={lost}

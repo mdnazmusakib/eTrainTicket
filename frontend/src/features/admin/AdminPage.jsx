@@ -1,6 +1,9 @@
 import { useState } from 'react';
 
 import { changeRole, findUser } from '../../api/admin.api';
+import Card from '../../components/Card';
+import FormCard from '../../components/FormCard';
+import SelectField from '../../components/SelectField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -19,10 +22,7 @@ function RoleForm({ user, onChange }) {
   );
 
   return (
-    <section
-      aria-label="Found user"
-      className="mt-6 rounded-md border border-slate-300 bg-white p-4"
-    >
+    <Card as="section" aria-label="Found user" className="mt-4">
       <p className="font-medium break-words">{user.name}</p>
       <p className="break-words">{user.email}</p>
       <p>
@@ -39,23 +39,16 @@ function RoleForm({ user, onChange }) {
           button="Save role"
           doneText="The role is saved."
         >
-          <label className="mt-4 block font-medium">
-            New role
-            <select
-              name="role"
-              defaultValue={user.role}
-              className="mt-1 block w-full rounded-md border border-slate-500 bg-white px-3 py-2 font-normal"
-            >
-              {Object.entries(ROLE_NAMES).map(([role, name]) => (
-                <option key={role} value={role}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField label="New role" name="role" defaultValue={user.role}>
+            {Object.entries(ROLE_NAMES).map(([role, name]) => (
+              <option key={role} value={role}>
+                {name}
+              </option>
+            ))}
+          </SelectField>
         </SubmitForm>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -75,9 +68,11 @@ export default function AdminPage() {
         Find a registered user by the mobile number. A staff role needs a
         verified email.
       </p>
-      <SubmitForm form={form} button="Find user">
-        <TextField {...PHONE_INPUT} error={form.fieldErrors.phone} />
-      </SubmitForm>
+      <FormCard className="mt-4">
+        <SubmitForm form={form} button="Find user">
+          <TextField {...PHONE_INPUT} error={form.fieldErrors.phone} />
+        </SubmitForm>
+      </FormCard>
       {/* key: another user gets a fresh form, without the old messages. */}
       {user && <RoleForm key={user.id} user={user} onChange={setUser} />}
     </div>

@@ -4,7 +4,11 @@ import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/apiClient';
 import { toMessage } from '../../api/errorMessage';
 import { authorizedRequest } from '../../api/session';
+import Button from '../../components/Button';
 import LoadState from '../../components/LoadState';
+import Notice from '../../components/Notice';
+import SideLayout from '../../components/SideLayout';
+import StickyBar from '../../components/StickyBar';
 import { useApi } from '../../hooks/useApi';
 import { useCountdown } from '../../hooks/useCountdown';
 import { formatMinutes } from '../../lib/formatMinutes';
@@ -60,7 +64,7 @@ function getTexts({ status, payment, refunds }, place, hint) {
  * @param {string} [props.hint] - what else the user must know before the payment
  * @param {string} [props.releaseText]
  * @param {() => void} props.onChange - Use a function that stays the same.
- * @param {import('react').ReactNode} props.children - between the message and the bar at the bottom
+ * @param {import('react').ReactNode} props.children - above the time and the button, for example the price
  */
 export default function HoldPanel({
   booking,
@@ -154,8 +158,35 @@ export default function HoldPanel({
   }
 
   return (
-    <>
-      <section className="mt-6 rounded-lg border-2 border-emerald-800 bg-emerald-50 p-4">
+    <SideLayout
+      side={
+        <>
+          {children}
+          <StickyBar>
+            <p>
+              <span className="block text-sm text-slate-600">Time left</span>
+              {/* A screen reader must not read every second, so this is no live region. */}
+              <span
+                role="timer"
+                className="block text-2xl font-bold tabular-nums"
+              >
+                {formatMinutes(secondsLeft)}
+              </span>
+            </p>
+            {canPay && provider && (
+              <Button disabled={isSending} onClick={pay}>
+                {isSending
+                  ? 'Please wait...'
+                  : isOtherPage
+                    ? 'Proceed to payment'
+                    : button}
+              </Button>
+            )}
+          </StickyBar>
+        </>
+      }
+    >
+      <Notice tone="success">
         <div role="status">
           <h2 className="text-lg font-bold">{title}</h2>
           <p className="mt-1">{text}</p>
@@ -167,19 +198,19 @@ export default function HoldPanel({
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-3 font-medium text-red-700">
+          <p role="alert" className="mt-3 font-medium text-danger">
             {toMessage(error)}
           </p>
         )}
-        <button
-          type="button"
+        <Button
+          look="quiet"
           disabled={isSending}
           onClick={release}
-          className="mt-4 min-h-11 cursor-pointer rounded-md border-2 border-red-700 bg-white px-6 py-2 font-medium text-red-700"
+          className="mt-4"
         >
           {releaseText}
-        </button>
-      </section>
+        </Button>
+      </Notice>
       {canPay &&
         (data ? (
           <PaymentMethods
@@ -192,34 +223,6 @@ export default function HoldPanel({
         ) : (
           <LoadState error={listError} onRetry={reload} />
         ))}
-      {children}
-      {/* Always visible, like on the seat page. */}
-      <div className="sticky bottom-0 -mx-4 mt-6 flex min-h-20 items-center justify-between gap-4 border-t border-slate-300 bg-white px-4 py-3">
-        <p>
-          <span className="block text-sm text-slate-600">Time left</span>
-          {/* A screen reader must not read every second, so this is no live region. */}
-          <span
-            role="timer"
-            className="block text-2xl font-bold text-emerald-900 tabular-nums"
-          >
-            {formatMinutes(secondsLeft)}
-          </span>
-        </p>
-        {canPay && provider && (
-          <button
-            type="button"
-            disabled={isSending}
-            onClick={pay}
-            className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white"
-          >
-            {isSending
-              ? 'Please wait...'
-              : isOtherPage
-                ? 'Proceed to payment'
-                : button}
-          </button>
-        )}
-      </div>
-    </>
+    </SideLayout>
   );
 }

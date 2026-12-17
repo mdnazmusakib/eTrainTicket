@@ -7,7 +7,7 @@ import { formatMinutes } from '../../lib/formatMinutes';
 /** What people must know before they buy. */
 export function Note({ children }) {
   return (
-    <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+    <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
       {children}
     </p>
   );
@@ -32,7 +32,7 @@ export function WaitNote({ waitMs, onEnd }) {
 /** Why the server did not hold the seats. */
 export function HoldError({ error }) {
   return (
-    <p role="alert" className="mt-4 font-medium text-red-700">
+    <p role="alert" className="mt-4 font-medium text-danger">
       {toMessage(error)}{' '}
       {error.code === 'HOLD_ON_OTHER_TRAIN' && (
         <Link to="/bookings" className="underline">

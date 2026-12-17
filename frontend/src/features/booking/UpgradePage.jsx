@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
+import Button from '../../components/Button';
 import LoadState from '../../components/LoadState';
+import Notice from '../../components/Notice';
 import SubmitForm from '../../components/SubmitForm';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useReturn } from '../../hooks/useReturn';
 import { useSubmit } from '../../hooks/useSubmit';
@@ -40,13 +43,10 @@ const NOTES = {
 
 function Panel({ title, children }) {
   return (
-    <section
-      role="status"
-      className="mt-6 rounded-lg border-2 border-emerald-800 bg-emerald-50 p-4"
-    >
+    <Notice tone="success" role="status">
       <h2 className="text-lg font-bold">{title}</h2>
       {children}
-    </section>
+    </Notice>
   );
 }
 
@@ -113,12 +113,9 @@ function Content({ offer, names, isBack, onChange }) {
         <p className="mt-1">
           Your ticket has changed. The PNR is the same as before.
         </p>
-        <Link
-          to={`/bookings/${bookingId}/ticket`}
-          className="mt-3 inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-6 py-2 font-medium text-white hover:bg-emerald-900"
-        >
+        <Button to={`/bookings/${bookingId}/ticket`} className="mt-3">
           View ticket
-        </Link>
+        </Button>
       </Panel>
     );
   }
@@ -201,12 +198,9 @@ export default function UpgradePage() {
         // Refunds never change their order.
         <RefundNotice key={index} {...refund} />
       ))}
-      <Link
-        to="/bookings"
-        className="mt-6 inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
+      <TextLink to="/bookings" className="mt-4">
         My bookings
-      </Link>
+      </TextLink>
     </>
   );
 }

@@ -74,7 +74,7 @@ function PaymentForm({ payment, reload }) {
         <dd className="wrap-anywhere">{tranId}</dd>
       </dl>
       {error && (
-        <p role="alert" className="mt-4 font-medium text-red-700">
+        <p role="alert" className="mt-4 font-medium text-danger">
           {toMessage(error)}
         </p>
       )}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
+import Button from '../../components/Button';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
 import { addDays, formatDay, getSaleDays, isOnSale } from '../../lib/dates';
@@ -17,31 +18,40 @@ function DayButton({ day, children }) {
   const area = useSalesArea();
 
   return (
-    <button
+    <Button
+      look="quiet"
       disabled={!isOnSale(day.date)}
       onClick={() => navigate(toSearchUrl(day, area))}
-      className="cursor-pointer rounded-md border border-emerald-800 bg-white px-3 py-1 text-emerald-800 disabled:cursor-not-allowed disabled:border-slate-400 disabled:text-slate-500"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
-function ChangeSearch({ search, info }) {
+/** Another day with one click, or another search in the form below. */
+function SearchTools({ search, info }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="mt-4">
-      <button
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        className="cursor-pointer font-medium text-emerald-800 underline"
-      >
-        Change search
-      </button>
+    <>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <DayButton day={{ ...search, date: addDays(search.date, -1) }}>
+          Previous day
+        </DayButton>
+        <DayButton day={{ ...search, date: addDays(search.date, 1) }}>
+          Next day
+        </DayButton>
+        <Button
+          look="quiet"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          Change search
+        </Button>
+      </div>
       {/* WHY not only hidden: the form loads its classes, also when nobody sees it. */}
       {isOpen && <SearchForm info={info} initial={search} />}
-    </div>
+    </>
   );
 }
 
@@ -103,7 +113,7 @@ export default function SearchPage() {
     return (
       <>
         <PageHeading>Find a train</PageHeading>
-        <p role="alert" className="mt-2">
+        <p role="alert" className="mt-2 font-medium text-danger">
           This search is not complete, or its day is not on sale. Please search
           again.
         </p>
@@ -121,19 +131,11 @@ export default function SearchPage() {
       <p className="mt-2">
         {formatDay(search.date)}, {coachClass.displayName}
       </p>
-      <div className="mt-4 flex gap-2">
-        <DayButton day={{ ...search, date: addDays(search.date, -1) }}>
-          Previous day
-        </DayButton>
-        <DayButton day={{ ...search, date: addDays(search.date, 1) }}>
-          Next day
-        </DayButton>
-      </div>
+      {/* The key closes the form after every new search. */}
+      <SearchTools key={params.toString()} info={info} search={search} />
       <p className="mt-2 text-sm text-slate-600">
         Tickets are on sale from {formatDay(first)} to {formatDay(last)}.
       </p>
-      {/* The key closes the form after every new search. */}
-      <ChangeSearch key={params.toString()} info={info} search={search} />
       <Results search={search} info={info} />
     </>
   );

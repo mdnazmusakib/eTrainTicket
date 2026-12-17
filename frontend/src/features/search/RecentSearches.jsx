@@ -17,7 +17,7 @@ function SearchList({ searches, info }) {
   return (
     <section className="mt-8">
       <h2 className="text-lg font-bold">Your last searches</h2>
-      <ul>
+      <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-line bg-white">
         {searches.map((search) => {
           // The day of an old search may be over. Then it opens with today.
           const date = isOnSale(search.date)
@@ -25,10 +25,10 @@ function SearchList({ searches, info }) {
             : getSaleDays().first;
 
           return (
-            <li key={`${search.from}-${search.to}`} className="mt-2">
+            <li key={`${search.from}-${search.to}`}>
               <Link
                 to={toSearchUrl({ ...search, date })}
-                className="text-emerald-800 underline"
+                className="flex min-h-11 items-center px-4 py-2 text-brand underline hover:bg-emerald-50 sm:px-6"
               >
                 {nameOf(search.from)} to {nameOf(search.to)}, {formatDay(date)},{' '}
                 {classNameOf(search.class)}
