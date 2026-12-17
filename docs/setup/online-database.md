@@ -110,7 +110,9 @@ It makes the second database user, all tables, stations, trains, the admin, and 
 npm run online:check
 ```
 
-It tries to delete tables, to connect without encryption, and to read data with the public key. Every line must start with `OK`. One `WRONG` means that a door is open: send me this line.
+It tries to delete tables, to connect without encryption, and to read data with the public key. Every line must start with `OK` or `LOOK`. One `WRONG` means that a door is open: send me this line.
+
+A line with `LOOK` means: no data came out, but the command cannot prove that the Data API is switched off. Supabase gives the error `503 PGRST002` there, and this error can also come from a Data API that is on and has a problem. So look yourself: **Integrations**, **Data API**, **Overview**: "Enable Data API" must be off. Even if it is on, its users have no right to read our tables.
 
 ## Step 7: Make a backup, and try it
 
@@ -158,9 +160,11 @@ This starts the backend on your PC, but with the online database. Stop your norm
 
 It is slower than on your PC, because every question travels to Singapore and back.
 
-## Step 10: Look at Upstash
+## Step 10: Upstash in the same region
 
-On <https://console.upstash.com>, open your database and look at the **Region**. Singapore is best, because the server will be there too. Tell me the region. You do not have to change anything now.
+Redis should be in the same region as the server and the database: **Singapore**. On <https://console.upstash.com>, open your database and look at the **Region**. Nothing can change it later. In another region, make a new free database in Singapore, and put its address into `backend/.env` (`REDIS_URL`). Nothing important is lost: Redis only has things that the app can make again. Then run `npm run test:redis`.
+
+Our database was in Mumbai first. Sakib moved it to Singapore on 2026-12-17.
 
 ## If something goes wrong
 

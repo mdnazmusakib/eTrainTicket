@@ -3,6 +3,7 @@ const { PrismaClient } = require('@prisma/client');
 
 const { isOnPc } = require('../../src/lib/databaseConnection');
 const { createPrismaClient } = require('../../src/lib/prisma');
+const { judgeDataApi, toShortText } = require('./answers');
 const { findApiUsers } = require('./roles');
 const { readOnlineSettings, runCommand } = require('./settings');
 
@@ -83,7 +84,7 @@ async function findRefusal(databaseUrl, ssl) {
     await prisma.$queryRaw`SELECT 1`;
     return null;
   } catch (error) {
-    return error.message.trim().split('\n').at(-1);
+    return toShortText(error.message);
   } finally {
     await prisma.$disconnect();
   }
@@ -94,8 +95,9 @@ async function checkEncryption(appUrl, report) {
   // The connection with the certificate has worked already, in checkRights().
   const withoutEncryption = await findRefusal(appUrl, false);
   report(
-    `a connection without encryption is refused (${withoutEncryption})`,
+    'a connection without encryption is refused',
     withoutEncryption !== null,
+    withoutEncryption,
   );
   // WHY: without our certificate file, this computer must not trust the server.
   // If it does, nobody looks at the certificate.
@@ -103,8 +105,9 @@ async function checkEncryption(appUrl, report) {
     rejectUnauthorized: true,
   });
   report(
-    `a server without the right certificate is refused (${withoutCertificate})`,
+    'a server without the right certificate is refused',
     /certificate/i.test(withoutCertificate ?? ''),
+    withoutCertificate,
   );
 }
 
@@ -121,21 +124,29 @@ async function checkDataApi(prisma, { apiUrl, publicKey }, report) {
   }).catch(() => {
     throw new Error('The address in ONLINE_API_URL did not answer.');
   });
-  const text = (await answer.text()).slice(0, 150);
-  report(
-    `the Data API gives no data (answer ${answer.status}: ${text})`,
-    // A wrong key is refused too, but that proves nothing.
-    !answer.ok && !/invalid api key/i.test(text),
-  );
+  const text = await answer.text();
+  const result = judgeDataApi(answer.status, text);
+  const reason = `${answer.status} ${toShortText(text)}`;
+  if (result !== 'unclear') {
+    report('the Data API gives no data', result === 'closed', reason);
+    return;
+  }
+  console.log(`LOOK   the Data API gives no data now, but is it switched off?
+       Answer: ${reason}
+       Open Supabase > Integrations > Data API > Overview. "Enable Data API" must be off.
+       If the answer is about the API key, look at ONLINE_PUBLIC_KEY.`);
 }
 
 /** Attacks our own online database. Every attack must fail. */
 async function main() {
   const { appUrl, apiUrl, publicKey } = readOnlineSettings();
   let failures = 0;
-  const report = (text, isGood) => {
+  const report = (text, isGood, reason) => {
     failures += isGood ? 0 : 1;
     console.log(`${isGood ? 'OK    ' : 'WRONG '} ${text}`);
+    if (reason) {
+      console.log(`       Answer: ${reason}`);
+    }
   };
   const prisma = createPrismaClient(appUrl);
 
@@ -159,7 +170,7 @@ async function main() {
   if (failures > 0) {
     throw new Error(`${failures} checks are wrong.`);
   }
-  console.log('\nDONE. Everything is as it should be.');
+  console.log('\nDONE. No attack worked. If a line starts with LOOK, read it.');
 }
 
 runCommand(main);

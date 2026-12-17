@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const { judgeDataApi, toShortText } = require('../../prisma/online/answers');
 const {
   chooseBackups,
   chooseOldBackups,
@@ -79,6 +80,34 @@ describe('the settings of the online database', () => {
     expect(show.mock.calls.join()).not.toContain('owner-pass');
     process.exitCode = exitCode;
     show.mockRestore();
+  });
+});
+
+describe('the answers in the check command', () => {
+  it.each([
+    [200, '[{"email":"a@example.com"}]', 'open'],
+    // An empty list still means that the door is open.
+    [200, '[]', 'open'],
+    [
+      401,
+      '{"code":"42501","message":"permission denied for table User"}',
+      'closed',
+    ],
+    [404, '{"code":"PGRST205"}', 'closed'],
+    [401, '{"message":"Invalid API key"}', 'unclear'],
+    [503, '{"code":"PGRST002"}', 'unclear'],
+    [500, '', 'unclear'],
+  ])('a Data API answer %i %s is "%s"', (status, text, result) => {
+    expect(judgeDataApi(status, text)).toBe(result);
+  });
+
+  it('are one short line with only the reason', () => {
+    expect(
+      toShortText(
+        'Invalid call:\r\n\nRaw query failed. Code: `N/A`. Message: `SSL is\r\nrequired`',
+      ),
+    ).toBe('SSL is required');
+    expect(toShortText('x'.repeat(500))).toHaveLength(90);
   });
 });
 

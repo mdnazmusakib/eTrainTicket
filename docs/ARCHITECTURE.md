@@ -21,7 +21,7 @@ eTrainTicket is **two apps and four outside services**:
 | Frontend | React (Vite), JavaScript, Tailwind, React Router | Vercel | Screens: search, seat map, checkout, tickets, staff portals |
 | Backend API | Node.js (CommonJS), Express, Prisma, Zod, JWT, bcrypt | Render | All business rules, all data access, jobs, real-time pushes |
 | Database | PostgreSQL | Supabase | The **truth**: users, trips, bookings, seat reservations |
-| Cache / limits / locks | Redis | Upstash (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
+| Cache / limits / locks | Redis | Upstash in Singapore (development, demo), container (CI) | Speed only: cache, rate limits, a first-gate lock. Never the truth (BR-31) |
 | Payment | SSLCommerz and shurjoPay, both **sandbox** | external | Card / mobile payment page |
 | Email | Saved in `EmailLog` and shown on `/email`. No real email is sent (BR-28). Nodemailer + Ethereal only on a PC, optional | in the app | Confirmation and feedback emails |
 
@@ -255,7 +255,7 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 
 **Until P9: local PostgreSQL 16** (Sakib's decision, 2026-12-14: learn both). Two databases, `etrain_dev` and `etrain_test`, owned by the user `etrain_app`. `DATABASE_URL` and `DATABASE_URL_TEST` in `backend/.env` hold their addresses. No pooler, so no `DIRECT_URL` yet.
 
-**Online (P9 part 3): Supabase, PostgreSQL 17, Singapore.** Until Sakib has made the project, this is built and tested only on a test server.
+**Online (P9 part 3): Supabase, PostgreSQL 17, Singapore.** The project exists since 2026-12-17.
 
 - **One address, the "Session pooler" on port 5432.** The direct address of the free plan works only with IPv6, which many networks do not have. The "transaction mode" (port 6543) is for servers that start and stop all the time; ours runs all the time (AD-108).
 - **Two users (DB2).** `postgres` makes the tables and the backups. The app uses `etrain_app`, which can only read and write rows. `prisma/online/roles.js` makes it.

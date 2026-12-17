@@ -55,13 +55,16 @@ On your PC, only your PC can reach PostgreSQL. Online, everybody can knock at th
 | `settings.js` | 72 | `readOnlineSettings` reads `backend/.env.online`. An own file, so `npm run db:migrate` can never touch the online database |
 | `settings.js` | 102 | `runCommand` hides passwords in error messages |
 | `setup.js` | 55 | users, migrations, rights, then the first data **as the app user**. If a right is missing, we see it here, and not later on the website |
-| `check.js` | 31 | `attempt` tries something forbidden in a transaction and always takes it back |
-| `check.js` | 93 | `checkEncryption`: without encryption, and without our certificate |
-| `check.js` | 112 | `checkDataApi`: with the public key |
+| `check.js` | 32 | `attempt` tries something forbidden in a transaction and always takes it back |
+| `check.js` | 94 | `checkEncryption`: without encryption, and without our certificate |
+| `check.js` | 115 | `checkDataApi`: with the public key |
+| `answers.js` | 27 | `judgeDataApi`: is this door closed, open, or is it unclear? |
 | `backup.js` | 25 | the backup |
 | `restoreTest.js` | 48 | makes a new server, restores, counts, deletes the server |
 
 **A good attack test must know why it failed.** `attempt` accepts only the error `42501` ("no right"). A wrong table name would also be an error, and a lazy test would say "refused, good!".
+
+**"No data" is not the same as "closed".** The first real check got the answer `503 PGRST002` from the Data API, and my command said `OK`. That was too easy: a 5xx error can be gone tomorrow. Now only a clear "no" (401, 403, 404, 406) counts as `OK`, and everything else says `LOOK`.
 
 ## 5. The backup: beginner and industrial
 
@@ -102,9 +105,9 @@ The PC writes `etrain:cache:...`, the website `etrain-online:cache:...`. Without
 
 **5 planted bugs, all found:** certificate not checked, encryption switched off by the address, the wrong backups deleted, the limit in Redis again, and too many rights for the app user.
 
-## 9. Not proven yet
+## 9. The result with the real Supabase (2026-12-17)
 
-Everything with the real Supabase: its certificate, its pooler, the Data API, and a backup with version 17. That is what `npm run online:check`, `online:backup` and `online:restore-test` are for.
+Sakib ran all commands: no attack worked, the Data API is off, the backup (258 KB) was restored with 122 trains and 1,300 trips, and the server started with the online database. Windows makes a backup every day at 20:00. Still open for part 4: the real server on Render with this database.
 
 ## 10. Packages
 
