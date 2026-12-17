@@ -69,6 +69,12 @@ const paymentSchema = z.strictObject({
   ),
 });
 
+/**
+ * The number of a payment, in the addresses without a login. An unknown one gets
+ * its answer later: 404, or "My bookings".
+ */
+const paymentNumberSchema = z.object({ tranId: text().max(100) });
+
 const testPaymentSchema = z.strictObject({
   action: z.enum(Object.keys(RESULTS), 'is not a button of this page'),
 });
@@ -92,6 +98,7 @@ module.exports = {
   idempotencyKeySchema,
   pastSchema,
   paymentSchema,
+  paymentNumberSchema,
   seatChoice,
   seatMapSchema,
   standingChoice,

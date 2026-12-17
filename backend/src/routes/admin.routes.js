@@ -1,7 +1,6 @@
 const express = require('express');
 
 const { createAdminController } = require('../controllers/admin.controller');
-const { createAuth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
 const {
@@ -16,14 +15,14 @@ const { createStaffTripRoutes } = require('./staffTrip.routes');
  * The admin API. The /api/admin prefix is added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/admin.service').createAdminService>} services.adminService
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/tripCancellation.service').createTripCancellationService>} services.tripCancellationService
  * @returns {import('express').Router}
  */
 function createAdminRoutes({
-  authService,
+  auth,
   adminService,
   feedbackService,
   tripCancellationService,
@@ -33,7 +32,7 @@ function createAdminRoutes({
 
   // WHY here and not on each route: a new admin route is then protected, even
   // when someone forgets to think about it.
-  router.use(createAuth(authService), requireRole('ADMIN'));
+  router.use(auth, requireRole('ADMIN'));
 
   router.get('/users', validate(searchSchema, 'query'), controller.findUser);
   router.patch(

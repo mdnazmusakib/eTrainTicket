@@ -2,7 +2,7 @@
 
 Date: 2026-12-17. Branch: `feature/load-and-security-tests`. Requirements: R16.5, R2.6. Rules: BR-33.
 
-**Result:** the load test passes, and no seat was sold twice. The security test found **no serious problem and 2 medium ones. Both are fixed and have tests.** 8 small points are listed below, and Sakib decides about them.
+**Result:** the load test passes, and no seat was sold twice. The security test found **no serious problem and 2 medium ones. Both are fixed and have tests.** There are 8 small points. Sakib chose to fix 2 of them now (2026-12-17), and both are fixed too.
 
 ## 1. Load test
 
@@ -62,18 +62,35 @@ Now they stay open for 5 minutes (`backend/src/lib/prisma.js`). The first group 
 | S1 | The page of the TTE shows only running trains (your rule). But the API also answered for every other train, also one in 6 days: name of the passenger, seat, and the last 4 digits of NID and phone | every TTE | The server checks it itself (`tte.service.js`, `findRunningTrip`). Answer: 409 | `upgrade.test.js` |
 | S2 | The server made a list of all days before it checked "at most 30 days". With 10,000 years, the whole server stopped for **5 seconds, for everybody** | every organizer | It calculates the number of days without a list (`extraCoaches.js`, `countDates`) | `allRoutes.test.js` |
 
-### Small points: Sakib decides
+### Small points (Sakib, 2026-12-17: fix 1 and 4, keep the others)
 
 | | Point | My idea |
 |---|---|---|
-| 1 | A broken address (`/api/tickets/%`), an unknown text format, or an invisible sign in the reason of a cancellation gets "500, our mistake" and not "400, your mistake". Nothing breaks, but the log fills | Fix, about 10 lines |
+| 1 | A broken address (`/api/tickets/%`), an unknown text format, or an invisible sign in the reason of a cancellation gets "500, our mistake" and not "400, your mistake". Nothing breaks, but the log fills | **Fixed.** The new tests found one more place: the payment address, which needs no login |
 | 2 | 10 wrong passwords close the login of a phone number for 15 minutes. So a stranger can lock somebody out for a short time | Keep. Without it, guessing is easier |
 | 3 | The registration says that a phone, email or NID "is already registered" | Keep. The user needs to know it, and only 30 tries an hour are possible |
-| 4 | Some addresses for logged-in users have no limit, for example "change my name" | Fix: one general limit for each user |
+| 4 | Some addresses for logged-in users have no limit, for example "change my name" | **Fixed:** 300 requests in a minute for each user, all pages together |
 | 5 | After a logout, an open seat page still gets "a seat has changed" and the number of viewers. It never gets personal data | Keep |
 | 6 | 18 "moderate" warnings in Jest, our test tool. It does not run online | Wait for the next version of Jest |
 | 7 | Nothing saves who gave somebody a staff role, and when | Good for a real company. It needs a new table |
 | 8 | Vercel must send security headers for the website, so that no other website can put our page into a frame | Needed, in P9 part 4 |
+
+After these fixes, the load test passed again: search 15 ms, own seats 767 ms, same seat 157 ms (all p95), and no seat was sold twice.
+
+### One-time codes (question of Sakib, 2026-12-17)
+
+There are 4 kinds: for a new account, a new email, a new phone number, and for cancelling a ticket. All use the same code (`oneTimeCode.service.js`).
+
+| Question | Answer |
+|---|---|
+| How long is it? | 6 digits, so 1,000,000 possibilities |
+| How long does it work? | 10 minutes, and only once |
+| Wrong tries | 5 for each code. After that, the right code is refused too, and the user needs a new one. The account is not locked |
+| New codes | 3 in 10 minutes for one user, all kinds together. Also 5 in an hour to one email address, from all accounts together |
+| After a restart | Wrong tries are in PostgreSQL, so they always stay. The number of new codes is in Redis and stays too. Only while Redis is down, the memory of the server counts, and a restart forgets it |
+| Can somebody guess it? | At most 15 tries in 10 minutes, and only with the login of this user. That is about 0.2% in a whole day |
+
+No weak point that needs a fix now. Before **real** SMS are sent, one phone number also needs a limit (idea: 5 in an hour, like an email address). Otherwise, somebody with many accounts could send many SMS to a stranger.
 
 ## 3. Planted bugs
 
@@ -86,6 +103,11 @@ Now they stay open for 5 minutes (`backend/src/lib/prisma.js`). The first group 
 | No protection against selling a seat twice | load test: 120 winners and not 4 |
 | Every hold is 1.5 seconds slower | load test: p95 2.27 seconds |
 
-**6 of 6 found.**
+| The limit for one user counts all users together | `allRoutes.test.js` |
+| A broken address gets 500 again | `allRoutes.test.js` |
+| The rule for the invisible sign is gone | `allRoutes.test.js` |
+| A code can be tried without end | `verification.test.js` |
+
+**10 of 10 found.**
 
 This test was made by the same assistant that wrote the code. Before real money, an independent person must test it.

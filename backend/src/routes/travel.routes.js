@@ -2,7 +2,6 @@ const express = require('express');
 
 const { RATE_LIMITS } = require('../config/business');
 const { createTravelController } = require('../controllers/travel.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
 const {
@@ -21,7 +20,7 @@ const {
  * added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/seatMap.service').createSeatMapService>} services.seatMapService
  * @param {ReturnType<import('../services/trainInfo.service').createTrainInfoService>} services.trainInfoService
  * @param {ReturnType<import('../services/tripSearch.service').createTripSearchService>} services.tripSearchService
@@ -29,7 +28,7 @@ const {
  * @returns {import('express').Router}
  */
 function createTravelRoutes({
-  authService,
+  auth,
   seatMapService,
   trainInfoService,
   tripSearchService,
@@ -42,7 +41,6 @@ function createTravelRoutes({
     tripSearchService,
   });
   const rateLimit = createRateLimit(rateLimiter);
-  const auth = createAuth(authService);
 
   router.get('/stations', controller.listStations);
   router.get('/coach-classes', controller.listCoachClasses);

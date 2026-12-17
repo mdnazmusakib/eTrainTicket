@@ -1,6 +1,8 @@
 const express = require('express');
 const request = require('supertest');
 
+const { createMemoryWindowStore } = require('../../src/lib/memoryWindowStore');
+const { createRateLimiter } = require('../../src/lib/rateLimiter');
 const { createAuth } = require('../../src/middleware/auth');
 const { errorHandler } = require('../../src/middleware/errorHandler');
 const { requireRole } = require('../../src/middleware/requireRole');
@@ -35,7 +37,14 @@ describe('a staff route (R1.7)', () => {
     app = express();
     app.get(
       '/staff',
-      createAuth(authService),
+      createAuth(
+        authService,
+        createRateLimiter({
+          store: createMemoryWindowStore(),
+          fallbackStore: createMemoryWindowStore(),
+          now: () => new Date(),
+        }),
+      ),
       requireRole('COUNTER_STAFF', 'TTE'),
       (req, res) => res.json({ opened: true }),
     );

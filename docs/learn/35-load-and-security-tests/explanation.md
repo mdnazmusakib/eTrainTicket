@@ -1,6 +1,6 @@
 # Task 35: load test and security test (P9 part 2)
 
-Date: 2026-12-17. Requirements: R16.5, R2.6. Results: [P9-load-and-security-report.md](../../qa/P9-load-and-security-report.md). Decisions: AD-103 to AD-105.
+Date: 2026-12-17. Requirements: R16.5, R2.6. Results: [P9-load-and-security-report.md](../../qa/P9-load-and-security-report.md). Decisions: AD-103 to AD-107.
 
 There is no beginner version here: tests get one version, and the three fixes are only a few lines.
 
@@ -61,13 +61,15 @@ It has a list of every address, and who may use it. Then it attacks:
 
 | Line | Attack |
 |---|---|
-| 197 | all private addresses without a login |
-| 207 | false tokens: no signature, another secret, too old, another user inside |
-| 232 | every staff page with every wrong role |
-| 244 | the ticket of somebody else (**IDOR**). It also looks into the database: did something change? |
-| 283 | strange numbers in the address |
-| 293 | strange content |
-| 313 | the period of 10,000 years |
+| 201 | all private addresses without a login |
+| 211 | false tokens: no signature, another secret, too old, another user inside |
+| 236 | every staff page with every wrong role |
+| 248 | the ticket of somebody else (**IDOR**). It also looks into the database: did something change? |
+| 317, 328 | strange signs in the address |
+| 346 | one wrong field, when all others are right |
+| 472 | strange content |
+| 492, 515 | more than 300 requests of one user |
+| 528 | the period of 10,000 years |
 
 **When you add a new address, add it to this list.**
 
@@ -89,7 +91,25 @@ countDates(firstDate, lastDate) <= maxDays; // one subtraction
 
 Node does one thing at a time. While it made the list, nobody got an answer.
 
-## 7. Try it
+## 7. Two small fixes (2026-12-17)
+
+**400 or 500?** An answer that starts with 4 says "your mistake", with 5 "our mistake". A 500 fills our log, and then we do not see the real bugs.
+
+| File | What it does |
+|---|---|
+| `errorHandler.js`, line 29 | Express marks its own errors with "expose". These are always mistakes of the sender. A broken address (`%`) is a `URIError` |
+| `fields.js`, line 17 | PostgreSQL cannot save the invisible sign `\0`. The rule is in `text()`, which all text fields use, so no field can forget it |
+| `payment.routes.js` | The number of a payment is checked too |
+
+An unknown text format gets 415. It also means "your mistake", but it says more exactly what is wrong.
+
+**One limit for each user.** `auth.js`, line 24: after the check of the login, it counts the request. Every private page uses this check, so a new page cannot forget the limit. Before, each route file made its own check. Now `app.js` (line 69) makes one and gives it to all.
+
+Example: request 301 in one minute gets 429 and "Please wait". Another user in the same house can go on, because we count the user and not the internet address.
+
+Why 300? A very busy seat page asks about 70 times in a minute.
+
+## 8. Try it
 
 Stop other tests first, then in `backend/`:
 

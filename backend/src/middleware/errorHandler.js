@@ -16,6 +16,28 @@ const BODY_ERRORS = {
 };
 
 /**
+ * Any other request that Express cannot read, for example "/api/tickets/%", or
+ * an unknown text format. It is the mistake of the sender, so never 500.
+ *
+ * WHY not every error with a "status": an error of another server, for example of
+ * a payment company, can have one too. That is not the mistake of our visitor.
+ * Express marks its own ones with "expose", except the broken address.
+ *
+ * @param {Error & { status?: number, expose?: boolean }} error
+ * @returns {AppError | undefined}
+ */
+function toBadRequest(error) {
+  const isFromExpress = error.expose === true || error instanceof URIError;
+  if (isFromExpress && error.status >= 400 && error.status < 500) {
+    return new AppError(
+      error.status,
+      'BAD_REQUEST',
+      'The server cannot read this request.',
+    );
+  }
+}
+
+/**
  * Turns every error into the same JSON shape. It must be the last app.use().
  *
  * WHY four parameters, although next is not used: this is how Express
@@ -26,7 +48,9 @@ const BODY_ERRORS = {
 // eslint-disable-next-line no-unused-vars
 function errorHandler(error, req, res, next) {
   const knownError =
-    error instanceof AppError ? error : BODY_ERRORS[error.type];
+    error instanceof AppError
+      ? error
+      : (BODY_ERRORS[error.type] ?? toBadRequest(error));
 
   if (knownError) {
     const { status, code, message, details, retryAfterSeconds } = knownError;

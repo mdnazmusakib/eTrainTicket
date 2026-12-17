@@ -672,6 +672,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-103 | Unused database connections stay open for 5 minutes, not 10 seconds (`lib/prisma.js`). The load test showed why: after a quiet time, 30 people together waited 1.4 seconds, because all connections were opened again. Alternative: keep them open for ever; but then a database company that closes quiet connections causes errors. The pool has still at most 10 (2026-12-17) | 7, 12 |
 | AD-104 | The load test starts the real app itself, on port 3300, with the test database and all 122 trains. The limits stay on: k6 sends the secret of Vercel (AD-96), so every test user has an own address. Redis is replaced by memory. Alternative: test the running server of Sakib; but that would fill the development database (2026-12-17) | 12 |
 | AD-105 | `allRoutes.test.js` has a list of every address of the API, and tries each one as a guest, with every wrong role, with the booking of somebody else, and with strange input. Alternative: only tests for each page; but then a new address can be forgotten (2026-12-17) | 12, 14 |
+| AD-106 | `app.js` makes one login check and gives it to all routes. It also counts all requests of the user (300 in a minute, Redis, or memory while Redis is down). Alternative: a limit on each route; but then a new route can forget it. The price: one more question to Redis for every private request (2026-12-17) | 12, 14 |
+| AD-107 | The error handler answers 4xx for all errors that Express marks as a mistake of the sender, and `text()` refuses the sign that PostgreSQL cannot save. Alternative: a check in each route (2026-12-17) | 12 |
 
 ## 18. Open points
 

@@ -140,8 +140,7 @@ describe('every address of the API (R1.7, R15.2)', () => {
   };
   const as = (role) => bearer(users[role].id, NOON);
 
-  beforeAll(async () => {
-    prisma = createTestClient();
+  async function prepare() {
     await prepareTrips(prisma);
     users = {};
     for (const [index, role] of [...ROLES, 'OWNER'].entries()) {
@@ -153,6 +152,11 @@ describe('every address of the API (R1.7, R15.2)', () => {
         role: role === 'OWNER' ? 'USER' : role,
       });
     }
+  }
+
+  beforeAll(async () => {
+    prisma = createTestClient();
+    await prepare();
   });
 
   beforeEach(async () => {
@@ -260,7 +264,37 @@ describe('every address of the API (R1.7, R15.2)', () => {
   });
 
   describe('strange input never breaks the server', () => {
-    const BAD_IDS = ['0', '-1', '1.5', '99999999999', "1'--", '%00', '[]'];
+    const BAD_IDS = [
+      '0',
+      '-1',
+      '1.5',
+      '99999999999',
+      "1'--",
+      '%00',
+      '%',
+      '%ff',
+      '[]',
+      'x'.repeat(5_000),
+    ];
+    const BAD_VALUES = [
+      null,
+      -1,
+      1.5,
+      1e308,
+      2 ** 31,
+      true,
+      '',
+      'bad \0 sign',
+      '\ud800',
+      'x'.repeat(50_000),
+      '0000-00-00',
+      '0001-01-01',
+      '9999-12-31',
+      '2026-02-30',
+      [],
+      [null],
+      {},
+    ];
     const DEEP = JSON.parse(`${'['.repeat(500)}${']'.repeat(500)}`);
     const BAD_BODIES = [
       null,
@@ -281,13 +315,158 @@ describe('every address of the API (R1.7, R15.2)', () => {
     ];
 
     it('in the address', async () => {
-      for (const route of PRIVATE.filter(([, path]) => path.includes(':'))) {
+      const routes = [...PUBLIC, ...PRIVATE];
+      for (const route of routes.filter(([, path]) => path.includes(':'))) {
         for (const bad of BAD_IDS) {
           const url = `/api${route[1].replace(/:\w+/g, bad)}`;
           const { status } = await send(route, as(getRole(route)), url);
           expect([url, status < 500]).toEqual([url, true]);
         }
       }
+    });
+
+    it('in the search part of the address', async () => {
+      const fields = ['date', 'from', 'to', 'train', 'after', 'phone', 'q'];
+      const valid = { date: TOMORROW, from: 'CGP', to: 'DAC' };
+      const routes = [...PUBLIC, ...PRIVATE];
+      for (const route of routes.filter(([method]) => method === 'GET')) {
+        for (const field of fields) {
+          ({ app } = createTestApp({ prisma, now: () => NOON }));
+          for (const bad of ['%00', '%', '%ff', '-1', '9999-12-31', '[]']) {
+            const others = new URLSearchParams({ ...valid, [field]: '' });
+            others.delete(field);
+            const url = `${toUrl(route[1])}?${others}&${field}=${bad}`;
+            const { status } = await send(route, as(getRole(route)), url);
+            expect([url, status < 500]).toEqual([url, true]);
+          }
+        }
+      }
+    });
+
+    it('in one field, when all others are right', async () => {
+      const seat = { coachId: ids.coachId, seatNumber: 2 };
+      const journey = { tripId: ids.tripId, from: 'CGP', to: 'DAC' };
+      const customer = {
+        name: 'Salma Khatun',
+        phone: '01711111111',
+        nid: '9876543210',
+      };
+      const password = 'river-boat-42';
+      const period = { firstDate: TOMORROW, lastDate: TOMORROW };
+      const bodies = {
+        '/auth/register': { ...customer, email: 'new@example.com', password },
+        '/auth/login': { phone: customer.phone, password },
+        '/auth/verify-email': { code: '123456' },
+        '/profile': { name: customer.name },
+        '/profile/email': {
+          email: 'new@example.com',
+          currentPassword: password,
+        },
+        '/profile/phone': { phone: customer.phone, currentPassword: password },
+        '/profile/password': {
+          currentPassword: password,
+          newPassword: password,
+        },
+        '/recent-searches': {
+          from: 'CGP',
+          to: 'DAC',
+          date: TOMORROW,
+          class: 'SHOVAN',
+        },
+        '/bookings': { ...journey, class: 'SHOVAN', seats: [seat] },
+        '/bookings/standing': journey,
+        '/bookings/:id/cancel': { code: '123456', refundPaisa: 0 },
+        '/bookings/:id/feedback': { stars: 5, review: 'Good' },
+        '/bookings/:id/upgrade': seat,
+        '/admin/users/:userId/role': { role: 'USER' },
+        '/admin/trips/:tripId/cancel': { reason: 'Flood' },
+        '/organizer/trips/:tripId/cancel': { reason: 'Flood' },
+        '/organizer/extra-coaches': {
+          trainNumber: 703,
+          class: 'SHOVAN',
+          coachCount: 1,
+          ...period,
+        },
+        '/organizer/holiday-trains': {
+          copyFrom: 703,
+          nameEn: 'Eid Special',
+          nameBn: 'ঈদ স্পেশাল',
+          startTime: '08:00',
+          stations: ['CGP', 'DAC'],
+          coaches: { SHOVAN: 1 },
+          ...period,
+        },
+        '/counter/sales': {
+          ...journey,
+          ...customer,
+          class: 'SHOVAN',
+          seats: [seat],
+        },
+        '/counter/tickets/cancel': {
+          pnr: ids.pnr,
+          nid: customer.nid,
+          refundPaisa: 0,
+        },
+        '/tte/trips/:tripId/tickets/find': { nid: customer.nid },
+        '/tte/trips/:tripId/upgrades': { bookingId: ids.id, ...seat },
+      };
+
+      for (const [path, body] of Object.entries(bodies)) {
+        const route = [...PUBLIC, ...PRIVATE].find(
+          ([method, one]) => one === path && method !== 'GET',
+        );
+        for (const field of Object.keys(body)) {
+          for (const [index, bad] of BAD_VALUES.entries()) {
+            if (index % 8 === 0) {
+              ({ app } = createTestApp({ prisma, now: () => NOON }));
+            }
+            const { status } = await send(
+              [...route.slice(0, 2), { ...body, [field]: bad }],
+              as(getRole(route)),
+            );
+            const attack = [path, field, String(bad).slice(0, 20)];
+            expect([...attack, status < 500]).toEqual([...attack, true]);
+          }
+        }
+      }
+      // Some of the values are allowed, so trips and coaches have changed.
+      await clearBookings(prisma);
+      await prepare();
+    });
+
+    it.each([
+      ['an unknown text format', 'application/json; charset=foo', null, 415],
+      ['an unknown packing', 'application/json', 'zzz', 415],
+      ['a broken packing', 'application/json', 'gzip', 400],
+    ])('%s is the mistake of the visitor', async (_, type, packing, status) => {
+      const call = request(app).post('/api/auth/login');
+      call.set('Content-Type', type);
+      if (packing) {
+        call.set('Content-Encoding', packing);
+      }
+      const answer = await call.send('{}');
+
+      expect(answer.status).toBe(status);
+      expect(answer.body.error.code).toBe('BAD_REQUEST');
+    });
+
+    it('a broken address gets 400, and a reason with an invisible sign too', async () => {
+      const address = await send(['GET'], as('OWNER'), '/api/tickets/%');
+      const reason = await send(
+        [
+          'POST',
+          '/admin/trips/:tripId/cancel',
+          { reason: 'because \0 of rain' },
+        ],
+        as('ADMIN'),
+      );
+
+      expect(address.status).toBe(400);
+      expect(address.body.error.code).toBe('BAD_REQUEST');
+      expect(reason.status).toBe(400);
+      expect(reason.body.error.details).toEqual({
+        reason: 'has a sign that is not allowed',
+      });
     });
 
     it('in the body', async () => {
@@ -309,6 +488,42 @@ describe('every address of the API (R1.7, R15.2)', () => {
       }
     });
   });
+
+  it('one user can send only 300 requests in a minute, all addresses together (R15.3)', async () => {
+    const answers = [];
+    for (let count = 0; count < 300; count += 1) {
+      answers.push((await send(['GET', '/auth/me'], as('USER'))).status);
+    }
+    expect(new Set(answers)).toEqual(new Set([200]));
+
+    // No private address is forgotten.
+    for (const route of [...LOGGED_IN, ...OWNER]) {
+      const { status } = await send(route, as('USER'));
+      expect([...route.slice(0, 2), status]).toEqual([
+        ...route.slice(0, 2),
+        429,
+      ]);
+    }
+    const { body, headers } = await send(['GET', '/bookings'], as('USER'));
+    expect(body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(Number(headers['retry-after'])).toBeGreaterThan(0);
+
+    // Other users on the same internet address can go on.
+    expect((await send(['GET', '/auth/me'], as('OWNER'))).status).toBe(200);
+  });
+
+  it.each(Object.keys(STAFF))(
+    'the limit for one user also counts on the pages of %s',
+    async (role) => {
+      for (let count = 0; count < 300; count += 1) {
+        await send(['GET', '/auth/me'], as(role));
+      }
+      for (const route of STAFF[role]) {
+        const { status } = await send(route, as(role));
+        expect([route[1], status]).toEqual([route[1], 429]);
+      }
+    },
+  );
 
   it('a period of 10,000 years does not stop the server', async () => {
     const period = { firstDate: '0001-01-01', lastDate: '9999-12-31' };

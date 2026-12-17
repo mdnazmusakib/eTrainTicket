@@ -443,3 +443,5 @@ Full explanation: [docs/learn/35-load-and-security-tests/explanation.md](learn/3
 - **The page is no protection:** what a page hides, anybody can still ask the API
 - **IDOR:** changing the number in the address to see the data of somebody else. Every query must also ask "is it yours?"
 - **OWASP Top 10:** the list of the most common security problems of websites
+- **4xx and 5xx:** 4xx = the visitor made a mistake, 5xx = we did. Strange input must never give 5xx
+- **Limit in one place:** the login check counts the requests of each user, so no page can forget it

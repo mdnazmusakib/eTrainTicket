@@ -3,7 +3,6 @@ const express = require('express');
 const {
   createProfileController,
 } = require('../controllers/profile.controller');
-const { createAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { codeSchema } = require('../validators/auth.validator');
 const {
@@ -21,15 +20,15 @@ const {
  * ask for the data of someone else.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/profile.service').createProfileService>} services.profileService
  * @returns {import('express').Router}
  */
-function createProfileRoutes({ authService, profileService }) {
+function createProfileRoutes({ auth, profileService }) {
   const router = express.Router();
   const controller = createProfileController({ profileService });
 
-  router.use(['/profile', '/sms', '/emails'], createAuth(authService));
+  router.use(['/profile', '/sms', '/emails'], auth);
 
   router.patch('/profile', validate(nameSchema), controller.changeName);
   router.post('/profile/email', validate(emailSchema), controller.requestEmail);

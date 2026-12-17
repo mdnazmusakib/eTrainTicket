@@ -2,7 +2,6 @@ const express = require('express');
 
 const { RATE_LIMITS } = require('../config/business');
 const { createAuthController } = require('../controllers/auth.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
 const {
@@ -15,15 +14,20 @@ const {
  * Maps URLs to controller functions. The /api/auth prefix is added in app.js.
  *
  * @param {object} services
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
  * @param {ReturnType<import('../services/verification.service').createVerificationService>} services.verificationService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
  * @returns {import('express').Router}
  */
-function createAuthRoutes({ authService, verificationService, rateLimiter }) {
+function createAuthRoutes({
+  auth,
+  authService,
+  verificationService,
+  rateLimiter,
+}) {
   const router = express.Router();
   const controller = createAuthController({ authService, verificationService });
-  const auth = createAuth(authService);
   const rateLimit = createRateLimit(rateLimiter);
 
   // WHY the limit comes first: the password check is slow on purpose, so too

@@ -5,11 +5,16 @@ const { z } = require('zod');
 // bcrypt reads only the first 72 bytes. One Bangla letter is 3 bytes.
 const MAX_PASSWORD_BYTES = 72;
 
+/** Every text that somebody can send. */
 const text = () =>
-  z.string({
-    error: ({ input }) =>
-      input === undefined ? 'is required' : 'must be text',
-  });
+  z
+    .string({
+      error: ({ input }) =>
+        input === undefined ? 'is required' : 'must be text',
+    })
+    // PostgreSQL cannot save this invisible sign. Without the rule, the answer
+    // would be 500. It is here, so no field can forget it.
+    .refine((value) => !value.includes('\0'), 'has a sign that is not allowed');
 
 const fitsInBcrypt = [
   (password) => Buffer.byteLength(password) <= MAX_PASSWORD_BYTES,

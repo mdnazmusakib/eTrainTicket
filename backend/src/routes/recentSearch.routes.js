@@ -3,7 +3,6 @@ const express = require('express');
 const {
   createRecentSearchController,
 } = require('../controllers/recentSearch.controller');
-const { createAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { recentSearchSchema } = require('../validators/travel.validator');
 
@@ -12,15 +11,15 @@ const { recentSearchSchema } = require('../validators/travel.validator');
  * added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/recentSearch.service').createRecentSearchService>} services.recentSearchService
  * @returns {import('express').Router}
  */
-function createRecentSearchRoutes({ authService, recentSearchService }) {
+function createRecentSearchRoutes({ auth, recentSearchService }) {
   const router = express.Router();
   const controller = createRecentSearchController(recentSearchService);
 
-  router.use(createAuth(authService));
+  router.use(auth);
 
   router.get('/', controller.list);
   router.post('/', validate(recentSearchSchema), controller.save);

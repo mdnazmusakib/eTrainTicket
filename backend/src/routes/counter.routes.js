@@ -4,7 +4,6 @@ const { RATE_LIMITS } = require('../config/business');
 const {
   createCounterController,
 } = require('../controllers/counter.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
@@ -26,7 +25,7 @@ const { tripSearchSchema } = require('../validators/travel.validator');
  * added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/counter.service').createCounterService>} services.counterService
  * @param {ReturnType<import('../services/counterRefund.service').createCounterRefundService>} services.counterRefundService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
@@ -34,13 +33,13 @@ const { tripSearchSchema } = require('../validators/travel.validator');
  * @param {ReturnType<import('../services/tripSearch.service').createTripSearchService>} services.tripSearchService
  * @returns {import('express').Router}
  */
-function createCounterRoutes({ authService, rateLimiter, ...services }) {
+function createCounterRoutes({ auth, rateLimiter, ...services }) {
   const router = express.Router();
   const controller = createCounterController(services);
   const rateLimit = createRateLimit(rateLimiter);
 
   // For every route of the counter, also for new ones.
-  router.use(createAuth(authService), requireRole('COUNTER_STAFF'));
+  router.use(auth, requireRole('COUNTER_STAFF'));
 
   router.get(
     '/trips',
