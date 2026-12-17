@@ -1,3 +1,5 @@
+const { randomUUID } = require('node:crypto');
+
 const { createPnr } = require('../../src/lib/pnr');
 const {
   seedReferenceData,
@@ -67,16 +69,37 @@ async function findCoaches(prisma, number, day, classCode) {
 }
 
 /**
- * Makes a booking paid, without a payment. Every paid booking needs a PNR.
+ * Makes a booking paid, without the payment page. Every paid booking needs a PNR
+ * and a payment, like in the real app: a cancellation pays this money back.
  *
  * @param {import('@prisma/client').PrismaClient} prisma
  * @param {number} id
  */
-function markAsPaid(prisma, id) {
-  return prisma.booking.update({
+async function markAsPaid(prisma, id) {
+  const booking = await prisma.booking.update({
     where: { id },
     data: { status: 'CONFIRMED', pnr: createPnr() },
+    include: { seats: true },
   });
+  const amountPaisa = booking.seats.reduce(
+    (sum, seat) => sum + seat.basePaisa + seat.serviceChargePaisa,
+    0,
+  );
+  await prisma.payment.create({
+    data: {
+      bookingId: id,
+      idempotencyKey: randomUUID(),
+      provider: 'TEST',
+      tranId: randomUUID(),
+      valId: randomUUID(),
+      amountPaisa,
+      status: 'PAID',
+      createdAt: booking.createdAt,
+      finishedAt: booking.createdAt,
+    },
+  });
+
+  return booking;
 }
 
 module.exports = {

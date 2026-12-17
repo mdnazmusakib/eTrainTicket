@@ -260,7 +260,10 @@ describe('every address of the API (R1.7, R15.2)', () => {
       }
     }
     expect(await read()).toEqual(before);
+    // The owner must not get a code or a message because of a stranger.
     expect(await prisma.smsLog.count()).toBe(0);
+    expect(await prisma.emailOutbox.count()).toBe(0);
+    expect(await prisma.otpCode.count()).toBe(0);
   });
 
   describe('strange input never breaks the server', () => {
@@ -429,7 +432,15 @@ describe('every address of the API (R1.7, R15.2)', () => {
           }
         }
       }
-      // Some of the values are allowed, so trips and coaches have changed.
+      // Some of the reasons are allowed, so the trip is cancelled. A cancelled
+      // trip must not keep a ticket.
+      expect(
+        await prisma.booking.count({
+          where: { status: 'CONFIRMED', trip: { cancelledAt: { not: null } } },
+        }),
+      ).toBe(0);
+
+      // The trips and coaches have changed, so make them new.
       await clearBookings(prisma);
       await prepare();
     });

@@ -65,11 +65,11 @@ It has a list of every address, and who may use it. Then it attacks:
 | 211 | false tokens: no signature, another secret, too old, another user inside |
 | 236 | every staff page with every wrong role |
 | 248 | the ticket of somebody else (**IDOR**). It also looks into the database: did something change? |
-| 317, 328 | strange signs in the address |
-| 346 | one wrong field, when all others are right |
-| 472 | strange content |
-| 492, 515 | more than 300 requests of one user |
-| 528 | the period of 10,000 years |
+| 320, 331 | strange signs in the address |
+| 349 | one wrong field, when all others are right |
+| 483 | strange content |
+| 503, 526 | more than 300 requests of one user |
+| 539 | the period of 10,000 years |
 
 **When you add a new address, add it to this list.**
 
@@ -108,6 +108,13 @@ An unknown text format gets 415. It also means "your mistake", but it says more 
 Example: request 301 in one minute gets 429 and "Please wait". Another user in the same house can go on, because we count the user and not the internet address.
 
 Why 300? A very busy seat page asks about 70 times in a minute.
+
+**Green on the PC, red on GitHub (2026-12-17).** Two mistakes in the test data, not in the app:
+
+1. `standing.test.js` left one SMS in the database. It belongs to a customer of the counter, who has no account, so it did not go away together with the users. GitHub ran the test files in another order than my PC, and the next file found this SMS. Now `clearBookings` deletes all SMS.
+2. `markAsPaid` made a ticket "paid" without a payment. So the cancellation of the trip found no money to pay back, and wrote an error. Now it also makes the payment.
+
+The lesson: a test must not depend on what another test has left behind.
 
 ## 8. Try it
 
