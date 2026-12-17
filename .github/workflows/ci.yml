@@ -29,10 +29,11 @@ jobs:
     # password is visible: it protects nothing real and disappears with the job.
     services:
       postgres:
+        # Version 17, like Supabase. The PC of the developer has 16, so we test both.
         # WHY not Docker Hub: GitHub's machines share their addresses, and Docker Hub
         # sometimes refuses them ("429 Too Many Requests"). Amazon has a copy of the
         # same official images.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: ci_user
           POSTGRES_PASSWORD: ci_only_password
@@ -101,6 +102,21 @@ jobs:
 
       - name: Create the trips
         run: npm run db:trips
+
+      # The real commands for the online database (DB2). The check tries to delete and
+      # change tables as the user of the app, and fails if one of these attacks works.
+      - name: Try the commands for the online database
+        run: |
+          npm run online:setup
+          npm run online:check
+        env:
+          ONLINE_DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+          ONLINE_APP_PASSWORD: ciOnlyPassword1234567890
+          ADMIN_NAME: CI Admin
+          ADMIN_EMAIL: ci-admin@example.com
+          ADMIN_PHONE: "01900000000"
+          ADMIN_NID: "1000000000"
+          ADMIN_PASSWORD: ci_only_password
 
       - name: Test with coverage
         run: npm test -- --coverage

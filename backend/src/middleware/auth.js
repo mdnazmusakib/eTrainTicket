@@ -8,10 +8,10 @@ const { RATE_LIMITS } = require('../config/business');
  * at once, not only when the 15-minute token ends.
  *
  * @param {ReturnType<import('../services/auth.service').createAuthService>} authService
- * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} rateLimiter
+ * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} requestLimiter
  * @returns {import('express').RequestHandler}
  */
-function createAuth(authService, rateLimiter) {
+function createAuth(authService, requestLimiter) {
   return async (req, res, next) => {
     const [, token] = /^Bearer (.+)$/.exec(req.headers.authorization) ?? [];
 
@@ -21,7 +21,7 @@ function createAuth(authService, rateLimiter) {
     req.user = await authService.identify(token);
     // WHY here: every page behind a login comes through this check, so a new one
     // cannot forget the limit (R15.1).
-    await rateLimiter.hit(RATE_LIMITS.USER, `user:${req.user.id}`);
+    await requestLimiter.hit(RATE_LIMITS.USER, `user:${req.user.id}`);
     next();
   };
 }

@@ -43,6 +43,7 @@ function createApp(
     paymentService,
     profileService,
     rateLimiter,
+    requestLimiter,
     recentSearchService,
     refundService,
     seatMapService,
@@ -66,7 +67,7 @@ function createApp(
   app.use(cookieParser());
 
   // One check for all pages behind a login. It also counts the requests of the user.
-  const auth = createAuth(authService, rateLimiter);
+  const auth = createAuth(authService, requestLimiter);
 
   // WHY one shared prefix: every backend URL starts with /api, so it can never
   // clash with a frontend page URL.

@@ -1,6 +1,8 @@
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('@prisma/client');
 
+const { toConnection } = require('./databaseConnection');
+
 /**
  * How long an unused connection stays open. WHY not the normal 10 seconds: after a
  * short quiet time, all connections were closed. When many people then came at once,
@@ -29,11 +31,7 @@ function createPrismaClient(databaseUrl) {
 
   return new PrismaClient({
     adapter: new PrismaPg({
-      connectionString: databaseUrl,
-      // WHY: Prisma sends times in UTC, but does not say so. PostgreSQL then uses
-      // the zone of its own settings. With Bangladesh time there, every saved time
-      // would be 6 hours wrong.
-      options: '-c timezone=UTC',
+      ...toConnection(databaseUrl),
       idleTimeoutMillis: IDLE_CONNECTION_MS,
     }),
   });
