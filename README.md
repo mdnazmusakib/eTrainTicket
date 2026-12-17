@@ -6,25 +6,54 @@ A train e-ticketing website for Bangladesh, built step by step as a full-stack l
 
 > **Educational simulation. This is not an official Bangladesh Railway service.** You cannot buy real tickets here. Use only fictional passenger data and sandbox payment details.
 
-## Status
+## Live website
 
-You can create an account, verify the email, log in, and change your profile. The admin can give roles. Everyone can read the timetables. With a login, you can search trains by route, date and class, and see fares and free seats. You can choose seats on a live seat map, hold them for 8 minutes, and pay with the sandbox of SSLCommerz or shurjoPay (no real money). The tickets come next: see the [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+**<https://etrain-demo.vercel.app>**
 
-|                      |                    |
-| -------------------- | ------------------ |
-| Live website and API | Coming in phase P9 |
-| Demo accounts        | Coming in phase P9 |
+The server is on a free plan. After a quiet time it sleeps, and then the first page can take about one minute.
+
+## What it can do
+
+| Who | What |
+| --- | ---- |
+| Everybody | Read the timetable, route and rating of 122 trains |
+| Passenger | Register, search by route, date and class, choose seats on a live seat map, hold them for 8 minutes, pay in a sandbox (no real money), get a ticket with a QR code, cancel it and get a refund, buy a standing ticket, rate a journey |
+| Counter staff | Sell tickets for cash, cancel them and pay money back |
+| TTE (ticket examiner) | See who sits where on a running train, check tickets, give an empty seat to a standing passenger (50 taka, simulated) |
+| Organizer | Add extra coaches and holiday trains, cancel a train |
+| Admin | Give roles, cancel a train, read the feedback |
+
+Two people can never get the same seat: the database itself refuses it.
+
+## Try it
+
+There is **no shared demo account**, because anybody could change its password. Your own account takes about one minute:
+
+1. Open [Create an account](https://etrain-demo.vercel.app/register).
+2. Fill in **invented** data. Never use a real NID or a password that you use somewhere else.
+
+   | Field | Example of the form |
+   | ----- | ------------------- |
+   | Mobile number | 11 digits, starts with 013 to 019 |
+   | NID number | any 10, 13 or 17 digits |
+   | Email | any invented address, for example `name@example.com` |
+
+3. The page shows your code in a pop-up. No email and no SMS is ever sent: you read them on the website, on the pages "Emails" and "SMS".
+4. Search a train, and choose a seat. To pay, use the practice card in the [guide for shurjoPay](docs/setup/payment-sandboxes.md#try-a-payment).
+
+The pages for the staff are not open on the live website, because a stranger could cancel trains there. On your own computer you can try all of them: see [Try the staff pages](#try-the-staff-pages).
 
 ## Tech stack
 
-|              | In use now                                                        | Planned                      |
-| ------------ | ----------------------------------------------------------------- | ---------------------------- |
-| Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt, node-cron, Socket.IO | Supabase (hosted PostgreSQL) |
-| Frontend     | React, Vite, Tailwind CSS, React Router                           |                              |
-| Tests        | Jest, Supertest, React Testing Library, Playwright, k6            | none                         |
-| Code quality | ESLint, Prettier, GitHub Actions                                  | Automatic deployment         |
+|              |                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt, node-cron, Socket.IO |
+| Frontend     | React, Vite, Tailwind CSS, React Router                                             |
+| Tests        | Jest, Supertest, React Testing Library, Playwright, k6                              |
+| Code quality | ESLint, Prettier, GitHub Actions                                                    |
+| Online       | Vercel (website), Render (API), Supabase (PostgreSQL), Upstash (Redis)              |
 
-Everything is written in JavaScript.
+Everything is written in JavaScript. A merge into `main` goes online automatically, after the checks on GitHub are green.
 
 ## Folders
 
@@ -35,7 +64,7 @@ Everything is written in JavaScript.
 | `e2e/`               | Browser tests that use the website and API together |
 | `data/`              | Station and train data                              |
 | `docs/`              | Requirements, rules, architecture, learning notes   |
-| `.github/workflows/` | Automatic checks (CI)                               |
+| `.github/workflows/` | Automatic checks (CI) and deployment (CD)           |
 
 ## Setup
 
@@ -98,7 +127,16 @@ cd frontend
 npm run dev
 ```
 
-Open <http://localhost:5173>. The page should show "Backend: online".
+Open <http://localhost:5173>. <http://localhost:5173/api/health> must answer `{"status":"ok"}`.
+
+### Try the staff pages
+
+1. Register one or more accounts with invented data.
+2. Log out, and log in as the admin: the number is `ADMIN_PHONE` and the password is `ADMIN_PASSWORD` in your `backend/.env`.
+3. Open <http://localhost:5173/admin>, find the account by its mobile number, and choose a new role: Counter staff, Organizer or TTE.
+4. Log in with that account. Its pages are `/counter`, `/organizer` and `/tte`.
+
+The TTE sees only trains that are running at this moment.
 
 ## Test
 
@@ -119,11 +157,22 @@ In `backend/`, `npm test` also needs the `etrain_test` database and **empties it
 
 The browser tests in `e2e/` start their own backend and frontend on the ports 3100 and 5174. They use the `etrain_test` database too, so do not run them together with the backend tests.
 
+On GitHub, every pull request runs all tests except the load test.
+
+## Known limitations
+
+- **SSLCommerz** is built and tested with a fake copy of its server. A payment with its real sandbox was not possible yet, because the sandbox did not answer. shurjoPay works.
+- **No real email or SMS.** The code therefore does not prove that an address or a number belongs to you.
+- **Refunds, cash and train positions are simulated.** A train "moves" by its timetable, not by GPS.
+- **The free server sleeps** after a quiet time.
+
 ## Documents
 
 - [Requirements and their status](docs/REQUIREMENTS_TRACE.md)
 - [Business rules](docs/BUSINESS_RULES.md)
 - [Architecture](docs/ARCHITECTURE.md) and [diagrams](docs/ARCHITECTURE_DIAGRAMS.md)
+- [Code map made with Graphify](docs/graph/README.md): how the files and functions are connected
+- [Deployment: setup guide](docs/setup/deployment.md)
 - [Payment sandboxes: setup guide](docs/setup/payment-sandboxes.md)
 - [Online database and backups: setup guide](docs/setup/online-database.md)
 - [PostgreSQL update on Windows](docs/setup/postgresql-update.md)

@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** APPROVED by Sakib, 2026-12-11. No code exists yet; each task still gets its own plan and approval (CLAUDE.md section 4).
+> **Status:** APPROVED by Sakib, 2026-12-11. Built and online since 2026-12-17. Compared with the code on 2026-12-17 (P9 part 5).
 > **Builds on (approved):** `docs/BUSINESS_RULES.md` (source of truth, BR-xx), `docs/REQUIREMENTS_TRACE.md` (R1 to R30), `docs/IMPLEMENTATION_ROADMAP.md` (P0 to P9), `CLAUDE.md` (stack, layers, git rules).
 > **Diagrams:** `docs/ARCHITECTURE_DIAGRAMS.md` (system, layers, hold and payment sequences, data model, booking states, CI/CD).
 > This file does **not** change any business rule. Where it needs a business answer, it says so in section 18.
@@ -61,28 +61,28 @@ eTrainTicket/
 │  ├─ src/
 │  │  ├─ app.js                 # builds the Express app (no listen) so Supertest can use it
 │  │  ├─ server.js              # starts HTTP + Socket.IO + cron jobs
-│  │  ├─ container.js           # "composition root": creates repos, services, adapters and wires them
+│  │  ├─ container.js           # "composition root": creates the services and connects them
 │  │  ├─ config/                # env.js (Zod-validated env), business constants (rates, coach counts, hold minutes, quota cutoff)
 │  │  ├─ routes/                # URL + middleware list only
 │  │  ├─ controllers/           # read req, call one service, send res
 │  │  ├─ services/              # business rules and transactions
 │  │  ├─ repositories/          # all Prisma / SQL
 │  │  ├─ domain/                # PURE functions: fare, segments, quota, refundPolicy, bookingStateMachine, coachClasses, seatLayouts, nightTrain, salesWindow
-│  │  ├─ adapters/              # payment (sslcommerz, shurjopay, testGateway, and companyApi for the shared parts), email (nodemailer), sms (simulated), refundSettlement (simulated)
-│  │  ├─ middleware/            # auth, requireRole, requireVerified, validate(zod), rateLimit, idempotency, errorHandler
+│  │  ├─ adapters/              # payment/ (sslcommerz, shurjopay, testGateway, and companyApi for the shared parts), refund/ (simulated)
+│  │  ├─ middleware/            # auth, requireRole, requireVerified, validate(zod), rateLimit, clientIp, errorHandler
 │  │  ├─ validators/            # Zod request schemas
-│  │  ├─ events/                # in-process event bus + listeners (Socket.IO push, in-app notifications)
-│  │  ├─ realtime/              # Socket.IO server, rooms, auth handshake
+│  │  ├─ events/                # in-process event bus (the listeners are in realtime/)
+│  │  ├─ realtime/              # Socket.IO server, rooms, auth handshake, timers of the holds
 │  │  ├─ jobs/                  # node-cron schedules; each job only calls a service
-│  │  └─ lib/                   # prisma client, redis client, cache helper, redis lock, clock, errors, logger
-│  └─ tests/                    # unit/, integration/, api/, concurrency/, helpers/
+│  │  └─ lib/                   # prisma and redis clients, cache, seat lock, rate limiter, mailer, email and SMS sender, errors, logger
+│  ├─ live/                     # waits for a deployment and checks the live website
+│  └─ tests/                    # unit/, integration/, api/ (also the races), load/ (k6), helpers/
 ├─ frontend/
 │  └─ src/  (section 6)
 ├─ e2e/                         # Playwright tests + config
-├─ load/                        # k6 scripts (BR-33)
 ├─ data/                        # stations.json, trains_updated.json (read-only templates)
-├─ docs/                        # ARCHITECTURE*, BUSINESS_RULES, REQUIREMENTS_TRACE, LEARNING_LOG, learn/
-└─ .github/workflows/           # ci.yml, e2e.yml, deploy.yml (P9)
+├─ docs/                        # ARCHITECTURE*, BUSINESS_RULES, REQUIREMENTS_TRACE, LEARNING_LOG, learn/, graph/ (Graphify)
+└─ .github/workflows/           # ci.yml, e2e.yml, deploy.yml
 ```
 
 Why layer folders (`services/`, `repositories/`) and not feature folders (`booking/`, `auth/`)? For a beginner, seeing the five layers as five folders makes the flow obvious, and CLAUDE.md section 8 is written in layers. Files are named by feature inside each layer: `booking.service.js`, `booking.repository.js`. If the project grows a lot, switching to feature folders later is a mechanical move.
@@ -99,7 +99,7 @@ Think of a restaurant:
 | Layer | Allowed | Not allowed | Example file |
 |---|---|---|---|
 | Route | URL, HTTP method, middleware order | any logic | `routes/booking.routes.js` |
-| Middleware | auth, role, Zod validation, rate limit, idempotency | business rules | `middleware/requireRole.js` |
+| Middleware | auth, role, Zod validation, rate limit, visitor address | business rules | `middleware/requireRole.js` |
 | Controller | read `req.params/body/user`, call **one** service method, choose status code | business logic, Prisma | `controllers/booking.controller.js` |
 | Service | business rules, transactions, calling pure domain functions, emitting events | `req`, `res`, raw SQL | `services/hold.service.js` |
 | Domain | pure calculations | DB, network, `Date.now()` | `domain/fare.js` |
@@ -152,10 +152,10 @@ frontend/src/
 ├─ routes/                    # route table, ProtectedRoute, RoleRoute
 ├─ api/                       # apiClient.js (fetch wrapper) + one file per backend area (auth.api.js, search.api.js, ...)
 ├─ context/AuthContext.jsx    # current user + access token (in memory only)
-├─ hooks/                     # useApi (loads data for a page), useSubmit, useSeatMap, useHoldCountdown, useSocketRoom
-├─ features/                  # one folder per area: auth, search, trainInfo, seatMap, checkout, tickets, profile,
-│                             #   feedback, verifyTicket, admin, organizer, counter, tte, sms
-├─ components/                # shared UI: Button, Input, Modal, Badge, SeatLegend, ErrorMessage
+├─ hooks/                     # useApi (loads data for a page), useSubmit, useCountdown, useReturn
+├─ features/                  # one folder per area: auth, search, trains, booking, payment, ticket, profile,
+│                             #   feedback, email, sms, admin, organizer, counter, tte, staff, home, notFound
+├─ components/                # shared UI: Layout, FormPage, TextField, ConfirmButton, LoadState, PagedList, ...
 └─ lib/                       # dates.js: days and times in Asia/Dhaka
 ```
 
@@ -210,7 +210,7 @@ Booking Feni → Cumilla uses s1, s2: overlaps both, so it is refused for that s
 | Messages | `EmailOutbox` | `bookingId`, `type`, `stopIndex`, `toEmail`, `sendAfter`, `status`, `attempts`, `lastError`, `sentAt` | **unique (`bookingId`, `type`)** = never two of the same email (R11.4). `stopIndex` is 0, but for `SEAT_FREE` it is the stop from where the seat was free |
 | | `SeatNotice` | `bookingId`, `stopIndex`, `createdAt` | key `bookingId` = one message "a seat is free" for each journey (AD-95). `stopIndex` = from where the seat was free |
 | | `EmailLog` | `userId`, `toEmail`, `subject`, `text`, `status` (SENT or FAILED), `createdAt` | what was really sent, for the page `/email` (AD-64). Codes are hidden in `text`. Index (`userId`, `id`) |
-| | `Notification`, `SmsLog` | user, type, payload / phone, text | in-app messages; simulated SMS inbox (BR-01) |
+| | `SmsLog`, `EmailLog` | phone or email, text | the simulated inboxes on `/sms` and `/email` (BR-01, BR-28) |
 | | `SeatUpgrade` | `bookingId`, `coachId`, `seatNumber`, `fromStopIndex`, `status` (HELD, DONE, EXPIRED, RELEASED), `pricePaisa`, `createdAt`, `expiresAt`, `endedAt`, `doneById` (the TTE, only for cash) | BR-22. **One HELD or DONE row per booking** (partial unique index). CHECK: `endedAt` exactly when it is over |
 | Feedback | `Feedback` | `bookingId` unique, `stars` (CHECK 1..5 or null), `review`, `complaint`, `createdAt` | ratings final (BR-27); **CHECK: not everything empty**, texts at most 1,000 letters. No `trainId`: the booking knows its train |
 | | `TrainRating` | `trainId` PK, `starsSum`, `ratingCount` | updated in the same transaction as the feedback (AD-61); **CHECK: the sum is 1 to 5 times the count** |
@@ -470,7 +470,7 @@ sequenceDiagram
 
 Three channels, one rule: **business code never calls Socket.IO, email or SMS directly.**
 
-1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed`, `booking.confirmed`. Listeners send Socket.IO messages to rooms and write `Notification` rows. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie. Built in P4: `events/eventBus.js` with `seats.changed` and `hold.saved`.
+1. **Real-time pushes (Observer, AD-14).** Services emit events on a small in-process event bus (Node's built-in `EventEmitter`, no new package), **after the transaction commits**: `seats.changed` and `hold.saved`. Listeners send Socket.IO messages to rooms and set the timers of the holds. Emitting only after commit matters: if we pushed "seat booked" and the transaction then rolled back, screens would show a lie. Built in P4 (`events/eventBus.js`).
 2. **Email (simple outbox, AD-13).** Inside the booking transaction we insert rows into `EmailOutbox`:
    - on CONFIRMED: `PURCHASE_CONFIRMATION` with `sendAfter = now`;
    - on CONFIRMED: `FEEDBACK_REQUEST` with `sendAfter = scheduled arrival at the passenger's own destination + 1 hour` (BR-27).
@@ -488,17 +488,17 @@ Three channels, one rule: **business code never calls Socket.IO, email or SMS di
 | Unit | Jest | pure `domain/` functions: fare (exact BR-23 numbers, 371 and 196 BDT), segments, quota, refund slabs at every boundary, state machine, sales window, night train, seat layouts (counts 18/22/33/33/54/60/56/55, BR-45 grids) | `backend/tests/unit` | none |
 | Integration | Jest | services + repositories against a **real test PostgreSQL**: transactions, CHECK and UNIQUE constraints, counters match `COUNT(*)`, seed idempotency, outbox | `backend/tests/integration` | test DB |
 | API | Jest + Supertest | every endpoint: success, 400, 401, 403, 404/409, 429 (api-testing skill) | `backend/tests/api` | test DB |
-| Concurrency | Jest | `Promise.all` of parallel requests: 10 users, 1 seat → exactly 1 winner; 3 + 2 seats, same NID, two trains → total ≤ 4; 10 standing in one coach → exactly 5; two upgrade accepts → 1 winner; payment vs expiry | `backend/tests/concurrency` | test DB, real separate connections |
+| Concurrency | Jest | `Promise.all` of parallel requests: 10 users, 1 seat → exactly 1 winner; 3 + 2 seats, same NID, two trains → total ≤ 4; 10 standing in one coach → exactly 5; two upgrade accepts → 1 winner; payment vs expiry | `backend/tests/api`, in the file of each feature | test DB, real separate connections |
 | Frontend | React Testing Library + Jest | components and hooks: seat map colours and labels, protected routes, forms | `frontend/src/**/*.test.jsx` | API mocked |
-| End to end | Playwright | register → verify → login → search → seat → pay → ticket → cancel; staff portals | `e2e/` | full stack, fake payment adapter |
-| Load | k6 | search and hold endpoints (BR-33) | `load/` | local / staging |
+| End to end | Playwright | register → verify → login → search → seat → pay → ticket → cancel; staff portals | `e2e/` | full stack, our own test payment page |
+| Load | k6 | search and hold endpoints (BR-33) | `backend/tests/load` | test DB, only on the PC |
 
 Rules that make tests trustworthy:
 - **Fake clock** injected everywhere time matters (no real waiting).
 - **Test database:** `etrain_test` on the local PostgreSQL (and a PostgreSQL service container in CI). Docker is not needed. Before the run, Jest applies new migrations with `prisma migrate deploy`; each integration test file empties the tables it uses. The tests refuse any database whose name does not end in `_test`. Integration and concurrency tests run one file at a time (`--runInBand`) so tests do not disturb each other.
 - **Concurrency tests need real parallel connections**, so the Prisma pool size in tests is set higher than the number of parallel requests.
 - **Payments in automated tests use the fake adapter** (the sandbox is slow and sometimes down). The two companies are small fake HTTP servers (`fakeSslcommerz.js`, `fakeShurjopay.js`) that copy the real answers. A separate, manual run uses the real sandboxes before a release. Done for shurjoPay on 2026-12-15; not possible for SSLCommerz, because its sandbox was down.
-- **Coverage:** reported in every CI run; thresholds start low in P0 and rise as features land. `docs/learn/` is excluded from lint, tests and coverage.
+- **Coverage:** reported in every CI run and saved for 7 days. There is no minimum that fails the run. `docs/learn/` is excluded from lint, tests and coverage.
 
 ## 13. CI/CD architecture
 
@@ -556,19 +556,19 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 |---|---|---|---|
 | **S**ingle responsibility | one reason to change | Controller (HTTP), service (rules), repository (SQL), domain (math). Changing a refund slab touches only `refundPolicy.js` | High |
 | **O**pen / closed | add without editing old code | A new coach class = a new entry in the layout config and the rate table; fare and seat-map code stay unchanged | Medium |
-| **L**iskov substitution | a replacement must behave the same | `fakePaymentAdapter` and `sslcommerzAdapter` both honour the same contract, so tests with the fake prove the service logic | Medium |
-| **I**nterface segregation | small interfaces | The email adapter has only `send()`; the SMS adapter only `send()`; nothing forces a class to implement methods it does not need | Low (JavaScript has no interfaces; we document contracts in JSDoc) |
-| **D**ependency inversion | depend on what you need, passed in | Services receive repositories, adapters and the clock from `container.js`, so tests pass a fake clock and a fake payment gateway | High |
+| **L**iskov substitution | a replacement must behave the same | `testGateway`, `sslcommerz` and `shurjopay` all have the form `PaymentGateway` (`createSession`, `findResult`). `payment.service.js` works with each of them and never asks which one it is | Medium |
+| **I**nterface segregation | small interfaces | A `Mailer` has only `send()`. A `CacheStore` has only `get` and `set`, a `LockStore` only `lock` and `unlock`. So the memory versions for the tests are a few lines | Low (JavaScript has no interfaces; we document contracts in JSDoc) |
+| **D**ependency inversion | depend on what you need, passed in | Services receive the database client, the payment gateways, the mailer, the stores and the clock (`now`) from `container.js`, so tests pass a fixed time and a fake gateway. The repositories are plain functions: a service imports them and gives them the client or the open transaction | High |
 
 ### Patterns we use (problem first)
 
 | Pattern | Real problem it solves | Where | Simpler alternative and why not |
 |---|---|---|---|
 | **Repository** | keep all SQL in one place; services stay readable and testable | `repositories/` | Prisma calls inside services: mixes rules with queries (CLAUDE.md forbids it) |
-| **Adapter** | outside services have different, changing APIs; we want one stable call and a fake for tests | payment, email, SMS, refund settlement | calling SSLCommerz directly from the service: cannot test without the internet |
+| **Adapter** | outside services have different, changing APIs; we want one stable call and a fake for tests | `adapters/payment/`, `adapters/refund/`, `lib/mailer.js` | calling SSLCommerz directly from the service: cannot test without the internet |
 | **State (table form)** | the booking has 5 states and only some moves are legal; illegal moves must be impossible | `domain/bookingStateMachine.js` + `bookingLifecycle.transition()` | `if` checks scattered in many services: easy to forget one. We use a **table**, not one class per state, because the states have no different behaviour, only allowed moves |
 | **Factory** | 8 layouts with gaps for doors/washrooms must become exact seat grids and coach sets | `seatLayouts.buildCoachGrid(class)`, `coachComposition.buildCoaches(isNight)` | hand-written seat lists: 1,021 seats to type and check |
-| **Observer (event bus)** | booking code should not know about Socket.IO or notifications | `events/` | calling Socket.IO inside services: mixes concerns, breaks unit tests |
+| **Observer (event bus)** | booking code should not know about Socket.IO | `events/eventBus.js`, listeners in `realtime/` | calling Socket.IO inside services: mixes concerns, breaks unit tests |
 | **Outbox (simple)** | emails must be sent once, never undo a booking, survive restarts, and one must wait exactly 1 hour | `EmailOutbox` + job | sending inside the request: lost on failure or restart, duplicates on retry |
 | **Strategy** | a payment is for a ticket or for the change to a seat. The way of the money is the same and difficult (second clicks, late money), only small steps are different | `services/payables.js`, used by `payment.service.js` | `if (upgradeId)` in every step: easy to forget one. Or a second payment service: two copies become different |
 | **Unit of Work (via Prisma)** | several repository writes must succeed or fail together | `prisma.$transaction(tx => ...)` with `tx` passed down | separate writes: half-finished bookings |
@@ -697,6 +697,8 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-113 | GitHub changes the online tables before a deployment, with the address of the owner in the environment `production` (only `main`). Alternatives: Render does it, but then the owner password is on the server; or Sakib by hand, which is easy to forget (Sakib, 2026-12-17) | 13 |
 | AD-114 | `deploy.yml` starts after `ci.yml` (`workflow_run`) and waits until the new version answers (`X-Commit`, `<meta name="commit">`). Alternative: the automatic deploys of Render and Vercel; but they start at the same time, without the tables first (2026-12-17) | 13 |
 | AD-115 | Search engines do not show the website (`X-Robots-Tag`, `robots.txt`), so nobody thinks that it is the real railway (Sakib, 2026-12-17) | 13, 14 |
+| AD-116 | The graph of the code (R17) is made by Graphify from a copy with only the files that Git knows, without any AI. Alternatives: run it in the project folder, but there are also `.env` files; or let an AI read the documents too, but that costs tokens and sends text away (Sakib, 2026-12-17) | 19 |
+| AD-117 | The question of the health check is in `health.repository.js`. It was the only SQL outside the repositories. Alternative: leave this one line in the service; but a rule with one exception is hard to check (2026-12-17) | 4 |
 
 ## 18. Open points
 
@@ -726,7 +728,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | Real-time | R13 | 6, 11 |
 | Cache, rate limits, Redis lock | R14, R15, R30 | 15, 14, 8.3 |
 | Tests | R16 | 12 |
-| Graphify | R17 | P9 developer tool (BR-34); the Mermaid diagrams here do not replace it |
+| Graphify | R17 | `docs/graph/` (BR-34); the Mermaid diagrams do not replace it |
 | Verification | R19 | 9 |
 | Refunds | R22 | 8.4, 10 |
 | SOLID and patterns | R23, R28.1–R28.3 | 4, 16 |
