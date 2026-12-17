@@ -1,4 +1,5 @@
 const { withTimeout } = require('../lib/withTimeout');
+const { pingDatabase } = require('../repositories/health.repository');
 
 /** A health check must answer fast, also when the database hangs. */
 const MAX_WAIT_MS = 2_000;
@@ -16,7 +17,7 @@ function createHealthService({ prisma, timeoutMs = MAX_WAIT_MS }) {
      */
     async isReady() {
       try {
-        await withTimeout(prisma.$queryRaw`SELECT 1`, timeoutMs);
+        await withTimeout(pingDatabase(prisma), timeoutMs);
         return true;
       } catch {
         return false;
