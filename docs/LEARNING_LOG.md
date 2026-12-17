@@ -460,3 +460,16 @@ Full explanation: [docs/learn/36-online-database/explanation.md](learn/36-online
 - **A backup is only real after a restore:** otherwise it is a hope
 - **Write first, rename at the end:** so a half file never looks like a complete one
 - **Redis commands are counted:** one check of a sliding window costs 5 commands
+
+## Task 37 (2026-12-17): the live website (P9 part 4)
+
+Full explanation: [docs/learn/37-live-website/explanation.md](learn/37-live-website/explanation.md)
+
+- **CD (continuous deployment):** good code on `main` goes online automatically, always with the same steps
+- **Deploy hook:** a secret address. Who opens it starts an update
+- **Reverse proxy:** a server that takes the request and passes it on. Vercel does this for `/api`
+- **CSP (Content Security Policy):** a list for the browser: what it may load and where it may send data
+- **GitHub environment:** a place for secrets that only chosen branches can use
+- **Pin an action:** use the number of the commit, because a name like `v7` can move to other code
+- **Migrations may only add:** for some minutes, the old and the new server use the same tables
+- **Check the version, not only the answer:** otherwise the old version says "all good"

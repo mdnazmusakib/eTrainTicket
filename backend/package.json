@@ -2,6 +2,9 @@
   "name": "etrainticket-backend",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
   "description": "Backend API for the Bangladesh Railway e-ticketing learning project (educational simulation)",
   "type": "commonjs",
   "main": "src/server.js",
@@ -19,10 +22,13 @@
     "db:seed": "prisma db seed",
     "db:trips": "node prisma/generateTrips.js",
     "online:setup": "node prisma/online/setup.js",
+    "online:migrate": "node prisma/online/migrate.js",
     "online:check": "node prisma/online/check.js",
     "online:start": "node prisma/online/start.js",
     "online:backup": "node prisma/online/backup.js",
     "online:restore-test": "node prisma/online/restoreTest.js",
+    "live:wait": "node live/waitForVersion.js",
+    "live:check": "node live/checkLive.js",
     "test:load": "node tests/load/runLoadTest.js",
     "test:redis": "node tests/helpers/testRedis.js"
   },

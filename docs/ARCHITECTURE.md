@@ -508,13 +508,14 @@ flowchart LR
   PRd[PR feature → dev] --> CI
   PRm[PR dev → main] --> CI
   CI[ci.yml: lint, build, unit+integration+API+concurrency tests, coverage] --> OK{green?}
-  OK -->|merge to main, approved by Sakib| D[deploy.yml: Render deploy hook + Vercel deploy hook]
+  OK -->|merge to main, approved by Sakib| D[deploy.yml: online tables, Render, Vercel, live check]
 ```
 
 - **`ci.yml`** (GitHub Actions) on every push and pull request (R28.5): backend job (`npm ci`, ESLint, Prettier check, `prisma generate`, `prisma migrate deploy` against a **PostgreSQL service container**, Jest with coverage, Redis service container) and frontend job (`npm ci`, lint, tests, `vite build`). `npm audit --audit-level=high` reports known vulnerable packages.
 - **`e2e.yml`**: the Playwright tests, only on pull requests to `dev` and `main`, at the same time as `ci.yml`. Its own file, because a job in `ci.yml` that does not run on a push is shown as "skipped" (2026-12-15).
 - **Branch protection** on `dev` and `main`: changes only by pull request, CI must be green. This enforces CLAUDE.md section 7 and BR-48 with GitHub itself, not only with discipline.
-- **`deploy.yml`** on push to `main` (R28.6): runs only after CI passes, then calls the **Render deploy hook** and the **Vercel deploy hook** (secret URLs stored in GitHub Secrets). Automatic deploys from Git are switched off on both hosts, so a red build can never be deployed. Render's build runs `prisma migrate deploy` (with `DIRECT_URL`) before the new version starts.
+- **`deploy.yml`** (R28.6) starts when `ci.yml` is green on `main`: update the online tables (`online:migrate`), **Render deploy hook** with the tested commit, wait for this version, **Vercel deploy hook**, wait, and check the live website. Automatic deploys are switched off on both hosts. The secrets are in the GitHub environment `production`, which only `main` can use. The address of the owner of the database is only there, never on Render (AD-113).
+- **The website on Vercel** (`frontend/vercel.json`): passes `/api` on to Render with the secret header, adds the security headers (CSP, `noindex`), and gives every other address to React Router. Guide: `docs/setup/deployment.md`.
 - **Secrets** live in GitHub Secrets, Render and Vercel environment settings. `.env.example` lists every variable with fake values; `.env` is in `.gitignore` (BR-49: the repo is public).
 - CI grows each phase; P0 starts with lint + one test per app.
 
@@ -531,7 +532,7 @@ flowchart LR
 | Fake payment callbacks | always re-validate with the gateway; amount and `tran_id` match; unique `valId`; idempotency keys |
 | Abuse / brute force | Redis sliding-window rate limits (login, OTP, hold, search, BR-32); OTP attempts counted |
 | Secrets in a public repo | env vars only; `.env.example`; no real credentials in README (BR-49) |
-| Browser attacks | CORS allowlist (only our frontend), secure HTTP headers, React escapes output by default (no `dangerouslySetInnerHTML`) |
+| Browser attacks | CORS allowlist (only our frontend), secure HTTP headers and a Content Security Policy (`vercel.json`), React escapes output by default (no `dangerouslySetInnerHTML`) |
 | Vulnerable packages | `npm audit` in CI; few dependencies |
 
 If Redis is down, or does not answer within 1 second, the rate limiter **counts in the memory of the server and logs a warning** (AD-27). Bookings keep working (BR-31), and breaking Redis does not switch off the limits. The database guards still protect correctness.
@@ -693,6 +694,9 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-110 | The password of the app user is hashed on the PC (SCRAM-SHA-256, the method of PostgreSQL) before it goes to the database. Otherwise it would be in the log of Supabase (2026-12-17) | 7.6, 14 |
 | AD-111 | Backups: `pg_dump` from the PC, started by the Windows Task Scheduler (Sakib chose the PC). The new file gets its name only when it is complete, and the newest 14 **files** stay. Alternative: delete by age; but after a long holiday, all backups would be gone (2026-12-17) | 7.6 |
 | AD-112 | The PC and the website share one Upstash database with different names (`etrain:` and `etrain-online:`). The address of the database decides the name (Sakib, 2026-12-17) | 8 |
+| AD-113 | GitHub changes the online tables before a deployment, with the address of the owner in the environment `production` (only `main`). Alternatives: Render does it, but then the owner password is on the server; or Sakib by hand, which is easy to forget (Sakib, 2026-12-17) | 13 |
+| AD-114 | `deploy.yml` starts after `ci.yml` (`workflow_run`) and waits until the new version answers (`X-Commit`, `<meta name="commit">`). Alternative: the automatic deploys of Render and Vercel; but they start at the same time, without the tables first (2026-12-17) | 13 |
+| AD-115 | Search engines do not show the website (`X-Robots-Tag`, `robots.txt`), so nobody thinks that it is the real railway (Sakib, 2026-12-17) | 13, 14 |
 
 ## 18. Open points
 
@@ -703,7 +707,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 - **O-2. The free Render server sleeps after 15 minutes without a request,** so the jobs do not run while it sleeps, and the first visitor waits about one minute. Only the backend is on Render; the website on Vercel does not sleep. Sakib's idea (2026-12-16): **UptimeRobot** (free, every 5 minutes) asks `/api/health`. One server that is always awake needs at most 744 hours a month, and Render gives 750 for all free servers together, so there must be only one. Render's page about free servers says nothing for or against such requests. Set up in P9 part 4. Sources: [Render](https://render.com/docs/free), [UptimeRobot](https://uptimerobot.com/pricing/).
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. `qrcode.react` is **approved and added (2026-12-15)**. Payment needs **no** SDK (built-in `fetch`).
 - **O-7. Time zone of the database. DONE (2026-12-16):** every connection of the app uses UTC (AD-60), and a migration corrected the old times. Online, the user `etrain_app` has this setting itself, because a pooler may ignore it. `npm run online:check` looks at it.
-- **O-6. Live updates online. BUILT (2026-12-17), tested online in P9 part 4:** the website opens the line directly to Render (`LIVE_URL` when Vercel builds the website), and the server allows only our website there (AD-101). With two API servers, Socket.IO also needs its Redis adapter.
+- **O-6. Live updates online. BUILT (2026-12-17), tested online in P9 part 4:** the website opens the line directly to Render (`SERVER_HOST` in the settings of Vercel), and the server allows only our website there (AD-101). With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 
 **Document fix found while designing:**

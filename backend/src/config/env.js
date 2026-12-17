@@ -23,6 +23,8 @@ const serverSchema = z.object({
   REDIS_URL: z.string().regex(/^rediss?:\/\//),
   // Only between Vercel and this server (see middleware/clientIp.js).
   ORIGIN_SECRET: optionalText,
+  // Render writes the ID of the Git commit here.
+  RENDER_GIT_COMMIT: optionalText,
   // WHY only this one: Ethereal never delivers an email to a real person.
   SMTP_HOST: optionalText.pipe(z.enum(['', 'smtp.ethereal.email'])),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -115,7 +117,7 @@ function readSettings(schema, env) {
  * The settings of the server.
  *
  * @param {NodeJS.ProcessEnv} env
- * @returns {{ isProduction: boolean, port: number, databaseUrl: string, jwtSecret: string, originSecret: string | null, redisUrl: string, smtp: { host: string, port: number, user: string, password: string } | null, payment: { websiteUrl: string, sslcommerz: { baseUrl: string, storeId: string, storePassword: string } | null, shurjopay: { baseUrl: string, username: string, password: string, prefix: string } | null } }}
+ * @returns {{ isProduction: boolean, port: number, databaseUrl: string, jwtSecret: string, originSecret: string | null, commit: string | null, redisUrl: string, smtp: { host: string, port: number, user: string, password: string } | null, payment: { websiteUrl: string, sslcommerz: { baseUrl: string, storeId: string, storePassword: string } | null, shurjopay: { baseUrl: string, username: string, password: string, prefix: string } | null } }}
  * @throws {Error} with the names of the wrong settings
  */
 function readServerSettings(env) {
@@ -128,6 +130,7 @@ function readServerSettings(env) {
     databaseUrl: settings.DATABASE_URL,
     jwtSecret: settings.JWT_SECRET,
     originSecret: settings.ORIGIN_SECRET || null,
+    commit: settings.RENDER_GIT_COMMIT || null,
     redisUrl: settings.REDIS_URL,
     // Render blocks the email ports, so every email would wait and then fail.
     smtp:

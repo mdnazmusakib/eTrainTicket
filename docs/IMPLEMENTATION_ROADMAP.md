@@ -34,7 +34,7 @@
 | 1 | Safe for the internet: real visitor address, logs without personal data, strict settings, clean stop, page files, no real emails | R15.2, DB5 | Merged into `dev` (2026-12-16). DB5 is done (2026-12-17), R15.2 waits for the test online in part 4 |
 | 2 | Load test with k6, security test of the whole app | R16.5, R2.6 | **Done**, merged into `dev` (2026-12-17) |
 | 3 | Online database (Supabase) and Redis (Upstash), backups, PostgreSQL update on the PC | DB2, DB3, DB4, DB6, DB7 | **Done** (2026-12-17, confirmed by Sakib). Supabase and Upstash are in Singapore |
-| 4 | Automatic deployment (Render, Vercel), live website, one real sandbox payment | R28.6, R29.2, R10.1, R10.4 | Not started |
+| 4 | Automatic deployment (Render, Vercel), live website, one real sandbox payment | R28.6, R29.2, R10.1, R10.4, R15.2 | In progress (2026-12-17): built, not online yet. Steps: `docs/setup/deployment.md` |
 | 5 | Graphify, README, last full test and review | R17, R16, R23, R28, R29, R30 | Not started |
 
 Parts 3 and 4 have no email work any more (Sakib, 2026-12-16). Each part needs an own approval.

@@ -1,0 +1,90 @@
+# Puts a new version online, after a merge into main (R28.6).
+name: Deploy
+
+# WHY after "CI" and not on a push: so a version with a red test can never go online.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Never two at once. WHY not cancel the older one: it could be changing the tables.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Put it online
+    # Only for a real push in our own repo. A pull request, also from a stranger with
+    # a branch called "main", never gets here.
+    # And only when the website exists: before that, these settings are empty.
+    if: >-
+      vars.LIVE_WEBSITE_URL != '' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The secrets are only in this environment, and only main may use it.
+    environment:
+      name: production
+      url: ${{ vars.LIVE_WEBSITE_URL }}
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Exactly the version that was tested.
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      LIVE_WEBSITE_URL: ${{ vars.LIVE_WEBSITE_URL }}
+      LIVE_SERVER_URL: ${{ vars.LIVE_SERVER_URL }}
+    steps:
+      # WHY the long numbers: the owner of an action can move "v7" to other code, but
+      # never this number. This job knows secrets, so it runs only code that we chose.
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Generate the database client
+        run: npm run db:generate
+
+      # First the tables, then the server: the new server needs the new tables. The old
+      # server still runs for some minutes, so a migration may only add things.
+      - name: Update the online tables
+        run: npm run online:migrate
+        env:
+          # Only this step can see it.
+          ONLINE_DATABASE_URL: ${{ secrets.ONLINE_DATABASE_URL }}
+
+      - name: Start the new server (Render)
+        run: curl --fail --silent --show-error --output /dev/null --request POST "$HOOK&ref=$COMMIT"
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+
+      - name: Wait for the new server
+        run: npm run live:wait -- server "$COMMIT"
+
+      # After the server: a new page may need a new address of the API.
+      - name: Build the new website (Vercel)
+        run: curl --fail --silent --show-error --output /dev/null --request POST "$HOOK"
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+
+      - name: Wait for the new website
+        run: npm run live:wait -- website "$COMMIT"
+
+      - name: Check the live website
+        run: npm run live:check

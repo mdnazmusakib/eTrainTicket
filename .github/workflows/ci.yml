@@ -108,6 +108,7 @@ jobs:
       - name: Try the commands for the online database
         run: |
           npm run online:setup
+          npm run online:migrate
           npm run online:check
         env:
           ONLINE_DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test

@@ -95,6 +95,27 @@ function readOnlineSettings(env = process.env) {
 }
 
 /**
+ * Only the address of the owner. WHY not all settings: GitHub changes the tables,
+ * and it must know nothing more than it needs for this.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {string}
+ */
+function readOwnerUrl(env = process.env) {
+  if (env === process.env && fs.existsSync(FILE)) {
+    process.loadEnvFile(FILE);
+  }
+  const result = schema.shape.ONLINE_DATABASE_URL.safeParse(
+    env.ONLINE_DATABASE_URL,
+  );
+  if (!result.success) {
+    throw new Error('ONLINE_DATABASE_URL is missing or not correct.');
+  }
+
+  return result.data;
+}
+
+/**
  * Runs a command, and shows an error without passwords.
  *
  * @param {() => Promise<void>} main
@@ -117,6 +138,7 @@ module.exports = {
   APP_USER,
   readAdminSettings,
   readOnlineSettings,
+  readOwnerUrl,
   runCommand,
   toAppUrl,
   toMigrationUrl,

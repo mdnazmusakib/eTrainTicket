@@ -25,7 +25,7 @@ const { createTravelRoutes } = require('./routes/travel.routes');
  * port.
  *
  * @param {ReturnType<import('./container').createServices>} services
- * @param {{ originSecret?: string | null }} [settings]
+ * @param {{ originSecret?: string | null, commit?: string | null }} [settings]
  * @returns {import('express').Express}
  */
 function createApp(
@@ -55,7 +55,7 @@ function createApp(
     tteService,
     verificationService,
   },
-  { originSecret = null } = {},
+  { originSecret = null, commit = null } = {},
 ) {
   const app = express();
 
@@ -71,7 +71,7 @@ function createApp(
 
   // WHY one shared prefix: every backend URL starts with /api, so it can never
   // clash with a frontend page URL.
-  app.use('/api', createHealthRoutes({ healthService }));
+  app.use('/api', createHealthRoutes({ healthService, commit }));
   app.use(
     '/api/auth',
     createAuthRoutes({ auth, authService, verificationService, rateLimiter }),
