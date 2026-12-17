@@ -1,0 +1,3 @@
+# A learning project, not the real railway. Search engines should not show it.
+User-agent: *
+Disallow: /

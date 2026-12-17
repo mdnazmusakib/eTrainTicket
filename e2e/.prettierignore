@@ -1,0 +1,5 @@
+# Generated files: never format them by hand or by tool.
+node_modules/
+playwright-report/
+test-results/
+package-lock.json

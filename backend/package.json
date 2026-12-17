@@ -1,0 +1,62 @@
+{
+  "name": "etrainticket-backend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "26.x"
+  },
+  "description": "Backend API for the Bangladesh Railway e-ticketing learning project (educational simulation)",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest --runInBand",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:unit": "jest --selectProjects unit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:trips": "node prisma/generateTrips.js",
+    "online:setup": "node prisma/online/setup.js",
+    "online:migrate": "node prisma/online/migrate.js",
+    "online:check": "node prisma/online/check.js",
+    "online:start": "node prisma/online/start.js",
+    "online:backup": "node prisma/online/backup.js",
+    "online:restore-test": "node prisma/online/restoreTest.js",
+    "live:wait": "node live/waitForVersion.js",
+    "live:check": "node live/checkLive.js",
+    "test:load": "node tests/load/runLoadTest.js",
+    "test:redis": "node tests/helpers/testRedis.js"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.7",
+    "redis": "^6.4.0",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.2",
+    "prisma": "7.10.1",
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

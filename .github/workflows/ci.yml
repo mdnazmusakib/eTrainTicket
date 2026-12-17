@@ -1,0 +1,179 @@
+# CI (continuous integration): GitHub checks every change on a clean computer.
+name: CI
+
+on:
+  # Every push to any branch.
+  push:
+  # Every pull request into these branches.
+  pull_request:
+    branches: [dev, main]
+
+# The workflow may only read the code. It can never change the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run, which is no longer useful.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    # A fresh, empty PostgreSQL that exists only while this job runs. WHY the
+    # password is visible: it protects nothing real and disappears with the job.
+    services:
+      postgres:
+        # Version 17, like Supabase. The PC of the developer has 16, so we test both.
+        # WHY not Docker Hub: GitHub's machines share their addresses, and Docker Hub
+        # sometimes refuses them ("429 Too Many Requests"). Amazon has a copy of the
+        # same official images.
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: etrain_test
+        ports:
+          - 5432:5432
+        # Wait until the database answers before the first step starts.
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d etrain_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # A real Redis for the rate limit tests. On a PC, they use a small one in memory.
+      redis:
+        image: public.ecr.aws/docker/library/redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+      DATABASE_URL_TEST: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+      REDIS_URL_TEST: redis://localhost:6379
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # npm ci installs exactly what the lock file says. npm install could change it.
+      - name: Install packages
+        run: npm ci
+
+      # Creates the JavaScript database client from schema.prisma. It is not in Git.
+      - name: Generate the database client
+        run: npm run db:generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      # "deploy" only applies the migrations in Git. It never creates or resets anything.
+      - name: Create the tables
+        run: npx prisma migrate deploy
+
+      # Runs the real command, which the tests do not: they call the function inside it.
+      - name: Fill the tables
+        run: npm run db:seed
+        # Fictional values that exist only in this job's database.
+        env:
+          ADMIN_NAME: CI Admin
+          ADMIN_EMAIL: ci-admin@example.com
+          ADMIN_PHONE: "01900000000"
+          ADMIN_NID: "1000000000"
+          ADMIN_PASSWORD: ci_only_password
+
+      - name: Create the trips
+        run: npm run db:trips
+
+      # The real commands for the online database (DB2). The check tries to delete and
+      # change tables as the user of the app, and fails if one of these attacks works.
+      - name: Try the commands for the online database
+        run: |
+          npm run online:setup
+          npm run online:migrate
+          npm run online:check
+        env:
+          ONLINE_DATABASE_URL: postgresql://ci_user:ci_only_password@localhost:5432/etrain_test
+          ONLINE_APP_PASSWORD: ciOnlyPassword1234567890
+          ADMIN_NAME: CI Admin
+          ADMIN_EMAIL: ci-admin@example.com
+          ADMIN_PHONE: "01900000000"
+          ADMIN_NID: "1000000000"
+          ADMIN_PASSWORD: ci_only_password
+
+      - name: Test with coverage
+        run: npm test -- --coverage
+
+      # Fails only for high or critical problems. Lower ones are still listed in the log.
+      - name: Check packages for known security problems
+        run: npm audit --audit-level=high
+
+      - name: Save the coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          if-no-files-found: error
+          retention-days: 7
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test with coverage
+        run: npm test -- --coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Check packages for known security problems
+        run: npm audit --audit-level=high
+
+      - name: Save the coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: error
+          retention-days: 7
