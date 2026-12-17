@@ -473,3 +473,15 @@ Full explanation: [docs/learn/37-live-website/explanation.md](learn/37-live-webs
 - **Pin an action:** use the number of the commit, because a name like `v7` can move to other code
 - **Migrations may only add:** for some minutes, the old and the new server use the same tables
 - **Check the version, not only the answer:** otherwise the old version says "all good"
+
+## Task 38 (2026-12-17): final review and code map (P9 part 5)
+
+Full explanation: [docs/learn/38-final-review/explanation.md](learn/38-final-review/explanation.md)
+
+- **Knowledge graph:** dots (files, functions) and lines (imports, calls) between them
+- **Static analysis:** a tool reads the code and does not run it
+- **Extracted and inferred:** a line is really written in the code, or the tool has concluded it
+- **Virtual environment (Python):** an own folder for the packages of one tool, like `node_modules`
+- **Hub:** a dot with very many lines. A change there touches many places
+- **Documents get old:** compare them with the code before you finish
+- **Known limitation:** say honestly what does not work, and why
