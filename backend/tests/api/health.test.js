@@ -77,6 +77,19 @@ describe('GET /api/health/ready', () => {
     await prisma.$disconnect();
   });
 
+  it('tells the version of our code, for the deployment', async () => {
+    const services = { healthService: { isReady: async () => true } };
+    const ask = async (settings) =>
+      request(createApp({ ...services, paymentGateways: {} }, settings)).get(
+        '/api/health/ready',
+      );
+
+    expect((await ask({ commit: 'abc123' })).headers['x-commit']).toBe(
+      'abc123',
+    );
+    expect((await ask({})).headers).not.toHaveProperty('x-commit');
+  });
+
   it('says not ready when there is no database, and shows no details', async () => {
     // Port 1: nothing listens there.
     const prisma = createPrismaClient('postgresql://nobody@127.0.0.1:1/none');

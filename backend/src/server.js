@@ -34,6 +34,7 @@ const {
   databaseUrl,
   jwtSecret,
   originSecret,
+  commit,
   payment,
   redisUrl,
   smtp,
@@ -61,19 +62,22 @@ const services = createServices({
   now,
 });
 
-const server = createApp(services, { originSecret }).listen(port, (error) => {
-  // WHY this check: Express 5 also calls this function when listening FAILS
-  // (for example, the port is already in use). Without it we would log a false success.
-  if (error) {
-    throw error;
-  }
+const server = createApp(services, { originSecret, commit }).listen(
+  port,
+  (error) => {
+    // WHY this check: Express 5 also calls this function when listening FAILS
+    // (for example, the port is already in use). Without it we would log a false success.
+    if (error) {
+      throw error;
+    }
 
-  logger.info(
-    isProduction
-      ? `Server is running on port ${port}`
-      : `Server is running at http://localhost:${port}`,
-  );
-});
+    logger.info(
+      isProduction
+        ? `Server is running on port ${port}`
+        : `Server is running at http://localhost:${port}`,
+    );
+  },
+);
 const io = startSeatUpdates({
   ...services,
   httpServer: server,

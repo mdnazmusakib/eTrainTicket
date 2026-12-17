@@ -70,7 +70,7 @@ Why not one? When the database is down, Render would restart a healthy server ag
 
 ## 7. The website: live line and page files
 
-- Vercel cannot pass on the live line of the seats. So `liveSeats.js` opens it directly to Render (`LIVE_URL`). `seatUpdates.js` allows only our website: the browser writes `Origin`, and a page cannot change it. The setting `cors` is not enough, because WebSockets ignore it.
+- Vercel cannot pass on the live line of the seats. So `liveSeats.js` opens it directly to Render (`LIVE_URL`, since part 4 `SERVER_HOST`). `seatUpdates.js` allows only our website: the browser writes `Origin`, and a page cannot change it. The setting `cors` is not enough, because WebSockets ignore it.
 - `lazy(() => import('...'))` in `AppRoutes.jsx` makes an own file for each page. First load: **457 KB before, 287 KB now** (production build, not compressed).
 - The names of these files change with every version. An old tab asks for a file that is gone, and `PageErrorBoundary.jsx` shows "Reload". It is a class, because React has no hook for this.
 

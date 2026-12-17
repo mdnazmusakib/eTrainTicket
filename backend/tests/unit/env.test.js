@@ -47,6 +47,7 @@ describe('readServerSettings', () => {
       databaseUrl: SERVER.DATABASE_URL,
       jwtSecret: SERVER.JWT_SECRET,
       originSecret: null,
+      commit: null,
       redisUrl: SERVER.REDIS_URL,
       smtp: {
         host: 'smtp.ethereal.email',

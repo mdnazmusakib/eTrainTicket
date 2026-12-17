@@ -753,6 +753,15 @@ Sakib: "u do not need to send user real email or sms". **This replaces** Brevo a
 | Redis for the website? | **The same free database as the PC, with other names in it.** Alternative: a second account. | The free plan has one database. |
 | Backups? | **Every day on the PC of Sakib, in `E:\eTrainTicket\backups`, the newest 14 stay.** Alternative: on GitHub; but the project is public there. | One backup has about 0.3 MB. Sakib has 1 GB for a year, and we need about 70 MB. |
 
+### The live website: BR-47, BR-48 (Sakib, 2026-12-17, P9 part 4)
+
+| Question | Choice | Reason |
+|---|---|---|
+| Who changes the online tables? | **GitHub, before each deployment.** The address of the owner is a secret that only `main` can use. Alternative: Sakib runs a command before each merge. | Nobody can forget it, and the server never knows this address. |
+| SSLCommerz does not answer online? | **Go live with shurjoPay.** R10.1 and R10.4 stay open. Alternative: wait with the website. | The sandbox of SSLCommerz was often down. |
+| Search engines? | **They do not show the website.** Alternative: they show it. | Nobody should think that it is the real railway. |
+| Address? | **`etrain-demo.vercel.app`**, with a number if it is taken. | The name says that it is a demo. |
+
 ## 5. Notes for other documents
 
 - **CLAUDE.md section 10** was updated on 2026-12-11 (Sakib asked): it now says 4 tickets per user per purchase day across all trains, shared with counter tickets by NID, and points to this file.
