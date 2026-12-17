@@ -18,6 +18,11 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:trips": "node prisma/generateTrips.js",
+    "online:setup": "node prisma/online/setup.js",
+    "online:check": "node prisma/online/check.js",
+    "online:start": "node prisma/online/start.js",
+    "online:backup": "node prisma/online/backup.js",
+    "online:restore-test": "node prisma/online/restoreTest.js",
     "test:load": "node tests/load/runLoadTest.js",
     "test:redis": "node tests/helpers/testRedis.js"
   },

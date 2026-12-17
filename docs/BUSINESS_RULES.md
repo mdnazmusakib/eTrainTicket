@@ -170,7 +170,7 @@ Row 16     · · | · ■   1   <- door/washroom end
 | BR-29 | Real-time seat map (R13) | Socket.IO. Target: other users see a change within 2 seconds (2026-12-15). | R8 upgrade offers and TTE views also need push. |
 | BR-30 | Caching (R14) | Cache stations (long TTL), train info (long TTL), search results (short TTL, about 30 s). Never cache seat maps. | Read-heavy data only. |
 | BR-31 | Redis (R14, R30) | **Upstash for development and the demo; a Redis container in CI.** No Docker on the PC (Sakib, 2026-12-14; before: Docker locally). Our own simple `SET NX PX` lock; if Redis is down, bookings still work because the DB constraint and row locks are the real protection. | The PC has little memory; DB stays the guard. |
-| BR-32 | Rate limits (R15) | Sliding window. All requests of one logged-in user together: 300/min (2026-12-17, added by Claude, waits for the OK of Sakib). Login 20/min per IP (5 until 2026-12-16) and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user, and messages about one payment 10/min for this payment (2026-12-15). | Protects the riskiest endpoints. |
+| BR-32 | Rate limits (R15) | Sliding window. All requests of one logged-in user together: 300/min, counted in the memory of the server (idea of Claude, approved by Sakib, 2026-12-17). Login 20/min per IP (5 until 2026-12-16) and 10 wrong logins per 15 min per phone number, OTP 3 per 10 min per user, hold 10/min per user, search 60/min per IP. Payment start 10/min per user, and messages about one payment 10/min for this payment (2026-12-15). | Protects the riskiest endpoints. |
 | BR-33 | Load testing (R16.5) | k6 (separate tool, not an npm dependency). | Clear reports. |
 | BR-35 | Recent searches (R18.3) | The last 5 searches of the user, in the database. **Changed on 2026-12-15: guests have no list any more, because the search needs a login (section 4).** | Works on every device. |
 | BR-36 | Profile edits (R21.1) | Name editable; email and phone editable only with a new OTP; NID not editable. | Protects identity fields. |
@@ -741,9 +741,17 @@ Sakib: "u do not need to send user real email or sms". **This replaces** Brevo a
 | Where does it run? | **Only on the PC of Sakib, when he starts it.** Alternative: also on GitHub. | GitHub machines are not always equally fast. |
 | What happens with security problems? | **Serious and medium ones are fixed at once.** Small ones are in the report, and Sakib decides. | |
 
-**One limit for each user (2026-12-17).** Sakib wanted a general limit for each logged-in user. The number is my idea and waits for the OK: **300 requests in a minute**, all pages together. Alternatives: 120 is too few for somebody with two busy seat pages; 1,000 stops almost nothing.
+**One limit for each user (2026-12-17).** Sakib wanted a general limit for each logged-in user. The number is my idea, approved by Sakib on 2026-12-17: **300 requests in a minute**, all pages together. Alternatives: 120 is too few for somebody with two busy seat pages; 1,000 stops almost nothing.
 
 **The TTE sees passengers only while the train is running, also through the API.** This is not a new rule. The page did it already, but the server did not check it.
+
+### Online database, Redis and backups: BR-31, BR-47 (Sakib, 2026-12-17, P9 part 3)
+
+| Question | Choice | Reason |
+|---|---|---|
+| Where is the limit of each user counted? | **In the memory of the server.** Alternative: in Redis. | One request would cost 5 Redis commands, and the free plan has 500,000 in a month. |
+| Redis for the website? | **The same free database as the PC, with other names in it.** Alternative: a second account. | The free plan has one database. |
+| Backups? | **Every day on the PC of Sakib, in `E:\eTrainTicket\backups`, the newest 14 stay.** Alternative: on GitHub; but the project is public there. | One backup has about 0.3 MB. Sakib has 1 GB for a year, and we need about 70 MB. |
 
 ## 5. Notes for other documents
 

@@ -16,6 +16,7 @@ const JWT_SECRET = 'test-only-secret-that-protects-nothing-real';
  * @param {() => Date} needs.now
  * @param {import('../../src/lib/cache').CacheStore} [needs.cacheStore]
  * @param {import('../../src/lib/seatLock').LockStore} [needs.lockStore]
+ * @param {import('../../src/lib/rateLimiter').WindowStore} [needs.windowStore] in place of Redis
  * @param {ReturnType<import('../../src/adapters/payment/createPaymentGateways').createPaymentGateways>} [needs.paymentGateways]
  * @param {ReturnType<import('../../src/adapters/refund/simulatedRefund').createSimulatedRefund>} [needs.refundGateway]
  * @returns {{ app: import('express').Express, services: ReturnType<typeof createServices>, mails: { to: string, subject: string, text: string }[], mailer: import('../../src/lib/mailer').Mailer }}
@@ -25,6 +26,7 @@ function createTestApp({
   now,
   cacheStore = NO_CACHE,
   lockStore = createMemoryLockStore(),
+  windowStore = createMemoryWindowStore(),
   refundGateway,
   paymentGateways = { TEST: createTestGateway({ now, isProduction: false }) },
 }) {
@@ -38,7 +40,7 @@ function createTestApp({
     prisma,
     jwtSecret: JWT_SECRET,
     mailer,
-    windowStore: createMemoryWindowStore(),
+    windowStore,
     cacheStore,
     lockStore,
     paymentGateways,

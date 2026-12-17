@@ -523,6 +523,14 @@ describe('every address of the API (R1.7, R15.2)', () => {
     expect((await send(['GET', '/auth/me'], as('OWNER'))).status).toBe(200);
   });
 
+  it('counts the requests of a user without asking Redis', async () => {
+    const windowStore = { hit: jest.fn().mockResolvedValue(0) };
+    ({ app } = createTestApp({ prisma, now: () => NOON, windowStore }));
+
+    expect((await send(['GET', '/auth/me'], as('USER'))).status).toBe(200);
+    expect(windowStore.hit).not.toHaveBeenCalled();
+  });
+
   it.each(Object.keys(STAFF))(
     'the limit for one user also counts on the pages of %s',
     async (role) => {

@@ -125,4 +125,6 @@ The browser tests in `e2e/` start their own backend and frontend on the ports 31
 - [Business rules](docs/BUSINESS_RULES.md)
 - [Architecture](docs/ARCHITECTURE.md) and [diagrams](docs/ARCHITECTURE_DIAGRAMS.md)
 - [Payment sandboxes: setup guide](docs/setup/payment-sandboxes.md)
+- [Online database and backups: setup guide](docs/setup/online-database.md)
+- [PostgreSQL update on Windows](docs/setup/postgresql-update.md)
 - [Learning log](docs/LEARNING_LOG.md)

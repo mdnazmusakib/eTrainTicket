@@ -446,3 +446,17 @@ Full explanation: [docs/learn/35-load-and-security-tests/explanation.md](learn/3
 - **4xx and 5xx:** 4xx = the visitor made a mistake, 5xx = we did. Strange input must never give 5xx
 - **Limit in one place:** the login check counts the requests of each user, so no page can forget it
 - **Test isolation:** each test file cleans up first. Otherwise it can pass or fail only because of the order of the files
+
+## Task 36 (2026-12-17): online database, Redis and backups (P9 part 3)
+
+Full explanation: [docs/learn/36-online-database/explanation.md](learn/36-online-database/explanation.md)
+
+- **Least privilege:** give every program only the rights that it needs. Then a mistake or an attack cannot do more than that
+- **Role:** a user of PostgreSQL. `GRANT` gives rights, `REVOKE` takes them away, `DEFAULT PRIVILEGES` are for tables that come later
+- **TLS/SSL:** encryption on the way. It needs two things: nobody can read it, and the other side is really who it says
+- **Certificate and CA:** a CA signs the certificate of a server. Who has the certificate of the CA can check it
+- **Connection pooler:** a program between the app and the database that shares few connections
+- **`pg_dump` and `pg_restore`:** save a database into a file, and build it again from the file
+- **A backup is only real after a restore:** otherwise it is a hope
+- **Write first, rename at the end:** so a half file never looks like a complete one
+- **Redis commands are counted:** one check of a sliding window costs 5 commands

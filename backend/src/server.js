@@ -8,6 +8,7 @@ const { createServices } = require('./container');
 const { createJobs, startJobs } = require('./jobs');
 const { logger } = require('./lib/logger');
 const { createDemoMailer, createMailer } = require('./lib/mailer');
+const { isOnPc } = require('./lib/databaseConnection');
 const { createPrismaClient } = require('./lib/prisma');
 const { connectRedis } = require('./lib/redis');
 const { createRedisCacheStore } = require('./lib/redisCacheStore');
@@ -41,13 +42,16 @@ const {
 const prisma = createPrismaClient(databaseUrl);
 const now = () => new Date();
 const redis = connectRedis(redisUrl);
+// WHY two names: the PC and the online server share one free Redis (Sakib,
+// 2026-12-17). A saved search of one database would be wrong for the other one.
+const redisName = isOnPc(databaseUrl) ? 'etrain' : 'etrain-online';
 const services = createServices({
   prisma,
   jwtSecret,
   mailer: smtp ? createMailer(smtp) : createDemoMailer(),
-  windowStore: createRedisWindowStore(redis, 'etrain:rate-limit:'),
-  cacheStore: createRedisCacheStore(redis, 'etrain:cache:'),
-  lockStore: createRedisLockStore(redis, 'etrain:lock:'),
+  windowStore: createRedisWindowStore(redis, `${redisName}:rate-limit:`),
+  cacheStore: createRedisCacheStore(redis, `${redisName}:cache:`),
+  lockStore: createRedisLockStore(redis, `${redisName}:lock:`),
   paymentGateways: createPaymentGateways({
     settings: payment,
     now,

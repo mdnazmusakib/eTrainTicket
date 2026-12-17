@@ -255,7 +255,21 @@ Prisma's schema supports unique constraints and indexes, but **not CHECK constra
 
 **Until P9: local PostgreSQL 16** (Sakib's decision, 2026-12-14: learn both). Two databases, `etrain_dev` and `etrain_test`, owned by the user `etrain_app`. `DATABASE_URL` and `DATABASE_URL_TEST` in `backend/.env` hold their addresses. No pooler, so no `DIRECT_URL` yet.
 
-**In P9 the project moves to Supabase:** The app uses the **pooled** connection URL (`DATABASE_URL`, transaction mode), because a server opens many short connections and the pooler shares a few real ones. Migrations use the **direct** URL (`DIRECT_URL`), because schema changes need a normal, long-lived session that a transaction pooler does not give. Tests use a **separate test database**, never Supabase production data (database-mentor skill).
+**Online (P9 part 3): Supabase, PostgreSQL 17, Singapore.** Until Sakib has made the project, this is built and tested only on a test server.
+
+- **One address, the "Session pooler" on port 5432.** The direct address of the free plan works only with IPv6, which many networks do not have. The "transaction mode" (port 6543) is for servers that start and stop all the time; ours runs all the time (AD-108).
+- **Two users (DB2).** `postgres` makes the tables and the backups. The app uses `etrain_app`, which can only read and write rows. `prisma/online/roles.js` makes it.
+- **Always encrypted, with the certificate (DB4).** `lib/databaseConnection.js` decides by the address: everything that is not this PC needs both. There is no switch to forget.
+- **At most 7 connections.** The free plan has 15. During an update, the old and the new server run together.
+- **The tests never use Supabase.** The PC has `etrain_test`, and GitHub has its own PostgreSQL 17.
+
+| Command (in `backend/`) | What it does |
+|---|---|
+| `npm run online:setup` | users, tables, rights, stations, trains, admin, trips. Safe to run again |
+| `npm run online:check` | attacks our own online database; every attack must fail |
+| `npm run online:start` | the server on this PC, with the online database |
+| `npm run online:backup` | one file per day in `E:\eTrainTicket\backups`, the newest 14 stay |
+| `npm run online:restore-test` | puts the newest backup into a new, empty server and looks at it |
 
 ### 7.7 Seeding and trip generation
 
@@ -585,7 +599,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-16 | Idempotency keys in a DB table. **Replaced by AD-50** | 10 |
 | AD-17 | Deploy through deploy hooks after green CI; auto-deploy off | 13 |
 | AD-18 | Separate day offsets for arrival and departure. One shared offset cannot store trains 747 and 786, which wait at a station across midnight | 7.1, 7.3 |
-| AD-19 | Local PostgreSQL until P9, then Supabase | 7.6, 12 |
+| AD-19 | Local PostgreSQL for the work on the PC, Supabase for the website (P9) | 7.6, 12 |
 | AD-20 | Tables and columns are added with the feature that uses them. (agreed by Sakib, 2026-12-14). | 7.1, 7.7 |
 | AD-21 | The role is not in the JWT. It is read from the database on each request, so it is never an old role (Sakib, 2026-12-14) | 9 |
 | AD-22 | Email codes are stored with HMAC-SHA256 and a key, not a plain hash: there are only 1,000,000 codes, so a plain hash can be solved in seconds (2026-12-14) | 9 |
@@ -672,8 +686,13 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 | AD-103 | Unused database connections stay open for 5 minutes, not 10 seconds (`lib/prisma.js`). The load test showed why: after a quiet time, 30 people together waited 1.4 seconds, because all connections were opened again. Alternative: keep them open for ever; but then a database company that closes quiet connections causes errors. The pool has still at most 10 (2026-12-17) | 7, 12 |
 | AD-104 | The load test starts the real app itself, on port 3300, with the test database and all 122 trains. The limits stay on: k6 sends the secret of Vercel (AD-96), so every test user has an own address. Redis is replaced by memory. Alternative: test the running server of Sakib; but that would fill the development database (2026-12-17) | 12 |
 | AD-105 | `allRoutes.test.js` has a list of every address of the API, and tries each one as a guest, with every wrong role, with the booking of somebody else, and with strange input. Alternative: only tests for each page; but then a new address can be forgotten (2026-12-17) | 12, 14 |
-| AD-106 | `app.js` makes one login check and gives it to all routes. It also counts all requests of the user (300 in a minute, Redis, or memory while Redis is down). Alternative: a limit on each route; but then a new route can forget it. The price: one more question to Redis for every private request (2026-12-17) | 12, 14 |
+| AD-106 | `app.js` makes one login check and gives it to all routes. It also counts all requests of the user (300 in a minute, in the memory of the server). Alternative: a limit on each route; but then a new route can forget it. **Changed on 2026-12-17 (Sakib): memory, not Redis.** One hit costs 5 Redis commands, and the free plan has 500,000 in a month. The price: after a restart, the count starts again, and two servers would count separately | 12, 14 |
 | AD-107 | The error handler answers 4xx for all errors that Express marks as a mistake of the sender, and `text()` refuses the sign that PostgreSQL cannot save. Alternative: a check in each route (2026-12-17) | 12 |
+| AD-108 | Online, the app and the migrations use the "Session pooler" of Supabase on port 5432. It replaces the old plan with the transaction mode and a `DIRECT_URL`. Reasons: it works with IPv4, migrations work too, and there is only one kind of address (2026-12-17) | 7.6 |
+| AD-109 | `lib/databaseConnection.js` needs the certificate for every address that is not this PC, and ignores `sslmode` in the address. Alternative: a setting; but then one forgotten line sends passwords without protection (2026-12-17) | 7.6, 14 |
+| AD-110 | The password of the app user is hashed on the PC (SCRAM-SHA-256, the method of PostgreSQL) before it goes to the database. Otherwise it would be in the log of Supabase (2026-12-17) | 7.6, 14 |
+| AD-111 | Backups: `pg_dump` from the PC, started by the Windows Task Scheduler (Sakib chose the PC). The new file gets its name only when it is complete, and the newest 14 **files** stay. Alternative: delete by age; but after a long holiday, all backups would be gone (2026-12-17) | 7.6 |
+| AD-112 | The PC and the website share one Upstash database with different names (`etrain:` and `etrain-online:`). The address of the database decides the name (Sakib, 2026-12-17) | 8 |
 
 ## 18. Open points
 
@@ -683,7 +702,7 @@ If Redis is down, or does not answer within 1 second, the rate limiter **counts 
 **Technical points to settle in their phase:**
 - **O-2. The free Render server sleeps after 15 minutes without a request,** so the jobs do not run while it sleeps, and the first visitor waits about one minute. Only the backend is on Render; the website on Vercel does not sleep. Sakib's idea (2026-12-16): **UptimeRobot** (free, every 5 minutes) asks `/api/health`. One server that is always awake needs at most 744 hours a month, and Render gives 750 for all free servers together, so there must be only one. Render's page about free servers says nothing for or against such requests. Set up in P9 part 4. Sources: [Render](https://render.com/docs/free), [UptimeRobot](https://uptimerobot.com/pricing/).
 - **O-3. Small packages that will need your approval** when their task comes (CLAUDE.md section 2): `cookie-parser`, `helmet` and `jsonwebtoken` are **approved and added (2026-12-14)**; `cors` is not needed, because the API has the same origin (AD-11). `nodemailer` and `redis` are **approved and added (2026-12-14)**. `qrcode.react` is **approved and added (2026-12-15)**. Payment needs **no** SDK (built-in `fetch`).
-- **O-7. Time zone of the database. DONE (2026-12-16):** every connection of the app uses UTC (AD-60), and a migration corrected the old times. Check in P9 that the connection pooler of Supabase accepts this setting.
+- **O-7. Time zone of the database. DONE (2026-12-16):** every connection of the app uses UTC (AD-60), and a migration corrected the old times. Online, the user `etrain_app` has this setting itself, because a pooler may ignore it. `npm run online:check` looks at it.
 - **O-6. Live updates online. BUILT (2026-12-17), tested online in P9 part 4:** the website opens the line directly to Render (`LIVE_URL` when Vercel builds the website), and the server allows only our website there (AD-101). With two API servers, Socket.IO also needs its Redis adapter.
 - **O-4. Prisma version. ANSWERED (2026-12-14):** Prisma 7.10.1 works with CommonJS when the schema uses the `prisma-client-js` generator. Version 7 needs a driver adapter (`@prisma/adapter-pg`) and does not read `.env` by itself (`src/config/loadEnv.js` does). `package.json` overrides its helper package `effect` with 3.22.6, because 3.20.0 has a known high-severity problem; remove the override when Prisma ships a fixed version.
 

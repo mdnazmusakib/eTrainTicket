@@ -85,6 +85,15 @@ function createServices({
     fallbackStore: createMemoryWindowStore(),
     now,
   });
+  // For the general limit of each user (R15.2). WHY in memory: it runs for every
+  // request, and one hit costs 5 Redis commands. The free plan would be empty after
+  // 100,000 requests. It looks back only one minute, so a restart hardly matters.
+  const requestStore = createMemoryWindowStore();
+  const requestLimiter = createRateLimiter({
+    store: requestStore,
+    fallbackStore: requestStore,
+    now,
+  });
   const oneTimeCodeService = createOneTimeCodeService({
     prisma,
     secret: jwtSecret,
@@ -252,6 +261,7 @@ function createServices({
     paymentService,
     profileService,
     rateLimiter,
+    requestLimiter,
     recentSearchService,
     refundService,
     seatMapService,
