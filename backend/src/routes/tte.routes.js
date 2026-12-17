@@ -2,7 +2,6 @@ const express = require('express');
 
 const { RATE_LIMITS } = require('../config/business');
 const { createTteController } = require('../controllers/tte.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
@@ -20,14 +19,14 @@ const {
  * @param {object} services
  * @returns {import('express').Router}
  */
-function createTteRoutes({ authService, rateLimiter, tteService }) {
+function createTteRoutes({ auth, rateLimiter, tteService }) {
   const router = express.Router();
   const controller = createTteController({ tteService });
   const rateLimit = createRateLimit(rateLimiter);
   const checkTripId = validate(tripIdSchema, 'params');
 
   // For every route of the TTE, also for new ones.
-  router.use(createAuth(authService), requireRole('TTE'));
+  router.use(auth, requireRole('TTE'));
 
   router.get('/cash', controller.listCash);
   router.get('/trips', controller.listTrips);

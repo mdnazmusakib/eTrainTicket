@@ -8,8 +8,6 @@ const { trainNumberSchema } = require('./travel.validator');
 const optionalText = text()
   .trim()
   .max(FEEDBACK_TEXT_LENGTH, `may have at most ${FEEDBACK_TEXT_LENGTH} letters`)
-  // PostgreSQL cannot save this sign. Without the rule, the answer would be 500.
-  .refine((value) => !value.includes('\0'), 'has a sign that is not allowed')
   .transform((value) => value || undefined)
   .optional();
 

@@ -1,3 +1,5 @@
+const { RATE_LIMITS } = require('../config/business');
+
 /**
  * Creates the check "who are you?" (R1.7). It answers 401 without a valid
  * access token. Otherwise it sets req.user to { id, role, isVerified }.
@@ -6,9 +8,10 @@
  * at once, not only when the 15-minute token ends.
  *
  * @param {ReturnType<import('../services/auth.service').createAuthService>} authService
+ * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} rateLimiter
  * @returns {import('express').RequestHandler}
  */
-function createAuth(authService) {
+function createAuth(authService, rateLimiter) {
   return async (req, res, next) => {
     const [, token] = /^Bearer (.+)$/.exec(req.headers.authorization) ?? [];
 
@@ -16,6 +19,9 @@ function createAuth(authService) {
     // must not be kept either.
     res.set('Cache-Control', 'no-store');
     req.user = await authService.identify(token);
+    // WHY here: every page behind a login comes through this check, so a new one
+    // cannot forget the limit (R15.1).
+    await rateLimiter.hit(RATE_LIMITS.USER, `user:${req.user.id}`);
     next();
   };
 }

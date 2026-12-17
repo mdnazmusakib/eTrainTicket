@@ -2,7 +2,6 @@ const express = require('express');
 
 const { RATE_LIMITS } = require('../config/business');
 const { createTicketController } = require('../controllers/ticket.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { validate } = require('../middleware/validate');
 const { pnrSchema } = require('../validators/ticket.validator');
@@ -12,17 +11,17 @@ const { pnrSchema } = require('../validators/ticket.validator');
  * prefix is added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/ticket.service').createTicketService>} services.ticketService
  * @param {ReturnType<import('../lib/rateLimiter').createRateLimiter>} services.rateLimiter
  * @returns {import('express').Router}
  */
-function createTicketRoutes({ authService, ticketService, rateLimiter }) {
+function createTicketRoutes({ auth, ticketService, rateLimiter }) {
   const router = express.Router();
   const controller = createTicketController({ ticketService });
   const rateLimit = createRateLimit(rateLimiter);
 
-  router.use(createAuth(authService));
+  router.use(auth);
   router.get(
     '/:pnr',
     // Before the check of the form, so also wrong numbers count.

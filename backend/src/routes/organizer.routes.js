@@ -3,7 +3,6 @@ const express = require('express');
 const {
   createOrganizerController,
 } = require('../controllers/organizer.controller');
-const { createAuth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/requireRole');
 const { validate } = require('../middleware/validate');
 const {
@@ -19,14 +18,14 @@ const { createStaffTripRoutes } = require('./staffTrip.routes');
  * The API of the organizer. The /api/organizer prefix is added in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/extraCoach.service').createExtraCoachService>} services.extraCoachService
  * @param {ReturnType<import('../services/holidayTrain.service').createHolidayTrainService>} services.holidayTrainService
  * @param {ReturnType<import('../services/tripCancellation.service').createTripCancellationService>} services.tripCancellationService
  * @returns {import('express').Router}
  */
 function createOrganizerRoutes({
-  authService,
+  auth,
   extraCoachService,
   holidayTrainService,
   tripCancellationService,
@@ -38,7 +37,7 @@ function createOrganizerRoutes({
   });
 
   // For every route of the organizer, also for new ones.
-  router.use(createAuth(authService), requireRole('ORGANIZER'));
+  router.use(auth, requireRole('ORGANIZER'));
 
   router.get('/extra-coaches', controller.listExtraCoaches);
   router.post(

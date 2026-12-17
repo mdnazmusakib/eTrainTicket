@@ -7,7 +7,7 @@ const {
   MAX_HOLIDAY_DAYS,
 } = require('../config/business');
 const { COACH_CLASSES } = require('../domain/coachClasses');
-const { listDates } = require('../domain/extraCoaches');
+const { countDates } = require('../domain/extraCoaches');
 const { idText } = require('./fields');
 const {
   coachClass,
@@ -34,8 +34,7 @@ const withPeriod = (schema, maxDays) =>
       abort: true,
     })
     .refine(
-      ({ firstDate, lastDate }) =>
-        listDates(firstDate, lastDate).length <= maxDays,
+      ({ firstDate, lastDate }) => countDates(firstDate, lastDate) <= maxDays,
       {
         path: ['lastDate'],
         message: `must be at most ${maxDays} days, with the first one`,

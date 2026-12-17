@@ -429,3 +429,20 @@ Full explanation: [docs/learn/34-ready-for-the-internet/explanation.md](learn/34
 - **Code splitting:** `lazy(() => import(...))` makes an own file for each page
 - **Error boundary:** catches an error while React draws a page, so the screen is not empty
 - **`NODE_ENV=development` makes a build bigger:** measure only a production build
+
+## Task 35 (2026-12-17): load test and security test (P9 part 2)
+
+Full explanation: [docs/learn/35-load-and-security-tests/explanation.md](learn/35-load-and-security-tests/explanation.md)
+
+- **Virtual user (VU):** one of many invented people that k6 plays at the same time
+- **p95:** 95 of 100 requests are faster than this number. An average hides the slow ones
+- **Threshold:** a limit in the test. When it is broken, the test fails
+- **Measure before you fix:** my first two ideas about the slow hold were wrong. The times of every single request showed the real reason
+- **Connection pool:** opening a database connection is slow, so keep it open and use it again
+- **Node has one thread:** one long loop stops the server for everybody
+- **The page is no protection:** what a page hides, anybody can still ask the API
+- **IDOR:** changing the number in the address to see the data of somebody else. Every query must also ask "is it yours?"
+- **OWASP Top 10:** the list of the most common security problems of websites
+- **4xx and 5xx:** 4xx = the visitor made a mistake, 5xx = we did. Strange input must never give 5xx
+- **Limit in one place:** the login check counts the requests of each user, so no page can forget it
+- **Test isolation:** each test file cleans up first. Otherwise it can pass or fail only because of the order of the files

@@ -3,6 +3,7 @@ const express = require('express');
 const helmet = require('helmet');
 
 const { NotFoundError } = require('./lib/errors');
+const { createAuth } = require('./middleware/auth');
 const { createClientIp } = require('./middleware/clientIp');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createAdminRoutes } = require('./routes/admin.routes');
@@ -64,17 +65,20 @@ function createApp(
   app.use(express.json());
   app.use(cookieParser());
 
+  // One check for all pages behind a login. It also counts the requests of the user.
+  const auth = createAuth(authService, rateLimiter);
+
   // WHY one shared prefix: every backend URL starts with /api, so it can never
   // clash with a frontend page URL.
   app.use('/api', createHealthRoutes({ healthService }));
   app.use(
     '/api/auth',
-    createAuthRoutes({ authService, verificationService, rateLimiter }),
+    createAuthRoutes({ auth, authService, verificationService, rateLimiter }),
   );
   app.use(
     '/api/admin',
     createAdminRoutes({
-      authService,
+      auth,
       adminService,
       feedbackService,
       tripCancellationService,
@@ -83,7 +87,7 @@ function createApp(
   app.use(
     '/api/organizer',
     createOrganizerRoutes({
-      authService,
+      auth,
       extraCoachService,
       holidayTrainService,
       tripCancellationService,
@@ -92,7 +96,7 @@ function createApp(
   app.use(
     '/api/counter',
     createCounterRoutes({
-      authService,
+      auth,
       counterRefundService,
       counterService,
       rateLimiter,
@@ -100,15 +104,12 @@ function createApp(
       tripSearchService,
     }),
   );
-  app.use(
-    '/api/tte',
-    createTteRoutes({ authService, rateLimiter, tteService }),
-  );
-  app.use('/api', createProfileRoutes({ authService, profileService }));
+  app.use('/api/tte', createTteRoutes({ auth, rateLimiter, tteService }));
+  app.use('/api', createProfileRoutes({ auth, profileService }));
   app.use(
     '/api',
     createTravelRoutes({
-      authService,
+      auth,
       seatMapService,
       trainInfoService,
       tripSearchService,
@@ -118,13 +119,13 @@ function createApp(
 
   app.use(
     '/api/recent-searches',
-    createRecentSearchRoutes({ authService, recentSearchService }),
+    createRecentSearchRoutes({ auth, recentSearchService }),
   );
 
   app.use(
     '/api/bookings',
     createBookingRoutes({
-      authService,
+      auth,
       bookingService,
       feedbackService,
       paymentService,
@@ -136,7 +137,7 @@ function createApp(
 
   app.use(
     '/api/tickets',
-    createTicketRoutes({ authService, ticketService, rateLimiter }),
+    createTicketRoutes({ auth, ticketService, rateLimiter }),
   );
 
   app.use('/api/payments', createPaymentRoutes({ paymentService }));

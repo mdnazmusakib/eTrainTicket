@@ -39,4 +39,10 @@ module.exports = [
     files: ['tests/**/*.js'],
     languageOptions: { globals: globals.jest },
   },
+
+  {
+    // k6 runs these files itself, and it only knows import and export.
+    files: ['tests/load/*.k6.js'],
+    languageOptions: { sourceType: 'module' },
+  },
 ];

@@ -34,12 +34,15 @@ function createTestClient() {
 }
 
 /**
- * Deletes all bookings with their seats, and the counters. Users and trips with
+ * Deletes all bookings with their seats, the counters, and the SMS. Users and trips with
  * bookings cannot be deleted, so call this first.
  *
  * @param {import('@prisma/client').PrismaClient} prisma
  */
 async function clearBookings(prisma) {
+  // WHY: a customer of the counter has no account. So this SMS does not go away
+  // together with the users, and the next test file would find it.
+  await prisma.smsLog.deleteMany();
   await prisma.feedback.deleteMany();
   await prisma.trainRating.deleteMany();
   // A booking with money cannot be deleted, so the money goes first.

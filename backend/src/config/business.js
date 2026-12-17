@@ -267,6 +267,9 @@ const MINUTE_MS = 60 * 1000;
 
 /** At most "limit" requests in any period of "windowMs" (BR-32). */
 const RATE_LIMITS = Object.freeze({
+  // Everything that one logged-in user does, on all pages together. A busy seat
+  // page needs about 70, so people never see this limit. Programs do.
+  USER: { name: 'user', limit: 300, windowMs: MINUTE_MS },
   // WHY so many: thousands of phones of one mobile company can share one address.
   // WRONG_LOGIN protects each account.
   LOGIN: { name: 'login', limit: 20, windowMs: MINUTE_MS },

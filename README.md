@@ -21,7 +21,7 @@ You can create an account, verify the email, log in, and change your profile. Th
 | ------------ | ----------------------------------------------------------------- | ---------------------------- |
 | Backend      | Node.js, Express, Prisma, PostgreSQL, Redis, Zod, JWT, bcrypt, node-cron, Socket.IO | Supabase (hosted PostgreSQL) |
 | Frontend     | React, Vite, Tailwind CSS, React Router                           |                              |
-| Tests        | Jest, Supertest, React Testing Library, Playwright                | Load tests                   |
+| Tests        | Jest, Supertest, React Testing Library, Playwright, k6            | none                         |
 | Code quality | ESLint, Prettier, GitHub Actions                                  | Automatic deployment         |
 
 Everything is written in JavaScript.
@@ -112,6 +112,8 @@ Run these inside `backend/`, `frontend/` or `e2e/`:
 | `npm run format`       | Fixes the code layout         |
 
 In `backend/`, `npm run test:redis` runs the Redis tests with the Redis address from your `.env`.
+
+In `backend/`, `npm run test:load` runs the load test (about 5 minutes). It needs [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) in `D:\tools\k6`, in the path, or at the address in `K6_PATH`. It also **empties the tables of `etrain_test`**, so never run it together with other tests.
 
 In `backend/`, `npm test` also needs the `etrain_test` database and **empties its tables**. `npm run test:unit` needs no database. `npm run test:redis` runs the rate limit tests on the Redis in `.env`; it deletes only its own keys.
 

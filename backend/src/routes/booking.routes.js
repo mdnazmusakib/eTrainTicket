@@ -4,7 +4,6 @@ const { RATE_LIMITS } = require('../config/business');
 const {
   createBookingController,
 } = require('../controllers/booking.controller');
-const { createAuth } = require('../middleware/auth');
 const { createRateLimit } = require('../middleware/rateLimit');
 const { requireVerified } = require('../middleware/requireVerified');
 const { validate } = require('../middleware/validate');
@@ -24,7 +23,7 @@ const { feedbackSchema } = require('../validators/feedback.validator');
  * in app.js.
  *
  * @param {object} services
- * @param {ReturnType<import('../services/auth.service').createAuthService>} services.authService
+ * @param {import('express').RequestHandler} services.auth the check of the login
  * @param {ReturnType<import('../services/booking.service').createBookingService>} services.bookingService
  * @param {ReturnType<import('../services/feedback.service').createFeedbackService>} services.feedbackService
  * @param {ReturnType<import('../services/payment.service').createPaymentService>} services.paymentService
@@ -33,7 +32,7 @@ const { feedbackSchema } = require('../validators/feedback.validator');
  * @returns {import('express').Router}
  */
 function createBookingRoutes({
-  authService,
+  auth,
   bookingService,
   feedbackService,
   paymentService,
@@ -52,7 +51,7 @@ function createBookingRoutes({
   const rateLimit = createRateLimit(rateLimiter);
   const checkId = validate(bookingIdSchema, 'params');
 
-  router.use(createAuth(authService));
+  router.use(auth);
 
   router.get('/', controller.list);
   router.post(

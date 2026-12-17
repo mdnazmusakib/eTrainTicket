@@ -2,6 +2,13 @@ const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('@prisma/client');
 
 /**
+ * How long an unused connection stays open. WHY not the normal 10 seconds: after a
+ * short quiet time, all connections were closed. When many people then came at once,
+ * opening them again took longer than the booking itself (load test, 2026-12-17).
+ */
+const IDLE_CONNECTION_MS = 5 * 60 * 1000;
+
+/**
  * Creates a database client. The caller must call $disconnect() when finished.
  *
  * WHY the address is a parameter: the app, the seed and the tests each pass
@@ -27,6 +34,7 @@ function createPrismaClient(databaseUrl) {
       // the zone of its own settings. With Bangladesh time there, every saved time
       // would be 6 hours wrong.
       options: '-c timezone=UTC',
+      idleTimeoutMillis: IDLE_CONNECTION_MS,
     }),
   });
 }
