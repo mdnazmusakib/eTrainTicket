@@ -9,7 +9,7 @@ import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
-import { toDhakaDay } from '../../lib/dates';
+import { getSaleDays } from '../../lib/dates';
 
 const FIRST_HOLIDAY_NUMBER = 901;
 const MAX_COACHES = 21;
@@ -142,7 +142,7 @@ function HolidayFields({ train, coachClasses, onAdded }) {
     );
   });
   const { fieldErrors } = form;
-  const today = toDhakaDay(new Date());
+  const { first: today } = getSaleDays();
 
   return (
     <SubmitForm form={form} button="Create holiday train">

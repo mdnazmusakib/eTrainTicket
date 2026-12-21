@@ -500,3 +500,5 @@ Full explanation: [docs/learn/39-simple-ui/explanation.md](learn/39-simple-ui/ex
 - **`position: sticky`:** scrolls, but stops at the edge of the window. It never leaves its parent
 - **`display: contents`:** the box disappears, and only its children stay
 - **Contrast:** how different the text and its background are. Normal text needs at least 4.5 to 1
+- **Time bomb:** a test with a fixed date and the real clock. It is green today and red on a later day
+- **`overrides`:** tells npm which version to use, also inside of other packages

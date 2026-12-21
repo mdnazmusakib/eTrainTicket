@@ -164,3 +164,18 @@ One browser test is longer: `e2e/tests/search.spec.js`, "every seat has its plac
 **Checked by a script in a real browser, on 38 pictures of pages in two sizes (1280 and 375 pixels), with invented answers of the backend:** nothing is wider than the window, every text has a contrast of at least 4.5 to 1 with its background, and every button or link in a row of its own is at least 24 pixels high.
 
 **Contrast** is how different two colours are. 1 to 1 is white on white. 4.5 to 1 is the limit of the WCAG rules for normal text.
+
+## Final check before the pull request (2026-12-21)
+
+| Problem | Reason | Fix |
+|---|---|---|
+| The TTE browser test failed when all tests ran together | Another test adds an XTRA coach to the same train. The test helper sometimes took that coach | `backend/tests/helpers/e2eServer.js`: only coaches without a plan (`planId: null`), and a fixed order |
+| 8 website tests failed from one day to the next | They use 20 December 2026 as a day in the future. On 21 December, it is over | The clock of these 3 test files stands still on 14 December 2026 |
+| One TTE unit test failed once | Not proven. The PC was very busy, and a test waited only 1 second for a page | `frontend/tests/setup.js`: up to 5 seconds. A page that never comes still fails |
+| 18 medium warnings of `npm audit` | Old versions of `glob` and `minimatch`, used only by Jest | `overrides` in both `package.json` files |
+
+**New idea: time bomb.** A test that is green today and red later, although nobody changed the code. The reason is nearly always a fixed date together with the real clock. To find the others, I ran all website tests once with a clock that was 300 days later. All passed.
+
+**New idea: `overrides`.** Jest chooses its own packages. `overrides` in `package.json` tells npm: use this version, also inside of other packages. When a newer Jest uses safe versions by itself, delete these two lines.
+
+**`getSaleDays()`** in `ExtraCoachesPage.jsx` and `HolidayTrainForm.jsx`: it gives the same "today" as before, but the tests can stop its clock, as on the search page.

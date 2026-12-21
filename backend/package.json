@@ -57,6 +57,8 @@
     "supertest": "^7.3.2"
   },
   "overrides": {
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "glob": "14.0.9",
+    "minimatch": "11.0.13"
   }
 }

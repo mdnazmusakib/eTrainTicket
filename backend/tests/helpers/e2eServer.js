@@ -95,7 +95,15 @@ async function startE2eServer() {
       },
       include: {
         trip: {
-          include: { train: { include: { stops: true } }, coaches: true },
+          include: {
+            train: { include: { stops: true } },
+            // WHY no XTRA coaches (planId): another test adds one to this train. The order
+            // is fixed, so the first Shovan coach is always the same one.
+            coaches: {
+              where: { planId: null },
+              orderBy: { position: 'asc' },
+            },
+          },
         },
       },
     });

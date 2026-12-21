@@ -10,7 +10,7 @@ import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
-import { formatDay, formatPeriod, toDhakaDay } from '../../lib/dates';
+import { formatDay, formatPeriod, getSaleDays } from '../../lib/dates';
 import { useTravelInfo } from '../search/useTravelInfo';
 import RemovableCard, { countCoaches } from './RemovableCard';
 
@@ -27,7 +27,7 @@ function AddForm({ coachClasses, onAdded }) {
     onAdded(plans);
   });
   const { fieldErrors } = form;
-  const today = toDhakaDay(new Date());
+  const { first: today } = getSaleDays();
 
   return (
     <FormCard as="section" className="mt-4">
