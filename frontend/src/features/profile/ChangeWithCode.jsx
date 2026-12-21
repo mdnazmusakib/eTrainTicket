@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import Button from '../../components/Button';
 import PasswordField from '../../components/PasswordField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
@@ -45,17 +46,18 @@ export default function ChangeWithCode({
           <SubmitForm form={confirmForm} button="Confirm">
             <CodeField error={confirmForm.fieldErrors.code} />
           </SubmitForm>
-          <button
+          <Button
+            look="quiet"
             onClick={() => setIsCodeSent(false)}
-            className="mt-4 cursor-pointer text-emerald-800 underline"
+            className="mt-3 w-full"
           >
             Back
-          </button>
+          </Button>
         </>
       ) : (
         <>
           {confirmForm.isDone && (
-            <p role="status" className="mt-2 font-medium text-emerald-800">
+            <p role="status" className="mt-2 font-medium text-brand">
               The change is saved.
             </p>
           )}

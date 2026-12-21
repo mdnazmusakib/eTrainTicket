@@ -1,8 +1,9 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useNames } from '../search/useNames';
 import TicketCard from './TicketCard';
@@ -44,12 +45,7 @@ export default function TicketPage() {
   }
   return (
     <TicketCard booking={booking} names={names}>
-      <Link
-        to="/bookings"
-        className="inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
-        My bookings
-      </Link>
+      <TextLink to="/bookings">My bookings</TextLink>
     </TicketCard>
   );
 }

@@ -8,7 +8,7 @@ const STATES = {
   FREE: {
     text: 'Available',
     sign: null,
-    style: 'border-slate-500 bg-white text-slate-900 hover:border-emerald-700',
+    style: 'border-slate-500 bg-white text-slate-900 hover:border-brand',
   },
   CHOSEN: {
     text: 'Selected',

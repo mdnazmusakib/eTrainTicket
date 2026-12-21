@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { cancelTicket, findTicket, payRefund } from '../../api/counter.api';
 import AmountList from '../../components/AmountList';
+import Card from '../../components/Card';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import SubmitForm from '../../components/SubmitForm';
@@ -76,7 +78,7 @@ function NextStep(props) {
 
   if (refund?.status === 'PAID') {
     return (
-      <p role="status" className="mt-3 font-medium text-emerald-800">
+      <p role="status" className="mt-3 font-medium text-brand">
         This ticket is cancelled. {formatFare(refund.amountPaisa)} was paid back
         in cash on {formatMoment(refund.paidAt)}.
       </p>
@@ -119,27 +121,26 @@ export default function RefundPage() {
         Only for tickets from a counter. Type the PNR of the printed ticket, and
         the NID from the card of the customer.
       </p>
-      <SubmitForm form={form} button="Find ticket">
-        <TextField
-          label="PNR"
-          name="pnr"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          hint="10 letters and numbers, for example K7M2XW9QTB"
-          error={form.fieldErrors.pnr}
-        />
-        <TextField
-          {...NID_INPUT}
-          autoComplete="off"
-          error={form.fieldErrors.nid}
-        />
-      </SubmitForm>
+      <FormCard className="mt-4">
+        <SubmitForm form={form} button="Find ticket">
+          <TextField
+            label="PNR"
+            name="pnr"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            hint="10 letters and numbers, for example K7M2XW9QTB"
+            error={form.fieldErrors.pnr}
+          />
+          <TextField
+            {...NID_INPUT}
+            autoComplete="off"
+            error={form.fieldErrors.nid}
+          />
+        </SubmitForm>
+      </FormCard>
       {ticket && (
-        <section
-          aria-labelledby="found-ticket"
-          className="mt-6 rounded-lg border border-slate-300 bg-white p-4"
-        >
+        <Card as="section" aria-labelledby="found-ticket" className="mt-4">
           <h2 id="found-ticket" className="text-lg font-bold">
             {ticket.trip.train.nameEn} ({ticket.trip.train.number})
           </h2>
@@ -159,7 +160,7 @@ export default function RefundPage() {
             proof={found.proof}
             onChange={(changed) => setFound({ ...found, ticket: changed })}
           />
-        </section>
+        </Card>
       )}
     </div>
   );

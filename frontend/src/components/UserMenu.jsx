@@ -1,26 +1,65 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-
 import { useAuth } from '../context/AuthContext';
+import { useDisclosure } from '../hooks/useDisclosure';
 import { ROLE_PAGES } from '../routes/rolePages';
+import HeaderLink, { HEADER_ITEM } from './HeaderLink';
 
-/** The right side of the header: login links, or the user and the logout button. */
-export default function UserMenu() {
-  const { status, user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [hasFailed, setHasFailed] = useState(false);
+/**
+ * The pages about the account. On a wide screen, they open under the name of the
+ * user. On a phone, they are the last lines of the menu.
+ */
+function AccountMenu({ name, onLogout }) {
+  const { isOpen, toggle, areaRef, buttonRef } = useDisclosure();
 
-  async function handleLogout() {
-    setHasFailed(false);
-    try {
-      // WHY first to the home page: a protected page would send the user to the
-      // login page, and the next user of this PC would come back to it.
-      await navigate('/');
-      await logout();
-    } catch {
-      setHasFailed(true);
-    }
-  }
+  return (
+    <div
+      ref={areaRef}
+      className="mt-2 border-t border-brand pt-2 lg:relative lg:mt-0 lg:border-0 lg:pt-0"
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="account-menu"
+        onClick={toggle}
+        className="hidden min-h-11 items-center gap-2 rounded-md px-3 hover:bg-brand-dark lg:flex"
+      >
+        <span className="sr-only">Account of</span>
+        <span className="max-w-40 truncate">{name}</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-4 fill-none stroke-current stroke-2"
+        >
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </button>
+      <div
+        id="account-menu"
+        className={`lg:absolute lg:right-0 lg:z-10 lg:mt-2 lg:w-48 lg:rounded-md lg:border lg:border-brand lg:bg-brand lg:p-1 ${isOpen ? '' : 'lg:hidden'}`}
+      >
+        <HeaderLink to="/profile">Profile</HeaderLink>
+        <HeaderLink to="/email">Emails</HeaderLink>
+        <HeaderLink to="/sms">SMS</HeaderLink>
+        <button
+          type="button"
+          onClick={onLogout}
+          className={`${HEADER_ITEM} w-full`}
+        >
+          Log out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The part of the menu that depends on the user: the login links, or the own pages.
+ *
+ * @param {object} props
+ * @param {() => Promise<void>} props.onLogout
+ */
+export default function UserMenu({ onLogout }) {
+  const { status, user } = useAuth();
 
   if (status === 'loading') {
     return null;
@@ -28,44 +67,25 @@ export default function UserMenu() {
   if (status === 'guest') {
     return (
       <>
-        <Link to="/login" className="underline">
-          Log in
-        </Link>
-        <Link to="/register" className="underline">
-          Register
-        </Link>
+        <HeaderLink to="/login">Log in</HeaderLink>
+        <HeaderLink to="/register">Register</HeaderLink>
       </>
     );
   }
 
   return (
     <>
-      <Link to="/bookings" className="underline">
-        My bookings
-      </Link>
-      <Link to="/email" className="underline">
-        Emails
-      </Link>
-      <Link to="/sms" className="underline">
-        SMS
-      </Link>
-      <Link to="/profile" className="max-w-48 truncate underline">
-        {user.name}
-      </Link>
-      {!user.isVerified && (
-        <Link to="/verify-email" className="underline">
-          Verify email
-        </Link>
-      )}
+      <HeaderLink to="/bookings">My bookings</HeaderLink>
       {ROLE_PAGES[user.role]?.map(({ path, title }) => (
-        <Link key={path} to={path} className="underline">
+        <HeaderLink key={path} to={path}>
           {title}
-        </Link>
+        </HeaderLink>
       ))}
-      <button onClick={handleLogout} className="cursor-pointer underline">
-        Log out
-      </button>
-      {hasFailed && <span role="alert">Logout failed. Please try again.</span>}
+      {/* Not under the name: without it, nobody can book. */}
+      {!user.isVerified && (
+        <HeaderLink to="/verify-email">Verify email</HeaderLink>
+      )}
+      <AccountMenu name={user.name} onLogout={onLogout} />
     </>
   );
 }

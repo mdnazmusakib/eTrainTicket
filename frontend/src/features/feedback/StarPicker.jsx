@@ -22,7 +22,7 @@ export default function StarPicker({ error }) {
         {Object.entries(STAR_TEXT).map(([value, text]) => (
           <label
             key={value}
-            className="cursor-pointer rounded-md p-1.5 has-focus-visible:outline-2 has-focus-visible:outline-emerald-800"
+            className="cursor-pointer rounded-md p-1.5 has-focus-visible:outline-2 has-focus-visible:outline-brand"
           >
             <input
               type="radio"
@@ -41,7 +41,7 @@ export default function StarPicker({ error }) {
       </div>
       <p
         id={`${id}-note`}
-        className={`mt-1 text-sm ${error ? 'text-red-700' : 'text-slate-600'}`}
+        className={`mt-1 text-sm ${error ? 'text-danger' : 'text-slate-600'}`}
       >
         {error ??
           (stars

@@ -1,6 +1,5 @@
-import { Link } from 'react-router';
-
 import PageHeading from './PageHeading';
+import TextLink from './TextLink';
 
 /**
  * For an address that people have changed, or that is too old.
@@ -17,12 +16,9 @@ export default function BrokenLink({
     <>
       <PageHeading>{title}</PageHeading>
       <p className="mt-2">{text}</p>
-      <Link
-        to="/"
-        className="mt-2 inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
+      <TextLink to="/" className="mt-2">
         Search for a train
-      </Link>
+      </TextLink>
     </>
   );
 }

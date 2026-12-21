@@ -1,13 +1,44 @@
 const { expect, test } = require('@playwright/test');
 
+const { expectFits } = require('../helpers');
+
 // These tests use the real frontend and the real backend. Nothing is faked.
 test.describe('Home page', () => {
-  test('shows that the backend is online', async ({ page }) => {
-    // Act
+  test('shows the way to the search, and no technical status', async ({
+    page,
+  }) => {
     await page.goto('/');
 
-    // Assert: Playwright waits a few seconds for the text, because the check takes time.
-    await expect(page.getByRole('status')).toHaveText('Backend: online');
+    // This link comes with the answer of the backend, so the page is complete.
+    await expect(
+      page.getByRole('link', { name: 'Log in to search' }),
+    ).toBeVisible();
+    await expect(page.getByText(/backend/i)).toHaveCount(0);
+  });
+
+  test('a phone shows the links only after a click on "Menu"', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/');
+    const link = page.getByRole('link', { name: 'Train information' });
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await expect(menu).toBeVisible();
+    await expect(link).toBeHidden();
+
+    await menu.click();
+    await expect(link).toBeVisible();
+    await expectFits(page);
+    await page.keyboard.press('Escape');
+    await expect(link).toBeHidden();
+    await expect(menu).toBeFocused();
+
+    await menu.click();
+    await link.click();
+    await expect(
+      page.getByRole('heading', { name: 'Train information' }),
+    ).toBeVisible();
+    await expect(link).toBeHidden();
   });
 
   // Only a real browser has a tab title and a real focus.
@@ -39,6 +70,8 @@ test.describe('Home page', () => {
 
     // Assert
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('status')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Train tickets, made simple' }),
+    ).toBeVisible();
   });
 });

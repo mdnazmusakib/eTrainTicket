@@ -1,4 +1,5 @@
 import { toMessage } from '../api/errorMessage';
+import Button from './Button';
 
 /**
  * What people see instead of the data: "Loading..." or the error.
@@ -11,17 +12,13 @@ export default function LoadState({ error, onRetry }) {
   if (error) {
     return (
       <div className="mt-4">
-        <p role="alert" className="font-medium text-red-700">
+        <p role="alert" className="font-medium text-danger">
           {toMessage(error)}
         </p>
         {onRetry && (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-2 min-h-11 cursor-pointer rounded-md border border-slate-400 bg-white px-4 py-2 font-medium"
-          >
+          <Button look="quiet" onClick={onRetry} className="mt-2">
             Try again
-          </button>
+          </Button>
         )}
       </div>
     );

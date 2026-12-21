@@ -1,6 +1,7 @@
 const { expect, test } = require('@playwright/test');
 
 const {
+  clickInHeader,
   expectFits,
   getSeat,
   holdFirstSeat,
@@ -39,7 +40,7 @@ test('a passenger cancels a ticket, gets the money, and the seat is free again',
 
   let refund;
   await test.step('my bookings leads to the amount and the rules', async () => {
-    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await clickInHeader(page, 'My bookings');
     await expect(
       page.getByRole('link', { name: 'Cancel ticket' }),
     ).toBeVisible();
@@ -103,7 +104,7 @@ test('a passenger cancels a ticket, gets the money, and the seat is free again',
     ).toBeVisible();
     const { subject } = await readLastMail(request, passenger.email);
     expect(subject).toBe(`Your refund is paid: ${refund.replace('৳', 'BDT ')}`);
-    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await clickInHeader(page, 'My bookings');
     await expect(
       page.getByText(/^Cancelled\. Your refund is paid/),
     ).toBeVisible();

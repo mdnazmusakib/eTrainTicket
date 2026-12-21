@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 
+import Card from '../../components/Card';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { NID_INPUT } from '../auth/nidInput';
@@ -25,7 +26,7 @@ export default function CustomerForm({
   const total = formatFare(count * farePaisa);
 
   return (
-    <section className="mt-6 max-w-md rounded-lg border border-slate-300 bg-white p-4">
+    <Card as="section" className="mt-4">
       <h2 className="text-lg font-bold">Customer and cash</h2>
       <p className="mt-1 text-sm text-slate-700">
         {isStanding
@@ -67,13 +68,13 @@ export default function CustomerForm({
           Not sure if the ticket was sold? Look at{' '}
           <Link
             to="/counter/sales"
-            className="font-medium text-emerald-800 underline"
+            className="font-medium text-brand underline"
           >
             your sales of today
           </Link>{' '}
           first.
         </p>
       )}
-    </section>
+    </Card>
   );
 }

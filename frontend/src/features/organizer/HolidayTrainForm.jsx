@@ -2,14 +2,14 @@ import { useState } from 'react';
 
 import { addHolidayTrain } from '../../api/organizer.api';
 import { authorizedRequest } from '../../api/session';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
 import SelectField from '../../components/SelectField';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
-import { toDhakaDay } from '../../lib/dates';
-import { CARD } from './RemovableCard';
+import { getSaleDays } from '../../lib/dates';
 
 const FIRST_HOLIDAY_NUMBER = 901;
 const MAX_COACHES = 21;
@@ -38,7 +38,7 @@ function StationList({ stops, removed, newStops, error, onChange }) {
       <p className="mt-1 text-sm text-slate-600">
         Take away the stations where this train does not stop.
       </p>
-      <ul className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-300">
+      <ul className="mt-2 divide-y divide-slate-200 rounded-md border border-line">
         {stops.map(({ code, nameEn }) => {
           const time = newStopByCode.get(code);
           const isKept = !removed.includes(code);
@@ -56,7 +56,7 @@ function StationList({ stops, removed, newStops, error, onChange }) {
                         : removed.filter((one) => one !== code),
                     )
                   }
-                  className="size-5 shrink-0 accent-emerald-800"
+                  className="size-5 shrink-0 accent-brand"
                 />
                 <span className={isKept ? 'flex-1' : 'flex-1 text-slate-500'}>
                   {nameEn}
@@ -69,7 +69,7 @@ function StationList({ stops, removed, newStops, error, onChange }) {
           );
         })}
       </ul>
-      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </fieldset>
   );
 }
@@ -101,7 +101,7 @@ function CoachFields({ coachClasses, isNight, error }) {
           );
         })}
       </div>
-      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </fieldset>
   );
 }
@@ -142,7 +142,7 @@ function HolidayFields({ train, coachClasses, onAdded }) {
     );
   });
   const { fieldErrors } = form;
-  const today = toDhakaDay(new Date());
+  const { first: today } = getSaleDays();
 
   return (
     <SubmitForm form={form} button="Create holiday train">
@@ -224,7 +224,7 @@ export default function HolidayTrainForm({ coachClasses, onAdded }) {
     return <LoadState error={listError} />;
   }
   return (
-    <section className={`${CARD} pt-0`}>
+    <FormCard as="section" className="mt-4">
       <SelectField
         label="Copy the route of"
         value={copyFrom}
@@ -252,6 +252,6 @@ export default function HolidayTrainForm({ coachClasses, onAdded }) {
           }}
         />
       )}
-    </section>
+    </FormCard>
   );
 }

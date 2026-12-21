@@ -34,9 +34,9 @@ export default function TextField({
           aria-invalid={Boolean(error)}
           aria-describedby={note ? `${id}-note` : undefined}
           // Edge has its own eye button (ms-reveal). Two eyes would be confusing.
-          className={`w-full rounded-md border bg-white py-2 pl-3 [&::-ms-reveal]:hidden ${
+          className={`min-h-11 w-full rounded-md border bg-white py-2 pl-3 [&::-ms-reveal]:hidden ${
             children ? 'pr-12' : 'pr-3'
-          } ${error ? 'border-red-700' : 'border-slate-500'}`}
+          } ${error ? 'border-danger' : 'border-slate-500'}`}
           {...inputProps}
         />
         {children}
@@ -44,7 +44,7 @@ export default function TextField({
       {note && (
         <p
           id={`${id}-note`}
-          className={`mt-1 text-sm ${error ? 'text-red-700' : 'text-slate-600'}`}
+          className={`mt-1 text-sm ${error ? 'text-danger' : 'text-slate-600'}`}
         >
           {note}
         </p>

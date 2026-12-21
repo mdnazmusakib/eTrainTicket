@@ -7,7 +7,7 @@ import AppRoutes from './AppRoutes';
 const realFetch = global.fetch;
 
 beforeEach(() => {
-  // Never finishes: these tests check which page opens, not the backend status.
+  // Never finishes: these tests check which page opens, not what the backend answers.
   global.fetch = jest.fn(() => new Promise(() => {}));
 });
 
@@ -30,7 +30,9 @@ describe('AppRoutes', () => {
   it('shows the home page at /', () => {
     renderAt('/');
 
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Train tickets, made simple' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
   });
 

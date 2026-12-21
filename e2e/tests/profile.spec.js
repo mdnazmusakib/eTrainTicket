@@ -3,6 +3,7 @@ const { expect, test } = require('@playwright/test');
 const {
   ADMIN,
   PASSWORD,
+  clickInHeader,
   createPerson,
   logIn,
   readCode,
@@ -67,7 +68,7 @@ test('a user changes the name, phone, email and password', async ({
   });
 
   await test.step('log in with the new phone and the new password', async () => {
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await clickInHeader(page, 'Log out');
     await expect(
       page.getByRole('link', { name: 'Log in', exact: true }),
     ).toBeVisible();
@@ -86,7 +87,7 @@ test('the admin makes a user a TTE, and the user gets the TTE page', async ({
   const adminPage = await (await browser.newContext()).newPage();
   await logIn(adminPage, ADMIN);
 
-  await adminPage.getByRole('link', { name: 'User roles' }).click();
+  await clickInHeader(adminPage, 'User roles');
   await adminPage.getByLabel('Mobile number').fill(person.phone);
   await adminPage.getByRole('button', { name: 'Find user' }).click();
   await adminPage.getByLabel('New role').selectOption('TTE');
@@ -94,6 +95,6 @@ test('the admin makes a user a TTE, and the user gets the TTE page', async ({
   await expect(adminPage.getByText('The role is saved.')).toBeVisible();
 
   await page.reload();
-  await page.getByRole('link', { name: 'TTE portal' }).click();
+  await clickInHeader(page, 'TTE portal');
   await expect(page.getByRole('heading', { name: 'TTE portal' })).toBeVisible();
 });

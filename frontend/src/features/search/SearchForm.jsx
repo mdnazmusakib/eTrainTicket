@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { getSaleDays, isOnSale } from '../../lib/dates';
@@ -87,50 +89,54 @@ export default function SearchForm({ info, initial = EMPTY }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-md">
+    <Card as="form" onSubmit={handleSubmit} className="mt-4">
       {/* The browser shows these names as suggestions while people type. */}
       <datalist id={listId}>
         {stations.map(({ code, nameEn, nameBn }) => (
           <option key={code} value={nameEn} label={nameBn} />
         ))}
       </datalist>
-      <TextField
-        label="From"
-        list={listId}
-        autoComplete="off"
-        placeholder="Chattogram or চট্টগ্রাম"
-        error={stationError(from)}
-        {...inputProps('from')}
-      />
-      <TextField
-        label="To"
-        list={listId}
-        autoComplete="off"
-        placeholder="Dhaka or ঢাকা"
-        error={
-          isSameStation ? 'Please choose another station.' : stationError(to)
-        }
-        {...inputProps('to')}
-      />
-      <TextField
-        label="Date"
-        type="date"
-        min={first}
-        max={last}
-        hint="Tickets are on sale for today and the next 10 days."
-        {...inputProps('date')}
-      />
-      <ClassField
-        isReady={isReady}
-        trips={data?.trips}
-        error={error}
-        coachClasses={coachClasses}
-        value={values.class}
-        onChange={(code) => setValue('class', code)}
-      />
-      <button className="mt-6 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white">
+      {/* 1 field in a row on a phone, 2 on a tablet, 4 on a computer. The fields
+          have a space above them, so -mt-4 takes it away from the first row. */}
+      <div className="-mt-4 grid gap-x-4 sm:grid-cols-2 lg:grid-cols-4">
+        <TextField
+          label="From"
+          list={listId}
+          autoComplete="off"
+          placeholder="Chattogram or চট্টগ্রাম"
+          error={stationError(from)}
+          {...inputProps('from')}
+        />
+        <TextField
+          label="To"
+          list={listId}
+          autoComplete="off"
+          placeholder="Dhaka or ঢাকা"
+          error={
+            isSameStation ? 'Please choose another station.' : stationError(to)
+          }
+          {...inputProps('to')}
+        />
+        <TextField
+          label="Date"
+          type="date"
+          min={first}
+          max={last}
+          hint="Tickets are on sale for today and the next 10 days."
+          {...inputProps('date')}
+        />
+        <ClassField
+          isReady={isReady}
+          trips={data?.trips}
+          error={error}
+          coachClasses={coachClasses}
+          value={values.class}
+          onChange={(code) => setValue('class', code)}
+        />
+      </div>
+      <Button type="submit" className="mt-6 w-full sm:w-auto">
         Search trains
-      </button>
-    </form>
+      </Button>
+    </Card>
   );
 }

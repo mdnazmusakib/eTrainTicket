@@ -9,8 +9,8 @@ function Choice({ isActive, onClick, children }) {
       onClick={onClick}
       className={`h-full min-h-11 w-full cursor-pointer rounded-md border-2 px-3 py-2 text-left text-sm ${
         isActive
-          ? 'border-emerald-800 bg-emerald-800 text-white'
-          : 'border-slate-300 bg-white hover:border-emerald-700'
+          ? 'border-brand bg-brand text-white'
+          : 'border-line bg-white hover:border-brand'
       }`}
     >
       {children}
@@ -65,9 +65,7 @@ export function CoachPicker({ coaches, value, onChange }) {
     <section className="mt-6">
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-bold">Select coach</h2>
-        <p className="text-sm font-medium text-emerald-800">
-          {value.code} selected
-        </p>
+        <p className="text-sm font-medium text-brand">{value.code} selected</p>
       </div>
       <ul className="mt-2 flex flex-wrap gap-2">
         {coaches.map(({ id, code, freeSeats }) => (

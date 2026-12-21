@@ -155,7 +155,7 @@ frontend/src/
 ├─ hooks/                     # useApi (loads data for a page), useSubmit, useCountdown, useReturn
 ├─ features/                  # one folder per area: auth, search, trains, booking, payment, ticket, profile,
 │                             #   feedback, email, sms, admin, organizer, counter, tte, staff, home, notFound
-├─ components/                # shared UI: Layout, FormPage, TextField, ConfirmButton, LoadState, PagedList, ...
+├─ components/                # shared UI: Layout, Header, Button, Card, Notice, SideLayout, FormPage, TextField, ConfirmButton, LoadState, PagedList, ...
 └─ lib/                       # dates.js: days and times in Asia/Dhaka
 ```
 
@@ -167,6 +167,9 @@ frontend/src/
 - **Live updates.** `api/liveSeats.js` opens the line, and `useLiveSeats(tripId, reload)` uses it on the seat page. On `seats.changed`, the page loads the seat map again, at most once per second. Loading again (instead of changing colours from the message) is simpler and always shows the truth of the server. The same happens after every new connection (R13.2). When the server refuses an old token, the page gets a new one first.
 - **Chosen seats.** They live only in the seat page, until "Continue". `seatSelection.js` compares them with the newest seat map. Seats that somebody else has now open the pop-up (Sakib, 2026-12-15).
 - **Page changes.** `PageHeading` is the h1 of every page. It sets the title of the browser tab, and moves the focus to the heading, so a screen reader reads the new page. `BrokenLink` is the page for a wrong or old address.
+- **One look.** `index.css` has the colours with a meaning (`brand`, `danger`, `line`). `Button`, `Card`, `Notice` and `TextLink` are the only places for the look of buttons, white boxes, coloured boxes and links. Only the test payment page has its own look, because it plays another company.
+- **Next step.** `SideLayout` and `StickyBar` show the price and the next button beside the seats on a computer, and at the bottom of a phone. It is one element, not two.
+- **Menus.** `useDisclosure` opens and closes the phone menu and the account menu. It closes with Escape, a click outside, the Tab key, and on every new page.
 - **Coming back.** `useReturn` loads the bookings again when the user comes back to the tab, the window or the internet.
 - **Countdown.** `useCountdown` gets the remaining time from the server and compares with the clock at every tick, so a hidden tab or a sleeping PC shows no wrong time.
 - **Login for the search (AD-38).** `/search` is a protected page. The login remembers the whole address and comes back to the same search. The home page shows guests the way to the login. Stations, trains and timetables stay public.

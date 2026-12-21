@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import Button from '../../components/Button';
 import { countSeats } from './bookingText';
 
 /**
@@ -53,21 +54,13 @@ export default function LostSeatsDialog({
       </p>
       <div className="mt-5 flex flex-col gap-2">
         {free.length > 0 && (
-          <button
-            type="button"
-            onClick={onContinue}
-            className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
-          >
+          <Button onClick={onContinue}>
             Continue with the remaining {countSeats(free.length)}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          onClick={onChooseAgain}
-          className="min-h-11 cursor-pointer rounded-md border-2 border-emerald-800 px-4 py-2 font-medium text-emerald-800"
-        >
+        <Button look="quiet" onClick={onChooseAgain}>
           Select seats again
-        </button>
+        </Button>
       </div>
     </dialog>
   );

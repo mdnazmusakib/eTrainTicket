@@ -2,6 +2,7 @@ const { expect, test } = require('@playwright/test');
 
 const {
   PASSWORD,
+  clickInHeader,
   createPerson,
   getDay,
   logIn,
@@ -26,7 +27,7 @@ test('a user searches, changes the day, and reads a timetable', async ({
   await test.step('a guest must log in first, and comes back to the search', async () => {
     const person = createPerson();
     await register(page, person);
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await clickInHeader(page, 'Log out');
     await expect(
       page.getByRole('link', { name: 'Log in to search' }),
     ).toBeVisible();
@@ -114,7 +115,19 @@ test('every seat has its place, and the timetable fits on a phone', async ({
   // Seat 55 is alone in the last row, at the right window like seat 50.
   expect(await leftEdge('55')).toBe(await leftEdge('50'));
 
+  // The next step: beside the seats on a computer, at the bottom of a phone.
+  // This new user has no checked email yet, so it is not "Continue".
+  const nextStep = page.getByRole('link', {
+    name: 'Verify your email to book',
+  });
+  const seatsBox = await coach.boundingBox();
+  expect((await nextStep.boundingBox()).x).toBeGreaterThan(
+    seatsBox.x + seatsBox.width,
+  );
   await page.setViewportSize({ width: 375, height: 800 });
+  await page.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded();
+  await expect(nextStep).toBeInViewport({ ratio: 1 });
+
   await page.goto('/trains/741');
   const table = await page.getByRole('table').boundingBox();
   expect(table.x + table.width).toBeLessThanOrEqual(375);
@@ -144,7 +157,9 @@ test('a logged-in user finds the last search on another device', async ({
   const person = createPerson();
   await register(page, person);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Account of ${person.name}` }),
+  ).toBeVisible();
   await searchTrains(page, {
     from: 'Chattogram',
     to: 'Dhaka',

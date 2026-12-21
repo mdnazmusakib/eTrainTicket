@@ -1,1 +1,40 @@
 @import 'tailwindcss';
+
+/*
+ * The colours with a meaning. "bg-brand" says why a colour is there, and a new
+ * main colour is one change here, not one in every file.
+ */
+@theme {
+  --color-brand: var(--color-emerald-800);
+  --color-brand-dark: var(--color-emerald-900);
+  --color-danger: var(--color-red-700);
+  --color-danger-dark: var(--color-red-800);
+  --color-line: var(--color-slate-300);
+}
+
+@layer base {
+  /* The bar at the bottom of a phone must not cover the seat with the focus. */
+  html {
+    scroll-padding-bottom: 6rem;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Where the keyboard is. A mouse click does not show it. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* On the green header, a green line would be invisible. */
+  header :focus-visible {
+    outline-color: white;
+  }
+
+  /* The code sets the focus here for screen readers. Nobody can click a heading. */
+  h1:focus {
+    outline: none;
+  }
+}

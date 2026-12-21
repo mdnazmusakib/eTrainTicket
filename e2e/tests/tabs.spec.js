@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-const { createPerson, logIn, register } = require('../helpers');
+const { clickInHeader, createPerson, logIn, register } = require('../helpers');
 
 // Two pages of one context are two tabs of one browser: they share the cookies.
 test('login and logout reach the other tab without a reload', async ({
@@ -15,7 +15,7 @@ test('login and logout reach the other tab without a reload', async ({
   await expect(profile).toBeVisible();
 
   await test.step('logout', async () => {
-    await firstTab.getByRole('button', { name: 'Log out' }).click();
+    await clickInHeader(firstTab, 'Log out');
 
     await expect(
       secondTab.getByRole('heading', { name: 'Log in' }),
@@ -40,7 +40,7 @@ test('a logout in one browser does not log out another device', async ({
   const laptop = await (await browser.newContext()).newPage();
   await logIn(laptop, person);
 
-  await phone.getByRole('button', { name: 'Log out' }).click();
+  await clickInHeader(phone, 'Log out');
   await expect(
     phone.getByRole('link', { name: 'Log in', exact: true }),
   ).toBeVisible();

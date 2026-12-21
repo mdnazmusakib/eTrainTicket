@@ -1,3 +1,4 @@
+import FormCard from './FormCard';
 import SubmitForm from './SubmitForm';
 import PageHeading from './PageHeading';
 
@@ -24,9 +25,11 @@ export default function FormPage({
     <div className="mx-auto max-w-md">
       <PageHeading>{title}</PageHeading>
       {intro}
-      <SubmitForm form={form} button={button}>
-        {children}
-      </SubmitForm>
+      <FormCard className="mt-4">
+        <SubmitForm form={form} button={button}>
+          {children}
+        </SubmitForm>
+      </FormCard>
       {footer}
     </div>
   );

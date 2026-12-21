@@ -1,13 +1,12 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useNames } from '../search/useNames';
 import TicketCard from '../ticket/TicketCard';
-
-const LINK = 'inline-flex min-h-11 items-center text-emerald-800 underline';
 
 /** A ticket from the counter, to print for the customer (R1.9, R19). */
 export default function SaleTicketPage() {
@@ -51,9 +50,7 @@ export default function SaleTicketPage() {
           : 'This ticket is not refundable.'
       }
     >
-      <Link to="/counter" className={LINK}>
-        Sell the next ticket
-      </Link>
+      <TextLink to="/counter">Sell the next ticket</TextLink>
     </TicketCard>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { getSms } from '../../api/profile.api';
+import Card from '../../components/Card';
 import PageHeading from '../../components/PageHeading';
 import { formatMoment } from '../../lib/dates';
 
@@ -30,7 +31,7 @@ export default function SmsPage() {
         to a real phone. Reload the page to see new messages.
       </p>
       {hasFailed && (
-        <p role="alert" className="mt-4 font-medium text-red-700">
+        <p role="alert" className="mt-4 font-medium text-danger">
           The messages could not be loaded. Please try again.
         </p>
       )}
@@ -44,15 +45,12 @@ export default function SmsPage() {
       )}
       <ul>
         {messages?.map(({ id, phone, text, createdAt }) => (
-          <li
-            key={id}
-            className="mt-4 rounded-md border border-slate-300 bg-white p-4"
-          >
+          <Card as="li" key={id} className="mt-3">
             <p className="text-sm text-slate-600">
               To {phone}, {formatMoment(createdAt)}
             </p>
-            <p className="mt-1">{text}</p>
-          </li>
+            <p className="mt-1 wrap-anywhere">{text}</p>
+          </Card>
         ))}
       </ul>
     </>
