@@ -3,7 +3,11 @@ import { useSearchParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import { cancelTrip } from '../../api/staffTrips.api';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
+import Notice from '../../components/Notice';
 import PageHeading from '../../components/PageHeading';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
@@ -11,10 +15,6 @@ import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatMoment } from '../../lib/dates';
 import { countSeats, formatFare } from '../booking/bookingText';
-
-const CARD = 'mt-4 rounded-lg border border-slate-300 bg-white p-4';
-const BUTTON =
-  'mt-4 min-h-11 w-full cursor-pointer rounded-md px-6 py-2 font-medium sm:w-auto';
 
 const countBookings = (count) => `${count} booking${count === 1 ? '' : 's'}`;
 
@@ -26,7 +26,7 @@ function CancelForm({ area, trip, onDone, onBack }) {
   });
 
   return (
-    <section className="mt-4 rounded-lg border-2 border-red-700 bg-red-50 p-4">
+    <Notice tone="danger">
       <h3 className="text-lg font-bold">Cancel this train for everybody?</h3>
       <p className="mt-1">
         {trip.paidBookings > 0
@@ -47,15 +47,15 @@ function CancelForm({ area, trip, onDone, onBack }) {
           maxLength={200}
         />
       </SubmitForm>
-      <button
-        type="button"
+      <Button
+        look="quiet"
         onClick={onBack}
         disabled={form.isSending}
-        className={`${BUTTON} border border-slate-400 bg-white`}
+        className="mt-3 w-full"
       >
         No, go back
-      </button>
-    </section>
+      </Button>
+    </Notice>
   );
 }
 
@@ -64,8 +64,8 @@ function CancelledNotice({ cancellation, paidBookings, holds }) {
   const waiting = paidBookings + holds;
 
   return (
-    <div role="status" className="mt-4 border-l-4 border-red-700 pl-3">
-      <p className="font-bold text-red-700">This train is cancelled</p>
+    <div role="status" className="mt-4">
+      <p className="font-bold text-danger">This train is cancelled</p>
       <p className="mt-1 wrap-anywhere">Reason: {reason}</p>
       <p className="mt-1 text-sm text-slate-600">
         {formatMoment(at)}
@@ -90,7 +90,7 @@ function TripDetails({ area, trip, onChange }) {
   ];
 
   return (
-    <section aria-label="Found train" className={CARD}>
+    <Card as="section" aria-label="Found train" className="mt-4">
       <h2 className="text-lg font-bold">
         {train.nameEn} ({train.number})
       </h2>
@@ -115,13 +115,13 @@ function TripDetails({ area, trip, onChange }) {
         </p>
       )}
       {!cancellation && !hasLeft && !isAsking && (
-        <button
-          type="button"
+        <Button
+          look="quiet"
           onClick={() => setIsAsking(true)}
-          className={`${BUTTON} border border-red-700 bg-white text-red-700 hover:bg-red-50`}
+          className="mt-4 w-full sm:w-auto"
         >
           Cancel this train
-        </button>
+        </Button>
       )}
       {!cancellation && !hasLeft && isAsking && (
         <CancelForm
@@ -131,7 +131,7 @@ function TripDetails({ area, trip, onChange }) {
           onBack={() => setIsAsking(false)}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -185,7 +185,7 @@ export default function TripsPage({ area }) {
         station.
       </p>
       {/* key: after the back button, the fields show the train of the URL. */}
-      <form key={query} onSubmit={handleSubmit} className={`${CARD} pt-0`}>
+      <FormCard as="form" key={query} onSubmit={handleSubmit} className="mt-4">
         <TextField
           label="Date"
           name="date"
@@ -201,12 +201,10 @@ export default function TripsPage({ area }) {
           title="A train number, for example 701"
           defaultValue={train}
         />
-        <button
-          className={`${BUTTON} bg-emerald-800 text-white hover:bg-emerald-900`}
-        >
+        <Button type="submit" className="mt-6 w-full sm:w-auto">
           Find train
-        </button>
-      </form>
+        </Button>
+      </FormCard>
       {date && train && (
         <FoundTrip key={`trip ${query}`} area={area} query={query} />
       )}

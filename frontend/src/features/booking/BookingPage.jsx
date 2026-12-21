@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
 import LoadState from '../../components/LoadState';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useReturn } from '../../hooks/useReturn';
 import { useNames } from '../search/useNames';
@@ -99,12 +100,9 @@ export default function BookingPage() {
         <BookingResult booking={booking} />
       )}
       {(isConfirming || booking.remainingMs === 0) && price}
-      <Link
-        to="/bookings"
-        className="mt-6 inline-block text-emerald-800 underline"
-      >
+      <TextLink to="/bookings" className="mt-4">
         My bookings
-      </Link>
+      </TextLink>
     </>
   );
 }

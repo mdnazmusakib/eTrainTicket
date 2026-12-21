@@ -22,7 +22,7 @@ export default function LoginPage() {
       footer={
         <p className="mt-4">
           No account yet?{' '}
-          <Link to="/register" className="text-emerald-800 underline">
+          <Link to="/register" className="text-brand underline">
             Create an account
           </Link>
         </p>

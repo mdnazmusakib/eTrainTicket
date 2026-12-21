@@ -2,6 +2,7 @@ const { expect, test } = require('@playwright/test');
 
 const {
   PASSWORD,
+  clickInHeader,
   createPerson,
   expectFits,
   holdFirstSeat,
@@ -74,7 +75,7 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
   });
 
   await test.step('the page "Emails" has the same email, and not the one that waits', async () => {
-    await page.getByRole('link', { name: 'Emails' }).click();
+    await clickInHeader(page, 'Emails');
     const sent = page.getByRole('main');
     await expect(sent.getByRole('listitem')).toHaveCount(2);
     await expect(sent).toContainText('Your verification code');
@@ -91,7 +92,7 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
   });
 
   await test.step('my bookings has it under "Upcoming"', async () => {
-    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await clickInHeader(page, 'My bookings');
 
     await expect(page.getByRole('listitem')).toHaveCount(1);
     await expect(page.getByRole('listitem')).toContainText(pnr);
@@ -107,8 +108,10 @@ test('a paid ticket: page, email, list, and the check by somebody else', async (
   await test.step('after a scan, a guest logs in and sees the result at once', async () => {
     const checker = createPerson();
     await register(other, checker);
-    await other.getByRole('button', { name: 'Log out' }).click();
-    await expect(other.getByRole('link', { name: 'Register' })).toBeVisible();
+    await clickInHeader(other, 'Log out');
+    await expect(
+      other.getByRole('link', { name: 'Log in to search' }),
+    ).toBeVisible();
 
     // The address inside of the QR code.
     await other.goto(`/verify-ticket?pnr=${pnr}`);

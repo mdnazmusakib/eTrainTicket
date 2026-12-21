@@ -2,6 +2,7 @@ const { expect, test } = require('@playwright/test');
 
 const {
   ADMIN,
+  clickInHeader,
   expectFits,
   getDay,
   logIn,
@@ -128,7 +129,7 @@ test('two standing passengers get a seat on the train: one online, one in cash',
     ).not.toHaveCount(0);
     await photo(tte, 'tte-4-coach');
 
-    await tte.getByRole('link', { name: "Today's cash" }).click();
+    await clickInHeader(tte, "Today's cash");
     await expect(tte.getByText('Seat KA-3')).toBeVisible();
     await photo(tte, 'tte-5-cash');
   });

@@ -1,6 +1,6 @@
 # Proposed Implementation Roadmap
 
-> **Status:** APPROVED by Sakib on 2026-12-11 together with the audit. Business rules: `docs/BUSINESS_RULES.md`. **Coding started on 2026-12-12.** P0 to P3 are complete and merged into `dev` (2026-12-15); P4 is in progress. All business questions (Q-01 to Q-50, U1 to U10) are answered.
+> **Status:** APPROVED by Sakib on 2026-12-11 together with the audit. Business rules: `docs/BUSINESS_RULES.md`. **Coding started on 2026-12-12.** P0 to P8 are complete, and P9 is in its last part (2026-12-17). All business questions (Q-01 to Q-50, U1 to U10) are answered.
 > **Audit date:** 2026-12-11
 > Every task below follows the CLAUDE.md task loop: plan → beginner version → snapshot → industrial version → explanation → your check → commit after approval. Every feature lives on its own `feature/<name>` branch from `dev` (CLAUDE.md section 7).
 
@@ -31,11 +31,11 @@
 
 | Part | What | Requirements | Status |
 |---|---|---|---|
-| 1 | Safe for the internet: real visitor address, logs without personal data, strict settings, clean stop, page files, no real emails | R15.2, DB5 | Merged into `dev` (2026-12-16). DB5 is done (2026-12-17), R15.2 waits for the test online in part 4 |
+| 1 | Safe for the internet: real visitor address, logs without personal data, strict settings, clean stop, page files, no real emails | R15.2, DB5 | Merged into `dev` (2026-12-16). DB5 and R15.2 are done (2026-12-17) |
 | 2 | Load test with k6, security test of the whole app | R16.5, R2.6 | **Done**, merged into `dev` (2026-12-17) |
 | 3 | Online database (Supabase) and Redis (Upstash), backups, PostgreSQL update on the PC | DB2, DB3, DB4, DB6, DB7 | **Done** (2026-12-17, confirmed by Sakib). Supabase and Upstash are in Singapore |
-| 4 | Automatic deployment (Render, Vercel), live website, one real sandbox payment | R28.6, R29.2, R10.1, R10.4, R15.2 | In progress (2026-12-17): built, not online yet. Steps: `docs/setup/deployment.md` |
-| 5 | Graphify, README, last full test and review | R17, R16, R23, R28, R29, R30 | Not started |
+| 4 | Automatic deployment (Render, Vercel), live website, one real sandbox payment | R28.6, R29.2, R10.1, R10.4, R15.2 | Online since 2026-12-17: <https://etrain-demo.vercel.app>. R28.6, R29.2 and R15.2 are done (confirmed by Sakib). R10.1 and R10.4 wait for one more try with SSLCommerz |
+| 5 | Graphify, README, last full test and review | R17, R16, R23, R28, R29, R30 | In progress (2026-12-17): built, waits for the full test on GitHub and the check by Sakib |
 
 Parts 3 and 4 have no email work any more (Sakib, 2026-12-16). Each part needs an own approval.
 

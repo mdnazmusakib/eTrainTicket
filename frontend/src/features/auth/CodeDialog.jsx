@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import Button from '../../components/Button';
+
 /**
  * Shows the code of a new account. WHY in the website: the app never sends a real
  * email (Sakib, 2026-12-16).
@@ -34,20 +36,10 @@ export default function CodeDialog({ code, onUse, onClose }) {
         sent. You also find the code on the page “Emails”.
       </p>
       <div className="mt-5 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={onUse}
-          className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
-        >
-          Use this code
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 cursor-pointer rounded-md border-2 border-emerald-800 px-4 py-2 font-medium text-emerald-800"
-        >
+        <Button onClick={onUse}>Use this code</Button>
+        <Button look="quiet" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
     </dialog>
   );

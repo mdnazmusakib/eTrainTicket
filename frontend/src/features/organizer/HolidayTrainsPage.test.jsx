@@ -85,6 +85,16 @@ const chooseTrain = async () => {
 const removeButton = () =>
   screen.findByRole('button', { name: 'Remove holiday train 901' });
 
+// The dates of this file stay the same, so "today" must stay the same too. Without
+// this, the tests fail when 20 December 2026 is over.
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-14T06:00:00Z'));
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe('holiday trains page (R2.3)', () => {
   it('only normal trains can be copied', async () => {
     openPage([]);

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { authorizedRequest } from '../../api/session';
+import Button from '../../components/Button';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import TextField from '../../components/TextField';
@@ -45,7 +47,7 @@ export default function VerifyTicketPage() {
         Find out if a ticket is real. Type the PNR, or scan the QR code of the
         ticket with the camera of your phone.
       </p>
-      <form onSubmit={handleSubmit}>
+      <FormCard as="form" onSubmit={handleSubmit} className="mt-4">
         <TextField
           // Another PNR in the address, for example after "back", fills the field.
           key={pnr}
@@ -62,10 +64,10 @@ export default function VerifyTicketPage() {
               : undefined
           }
         />
-        <button className="mt-4 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900">
+        <Button type="submit" className="mt-6 w-full">
           Verify ticket
-        </button>
-      </form>
+        </Button>
+      </FormCard>
       {!hasWrongForm && isPnr(pnr) && (
         <>
           {/* Never an old "real" next to a new problem. */}

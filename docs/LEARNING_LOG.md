@@ -473,3 +473,32 @@ Full explanation: [docs/learn/37-live-website/explanation.md](learn/37-live-webs
 - **Pin an action:** use the number of the commit, because a name like `v7` can move to other code
 - **Migrations may only add:** for some minutes, the old and the new server use the same tables
 - **Check the version, not only the answer:** otherwise the old version says "all good"
+
+## Task 38 (2026-12-17): final review and code map (P9 part 5)
+
+Full explanation: [docs/learn/38-final-review/explanation.md](learn/38-final-review/explanation.md)
+
+- **Knowledge graph:** dots (files, functions) and lines (imports, calls) between them
+- **Static analysis:** a tool reads the code and does not run it
+- **Extracted and inferred:** a line is really written in the code, or the tool has concluded it
+- **Virtual environment (Python):** an own folder for the packages of one tool, like `node_modules`
+- **Hub:** a dot with very many lines. A change there touches many places
+- **Documents get old:** compare them with the code before you finish
+- **Known limitation:** say honestly what does not work, and why
+
+## Task 39 (2026-12-17): a simpler website
+
+Full explanation: [docs/learn/39-simple-ui/explanation.md](learn/39-simple-ui/explanation.md)
+
+- **Disclosure:** a button that shows and hides a part of the page. `aria-expanded` says if it is open
+- **Mobile-first:** classes without a prefix are for the phone, `lg:` is only for wide windows
+- **Design token:** a name for what a colour is for, such as `brand`
+- **Shared component:** one place for one look, so a change is made only once
+- **Event listener clean-up:** what an effect adds, it must also remove
+- **Jest knows no CSS:** only a real browser can say if people see something
+- **Visual hierarchy:** what people look for (time, price) is big, the rest is normal or grey
+- **`position: sticky`:** scrolls, but stops at the edge of the window. It never leaves its parent
+- **`display: contents`:** the box disappears, and only its children stay
+- **Contrast:** how different the text and its background are. Normal text needs at least 4.5 to 1
+- **Time bomb:** a test with a fixed date and the real clock. It is green today and red on a later day
+- **`overrides`:** tells npm which version to use, also inside of other packages

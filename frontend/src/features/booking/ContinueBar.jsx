@@ -1,10 +1,11 @@
-import { Link } from 'react-router';
-
+import Button from '../../components/Button';
+import StickyBar from '../../components/StickyBar';
+import TextLink from '../../components/TextLink';
 import { useAuth } from '../../context/AuthContext';
 import { formatFare } from './bookingText';
 
 /**
- * The price and the next step. On a small screen, it stays at the bottom.
+ * The price and the next step, at the bottom of a phone or beside the seats.
  *
  * @param {object} props
  * @param {string} props.label - what the user buys, for example "2 seats selected"
@@ -23,27 +24,20 @@ export default function ContinueBar({
   const { user } = useAuth();
 
   return (
-    <div className="sticky bottom-0 -mx-4 mt-6 flex items-center justify-between gap-4 border-t border-slate-300 bg-white px-4 py-3">
+    <StickyBar>
       <p aria-live="polite">
         <span className="block text-sm text-slate-600">{label}</span>
-        <span className="block text-lg font-bold tabular-nums">
+        <span className="block text-2xl font-bold tabular-nums">
           {formatFare(totalPaisa)}
         </span>
       </p>
       {user.isVerified ? (
-        <button
-          type="button"
-          disabled={isDisabled || isSending}
-          onClick={onContinue}
-          className="min-h-11 cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
-        >
+        <Button disabled={isDisabled || isSending} onClick={onContinue}>
           {isSending ? 'Please wait...' : 'Continue'}
-        </button>
+        </Button>
       ) : (
-        <Link to="/verify-email" className="text-emerald-800 underline">
-          Verify your email to book
-        </Link>
+        <TextLink to="/verify-email">Verify your email to book</TextLink>
       )}
-    </div>
+    </StickyBar>
   );
 }

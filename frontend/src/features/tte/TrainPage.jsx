@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import BrokenLink from '../../components/BrokenLink';
+import Card from '../../components/Card';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
+import TextLink from '../../components/TextLink';
 import { formatMoment } from '../../lib/dates';
 import { formatFare } from '../booking/bookingText';
 import { useNames } from '../search/useNames';
@@ -11,7 +13,6 @@ import CoachSeats from './CoachSeats';
 import GiveSeat from './GiveSeat';
 import Passenger from './Passenger';
 import TicketSearch from './TicketSearch';
-import { CARD } from './look';
 import { describePosition } from './trainStatus';
 import { useLiveApi } from './useLiveApi';
 
@@ -61,7 +62,7 @@ export default function TrainPage() {
         {nameOf(trip.from)} to {nameOf(trip.to)}, {formatMoment(departureAt)}
       </p>
       {error && <LoadState error={error} onRetry={reload} />}
-      <section className={CARD}>
+      <Card as="section" className="mt-4">
         <h2 className="font-bold">Where is the train?</h2>
         <p role="status" className="mt-1">
           {status.stops}
@@ -69,10 +70,10 @@ export default function TrainPage() {
         <p className="mt-1 text-sm text-slate-700">
           {status.time}, by the timetable
         </p>
-      </section>
+      </Card>
 
       {sold && (
-        <p role="status" className="mt-2 font-medium text-emerald-800">
+        <p role="status" className="mt-2 font-medium text-brand">
           {sold}
         </p>
       )}
@@ -84,7 +85,7 @@ export default function TrainPage() {
       ) : (
         <ul>
           {standing.map((ticket) => (
-            <li key={ticket.bookingId} className={CARD}>
+            <Card as="li" key={ticket.bookingId} className="mt-3">
               <Passenger passenger={ticket.passenger} />
               <p className="mt-1 text-sm text-slate-700">
                 {ticket.places[0]}. {nameOf(ticket.from)} to {nameOf(ticket.to)}
@@ -94,7 +95,7 @@ export default function TrainPage() {
                 ticket={ticket}
                 toName={nameOf(ticket.to)}
               />
-            </li>
+            </Card>
           ))}
         </ul>
       )}
@@ -106,12 +107,9 @@ export default function TrainPage() {
         nameOf={nameOf}
         version={data}
       />
-      <Link
-        to="/tte"
-        className="mt-6 inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
+      <TextLink to="/tte" className="mt-4">
         All trains
-      </Link>
+      </TextLink>
     </div>
   );
 }

@@ -1,6 +1,11 @@
 const { expect, test } = require('@playwright/test');
 
-const { getSeat, openSeats, registerAndVerify } = require('../helpers');
+const {
+  clickInHeader,
+  getSeat,
+  openSeats,
+  registerAndVerify,
+} = require('../helpers');
 
 /** The number of a "<n> free" class button. */
 async function readFreeSeats(page, className) {
@@ -109,7 +114,7 @@ test('two users: live colours, the pop-up, the payment time, and release', async
   });
 
   await test.step('my bookings has the hold as a message, and not the released one', async () => {
-    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await clickInHeader(page, 'My bookings');
     await expect(
       page.getByRole('heading', { name: 'Complete your payment' }),
     ).toHaveCount(1);

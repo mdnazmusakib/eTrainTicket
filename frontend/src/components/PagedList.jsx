@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { authorizedRequest } from '../api/session';
 import { useApi } from '../hooks/useApi';
 import LoadState from './LoadState';
+import Button from './Button';
 
 /**
  * A list that loads one part at a time. The button "Show more" opens the next
@@ -50,13 +51,9 @@ export default function PagedList({ after, ...props }) {
         (isOpen ? (
           <PagedList {...props} after={rows.at(-1).id} />
         ) : (
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="mt-4 min-h-11 cursor-pointer rounded-md border border-slate-400 bg-white px-6 py-2 font-medium"
-          >
+          <Button onClick={() => setIsOpen(true)} look="quiet" className="mt-4">
             Show more
-          </button>
+          </Button>
         ))}
     </>
   );

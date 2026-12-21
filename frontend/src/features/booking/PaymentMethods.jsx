@@ -29,7 +29,7 @@ export default function PaymentMethods({
           return (
             <label
               key={provider}
-              className={`flex min-h-11 items-start gap-3 rounded-lg border-2 border-slate-300 p-4 ${isDown ? 'cursor-not-allowed bg-slate-100' : 'cursor-pointer bg-white'} has-checked:border-emerald-800 has-checked:bg-emerald-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-emerald-800`}
+              className={`flex min-h-11 items-start gap-3 rounded-lg border border-line p-4 ${isDown ? 'cursor-not-allowed bg-slate-100' : 'cursor-pointer bg-white'} has-checked:border-brand has-checked:bg-emerald-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand`}
             >
               <input
                 type="radio"
@@ -38,7 +38,7 @@ export default function PaymentMethods({
                 checked={provider === selected}
                 disabled={isDown}
                 onChange={() => onSelect(provider)}
-                className="mt-1 size-4 shrink-0 accent-emerald-800"
+                className="mt-1 size-4 shrink-0 accent-brand"
               />
               <span>
                 <span className="block font-medium">{name}</span>

@@ -1,3 +1,4 @@
+import Card from '../../components/Card';
 import PageHeading from '../../components/PageHeading';
 import JourneyDetails from './JourneyDetails';
 
@@ -11,7 +12,7 @@ import JourneyDetails from './JourneyDetails';
  */
 export default function JourneyCard({ step, train, ...details }) {
   return (
-    <section className="rounded-lg border border-slate-300 bg-white p-4">
+    <Card as="section">
       <PageHeading
         title={`${step}, ${train.nameEn} (${train.number})`}
         className="text-xl font-bold"
@@ -19,6 +20,6 @@ export default function JourneyCard({ step, train, ...details }) {
         {train.nameEn} ({train.number})
       </PageHeading>
       <JourneyDetails {...details} />
-    </section>
+    </Card>
   );
 }

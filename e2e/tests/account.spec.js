@@ -1,6 +1,12 @@
 const { expect, test } = require('@playwright/test');
 
-const { PASSWORD, createPerson, readCode, register } = require('../helpers');
+const {
+  PASSWORD,
+  clickInHeader,
+  createPerson,
+  readCode,
+  register,
+} = require('../helpers');
 
 // One long test on purpose: it is the way of a real new user, from start to end.
 test('a new user registers, verifies the email, logs out and logs in', async ({
@@ -30,17 +36,17 @@ test('a new user registers, verifies the email, logs out and logs in', async ({
     await page.screenshot({ path: testInfo.outputPath('code-popup.png') });
     await popup.getByRole('button', { name: 'Close' }).click();
 
-    await header.getByRole('link', { name: 'Emails' }).click();
+    await clickInHeader(page, 'Emails');
     await page.getByText('Your verification code').first().click();
     await expect(page.getByText(`Your code is ${code}.`)).toBeVisible();
-    await header.getByRole('link', { name: 'SMS' }).click();
+    await clickInHeader(page, 'SMS');
     await expect(
       page.getByRole('heading', { name: 'SMS messages' }),
     ).toBeVisible();
   });
 
   await test.step('the code of the pop-up works', async () => {
-    await header.getByRole('link', { name: 'Verify email' }).click();
+    await clickInHeader(page, 'Verify email');
     await page.getByRole('button', { name: 'Send a new code' }).click();
     await page.getByRole('button', { name: 'Use this code' }).click();
     await page.getByRole('button', { name: 'Verify' }).click();
@@ -62,7 +68,7 @@ test('a new user registers, verifies the email, logs out and logs in', async ({
   });
 
   await test.step('log out', async () => {
-    await header.getByRole('button', { name: 'Log out' }).click();
+    await clickInHeader(page, 'Log out');
     await expect(
       header.getByRole('link', { name: 'Log in', exact: true }),
     ).toBeVisible();

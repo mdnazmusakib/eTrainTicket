@@ -1,3 +1,4 @@
+import Tag from '../../components/Tag';
 import TrainRating from '../../components/TrainRating';
 import { formatPeriod } from '../../lib/dates';
 
@@ -70,8 +71,8 @@ export default function Timetable({ train }) {
   const last = stops.at(-1);
 
   return (
-    <article className="mt-6 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
-      <header className="border-b border-slate-300 bg-emerald-50 p-4 sm:p-6">
+    <article className="mt-6 overflow-hidden rounded-lg border border-line bg-white">
+      <header className="border-b border-line bg-emerald-50 p-4 sm:p-6">
         <h2 className="text-xl font-bold">
           {nameEn} ({number})
         </h2>
@@ -79,9 +80,9 @@ export default function Timetable({ train }) {
           {nameBn}
         </p>
         {holiday && (
-          <p className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-sm font-medium text-amber-950">
-            Holiday train
-          </p>
+          <div className="mt-2 flex">
+            <Tag>Holiday train</Tag>
+          </div>
         )}
         <TrainRating rating={rating} />
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -109,7 +110,7 @@ export default function Timetable({ train }) {
       </header>
       <table className="w-full text-left tabular-nums">
         <caption className="sr-only">All stops in route order</caption>
-        <thead className="border-b border-slate-300 text-sm text-slate-600">
+        <thead className="border-b border-line text-sm text-slate-600">
           <tr>
             {['Station', 'Arrives', 'Leaves'].map((title) => (
               <th key={title} scope="col" className="px-3 py-3 sm:px-6">

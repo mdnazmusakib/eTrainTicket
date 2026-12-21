@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { authorizedRequest } from '../../api/session';
 import { sellUpgrade } from '../../api/tte.api';
+import Button from '../../components/Button';
 import ConfirmButton from '../../components/ConfirmButton';
 import LoadState from '../../components/LoadState';
 import SelectField from '../../components/SelectField';
@@ -57,13 +58,9 @@ function SeatChoice({ tripId, ticket, price, toName, onSold }) {
           onSold(passenger, upgrade);
         }}
       />
-      <button
-        type="button"
-        onClick={reload}
-        className="mt-2 min-h-11 cursor-pointer text-emerald-800 underline"
-      >
+      <Button look="quiet" onClick={reload} className="mt-3 w-full">
         Look again for free seats
-      </button>
+      </Button>
     </>
   );
 }
@@ -100,12 +97,12 @@ export default function GiveSeat(props) {
     return <SeatChoice {...props} />;
   }
   return (
-    <button
-      type="button"
+    <Button
+      look="quiet"
       onClick={() => setIsOpen(true)}
-      className="mt-3 min-h-11 w-full cursor-pointer rounded-md border-2 border-emerald-800 bg-white px-4 py-2 font-medium text-emerald-900 hover:bg-emerald-50"
+      className="mt-3 w-full"
     >
       Find a free seat
-    </button>
+    </Button>
   );
 }

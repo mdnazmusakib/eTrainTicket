@@ -3,6 +3,7 @@ const { expect, test } = require('@playwright/test');
 const {
   ADMIN,
   PASSWORD,
+  clickInHeader,
   expectFits,
   finishJourney,
   getDay,
@@ -40,8 +41,10 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
     await finishJourney(request, passenger.email);
     const { subject, text } = await readLastMail(request, passenger.email);
     expect(subject).toMatch(/^How was your journey\? .*\(741\)$/);
-    await page.getByRole('button', { name: 'Log out' }).click();
-    await expect(page.getByRole('link', { name: 'Register' })).toBeVisible();
+    await clickInHeader(page, 'Log out');
+    await expect(
+      page.getByRole('link', { name: 'Log in to search' }),
+    ).toBeVisible();
 
     await page.goto(text.match(/http\S+\/feedback/)[0]);
     await page.getByLabel('Mobile number').fill(passenger.phone);
@@ -54,7 +57,7 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
   });
 
   await test.step('who has missed the email starts in my bookings', async () => {
-    await page.getByRole('link', { name: 'My bookings' }).first().click();
+    await clickInHeader(page, 'My bookings');
     await expect(
       page.getByRole('link', { name: 'Rate this journey' }),
     ).toBeVisible();
@@ -123,7 +126,7 @@ test('a passenger rates a journey, and everybody sees the stars', async ({
 
   await test.step('only the admin reads the complaint', async () => {
     await logIn(admin, ADMIN);
-    await admin.getByRole('link', { name: 'Passenger feedback' }).click();
+    await clickInHeader(admin, 'Passenger feedback');
     await admin.getByLabel(/^Train number/).fill('741');
     await admin.getByLabel('Only with a complaint').check();
     await admin.getByRole('button', { name: 'Show', exact: true }).click();

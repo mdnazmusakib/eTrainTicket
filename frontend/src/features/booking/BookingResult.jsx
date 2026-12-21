@@ -1,5 +1,6 @@
-import { Link } from 'react-router';
-
+import Button from '../../components/Button';
+import Notice from '../../components/Notice';
+import TextLink from '../../components/TextLink';
 import { formatMoment, toDhakaDay } from '../../lib/dates';
 import { toSearchUrl, toSeatsUrl, toStandingUrl } from '../search/searchUrls';
 import {
@@ -15,7 +16,7 @@ function Check() {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="size-10 shrink-0 fill-none stroke-emerald-800 stroke-2"
+      className="size-10 shrink-0 fill-none stroke-brand stroke-2"
     >
       <circle cx="12" cy="12" r="10" />
       <path d="m7.5 12.5 3 3 6-7" strokeLinecap="round" />
@@ -26,10 +27,7 @@ function Check() {
 /** We have asked the payment service, and it has no answer yet. */
 export function ConfirmingPanel({ isOver }) {
   return (
-    <section
-      role="status"
-      className="mt-6 rounded-lg border-2 border-amber-600 bg-amber-50 p-4"
-    >
+    <Notice tone="warning" role="status">
       <h2 className="text-lg font-bold">
         We&apos;re confirming your payment...
       </h2>
@@ -43,7 +41,7 @@ export function ConfirmingPanel({ isOver }) {
           your place when it is free. If not, you get all your money back.
         </p>
       )}
-    </section>
+    </Notice>
   );
 }
 
@@ -56,7 +54,7 @@ export function RefundNotice({
   paidAt,
 }) {
   return (
-    <section className="mt-4 rounded-lg border-2 border-sky-800 bg-sky-50 p-4">
+    <Notice tone="info">
       <h2 className="text-lg font-bold">
         {getRefundNotes([{ status, amountPaisa }])[0]}
       </h2>
@@ -71,7 +69,7 @@ export function RefundNotice({
           ? `Paid back on ${formatMoment(paidAt)}. This is a simulation, so no real money moves.`
           : 'In real life, this takes up to 8 working days. In this simulation, it takes about 10 minutes.'}
       </p>
-    </section>
+    </Notice>
   );
 }
 
@@ -86,39 +84,33 @@ export function BookingResult({ booking }) {
     <>
       <div role="status">
         {status === 'CONFIRMED' ? (
-          <section className="mt-6 flex gap-4 rounded-lg border-2 border-emerald-800 bg-emerald-50 p-4">
-            <Check />
-            <div>
-              <h2 className="text-lg font-bold">
-                {booking.isStanding
-                  ? 'Your standing ticket is booked'
-                  : 'Your seats are booked'}
-              </h2>
-              <p className="mt-1">
-                We have received your payment of {formatFare(totalPaisa)}.
-              </p>
-              <p className="mt-1">
-                PNR: <strong className="font-mono">{pnr}</strong>. We also send
-                it to your email.
-              </p>
-              <Link
-                to={`/bookings/${id}/ticket`}
-                className="mt-3 inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-6 py-2 font-medium text-white hover:bg-emerald-900"
-              >
-                View ticket
-              </Link>
-              {booking.canUpgrade && (
-                <p className="mt-3">
-                  <Link
-                    to={`/bookings/${id}/upgrade`}
-                    className="inline-flex min-h-11 items-center font-medium text-emerald-800 underline"
-                  >
-                    Look for a free seat
-                  </Link>
+          <Notice tone="success">
+            <div className="flex gap-4">
+              <Check />
+              <div>
+                <h2 className="text-lg font-bold">
+                  {booking.isStanding
+                    ? 'Your standing ticket is booked'
+                    : 'Your seats are booked'}
+                </h2>
+                <p className="mt-1">
+                  We have received your payment of {formatFare(totalPaisa)}.
                 </p>
-              )}
+                <p className="mt-1">
+                  PNR: <strong className="font-mono">{pnr}</strong>. We also
+                  send it to your email.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                  <Button to={`/bookings/${id}/ticket`}>View ticket</Button>
+                  {booking.canUpgrade && (
+                    <TextLink to={`/bookings/${id}/upgrade`}>
+                      Look for a free seat
+                    </TextLink>
+                  )}
+                </div>
+              </div>
             </div>
-          </section>
+          </Notice>
         ) : (
           <>
             <h2 className="mt-6 text-lg font-bold">{getStatusText(booking)}</h2>
@@ -135,7 +127,7 @@ export function BookingResult({ booking }) {
         ))}
       </div>
       {['EXPIRED', 'CANCELLED'].includes(status) && (
-        <Link
+        <Button
           to={
             trip.cancelReason
               ? toSearchUrl({
@@ -146,10 +138,10 @@ export function BookingResult({ booking }) {
                 })
               : toPlaceUrl(trip.id, booking)
           }
-          className="mt-4 inline-block rounded-md bg-emerald-800 px-4 py-2 font-medium text-white"
+          className="mt-4"
         >
           {trip.cancelReason ? 'Find another train' : toPlaceText}
-        </Link>
+        </Button>
       )}
     </>
   );

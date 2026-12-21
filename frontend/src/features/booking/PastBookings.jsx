@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { authorizedRequest } from '../../api/session';
+import Button from '../../components/Button';
 import LoadState from '../../components/LoadState';
 import { useApi } from '../../hooks/useApi';
 import BookingRow from './BookingRow';
@@ -49,13 +50,9 @@ export default function PastBookings({ past, hasMorePast, names, takesFocus }) {
         ))}
       </ul>
       {hasMorePast && !isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="mt-4 min-h-11 cursor-pointer rounded-md border border-slate-400 bg-white px-6 py-2 font-medium"
-        >
+        <Button look="quiet" onClick={() => setIsOpen(true)} className="mt-4">
           Show more
-        </button>
+        </Button>
       )}
       {hasMorePast && isOpen && (
         <NextBookings key={last} after={last} names={names} />

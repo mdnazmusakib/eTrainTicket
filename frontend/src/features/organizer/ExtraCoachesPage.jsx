@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { addExtraCoaches, removeExtraCoaches } from '../../api/organizer.api';
 import { authorizedRequest } from '../../api/session';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import SelectField from '../../components/SelectField';
@@ -9,9 +10,9 @@ import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
-import { formatDay, formatPeriod, toDhakaDay } from '../../lib/dates';
+import { formatDay, formatPeriod, getSaleDays } from '../../lib/dates';
 import { useTravelInfo } from '../search/useTravelInfo';
-import RemovableCard, { CARD, countCoaches } from './RemovableCard';
+import RemovableCard, { countCoaches } from './RemovableCard';
 
 const COUNTS = [1, 2, 3, 4, 5];
 
@@ -26,10 +27,10 @@ function AddForm({ coachClasses, onAdded }) {
     onAdded(plans);
   });
   const { fieldErrors } = form;
-  const today = toDhakaDay(new Date());
+  const { first: today } = getSaleDays();
 
   return (
-    <section className={`${CARD} pt-2`}>
+    <FormCard as="section" className="mt-4">
       <SubmitForm
         form={form}
         button="Add XTRA coaches"
@@ -78,7 +79,7 @@ function AddForm({ coachClasses, onAdded }) {
           />
         </div>
       </SubmitForm>
-    </section>
+    </FormCard>
   );
 }
 
@@ -148,7 +149,7 @@ export default function ExtraCoachesPage() {
       />
       <h2 className="mt-8 text-lg font-bold">Now and later</h2>
       {message && (
-        <p role="status" className="mt-2 font-medium text-emerald-800">
+        <p role="status" className="mt-2 font-medium text-brand">
           {message}
         </p>
       )}

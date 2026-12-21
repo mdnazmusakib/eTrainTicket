@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import { toMessage } from '../../api/errorMessage';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
 import { formatDay } from '../../lib/dates';
-
-export const CARD = 'mt-4 rounded-lg border border-slate-300 bg-white p-4';
 
 export const countCoaches = (count) =>
   `${count} coach${count === 1 ? '' : 'es'}`;
@@ -44,7 +44,7 @@ export default function RemovableCard({
   }
 
   return (
-    <li className={CARD}>
+    <Card as="li" className="mt-3">
       <h3 className="font-bold">{title}</h3>
       {children}
       {busyDates.length > 0 && (
@@ -56,19 +56,19 @@ export default function RemovableCard({
         <p className="mt-1 text-sm font-medium text-amber-900">{removedText}</p>
       )}
       {error && (
-        <p role="alert" className="mt-2 font-medium text-red-700">
+        <p role="alert" className="mt-2 font-medium text-danger">
           {toMessage(error)}
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        look="quiet"
         disabled={isSending}
         onClick={remove}
         aria-label={removeLabel}
-        className="mt-3 min-h-11 cursor-pointer rounded-md border border-red-700 bg-white px-6 py-2 font-medium text-red-700 hover:bg-red-50 disabled:cursor-default disabled:opacity-60"
+        className="mt-3"
       >
         {isSending ? 'Please wait...' : 'Remove'}
-      </button>
-    </li>
+      </Button>
+    </Card>
   );
 }

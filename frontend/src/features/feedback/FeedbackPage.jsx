@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 
 import { sendFeedback } from '../../api/feedback.api';
 import { authorizedRequest } from '../../api/session';
 import BrokenLink from '../../components/BrokenLink';
+import FormCard from '../../components/FormCard';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import SubmitForm from '../../components/SubmitForm';
 import TextField from '../../components/TextField';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatDay, toDhakaDay } from '../../lib/dates';
@@ -47,12 +49,9 @@ function Thanks({ stars, isNew }) {
           : 'We have saved what you wrote.'}{' '}
         It helps us and other passengers.
       </p>
-      <Link
-        to="/bookings"
-        className="mt-2 inline-flex min-h-11 items-center text-emerald-800 underline"
-      >
+      <TextLink to="/bookings" className="mt-2">
         My bookings
-      </Link>
+      </TextLink>
     </>
   );
 }
@@ -94,21 +93,23 @@ function FeedbackForm({ booking, names, onSent }) {
         {trip.train.nameEn} ({trip.train.number}), {names.from} to {names.to},{' '}
         {formatDay(toDhakaDay(new Date(departureAt)))}
       </p>
-      <SubmitForm form={form} button="Send feedback">
-        {isComplaint && complaintField}
-        <StarPicker error={form.fieldErrors.stars} />
-        <TextField
-          {...TEXT_INPUT}
-          name="review"
-          label="Review (not required)"
-          hint="What was good? Only our team can read it."
-          error={form.fieldErrors.review}
-        />
-        {!isComplaint && complaintField}
-        <p className="mt-4 text-sm text-slate-700">
-          You can send it only once, and you cannot change it later.
-        </p>
-      </SubmitForm>
+      <FormCard className="mt-4">
+        <SubmitForm form={form} button="Send feedback">
+          {isComplaint && complaintField}
+          <StarPicker error={form.fieldErrors.stars} />
+          <TextField
+            {...TEXT_INPUT}
+            name="review"
+            label="Review (not required)"
+            hint="What was good? Only our team can read it."
+            error={form.fieldErrors.review}
+          />
+          {!isComplaint && complaintField}
+          <p className="mt-4 text-sm text-slate-700">
+            You can send it only once, and you cannot change it later.
+          </p>
+        </SubmitForm>
+      </FormCard>
     </div>
   );
 }

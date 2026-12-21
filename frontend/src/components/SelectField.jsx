@@ -26,13 +26,13 @@ export default function SelectField({
         required
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-note` : undefined}
-        className={`mt-1 min-h-11 w-full rounded-md border bg-white px-3 py-2 ${error ? 'border-red-700' : 'border-slate-500'}`}
+        className={`mt-1 min-h-11 w-full rounded-md border bg-white px-3 py-2 ${error ? 'border-danger' : 'border-slate-500'}`}
         {...selectProps}
       >
         {children}
       </select>
       {error && (
-        <p id={`${id}-note`} className="mt-1 text-sm text-red-700">
+        <p id={`${id}-note`} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

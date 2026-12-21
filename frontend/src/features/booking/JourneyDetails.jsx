@@ -1,9 +1,5 @@
-import {
-  formatDay,
-  formatDuration,
-  formatTime,
-  toDhakaDay,
-} from '../../lib/dates';
+import ClockTime from '../../components/ClockTime';
+import { formatDay, formatDuration, toDhakaDay } from '../../lib/dates';
 
 /**
  * Stations, times, class and seats of one journey.
@@ -40,23 +36,19 @@ export default function JourneyDetails({
 
   return (
     <>
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div className="mt-3 flex items-center justify-between gap-4">
         <p>
           <span className="block text-sm text-slate-600">From</span>
-          <span className="block font-bold">{from}</span>
-          <span className="block tabular-nums">
-            {formatTime(departureAt, day)}
-          </span>
+          <ClockTime moment={departureAt} day={day} />
+          <span className="block font-medium">{from}</span>
         </p>
-        <p className="border-t-2 border-emerald-800 pt-1 text-center text-sm text-slate-600">
+        <p className="flex-1 border-t border-slate-400 pt-1 text-center text-sm text-slate-600">
           {formatDuration(departureAt, arrivalAt)}
         </p>
         <p className="text-right">
           <span className="block text-sm text-slate-600">To</span>
-          <span className="block font-bold">{to}</span>
-          <span className="block tabular-nums">
-            {formatTime(arrivalAt, day)}
-          </span>
+          <ClockTime moment={arrivalAt} day={day} />
+          <span className="block font-medium">{to}</span>
         </p>
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-200 pt-3 text-sm">

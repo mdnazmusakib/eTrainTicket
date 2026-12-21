@@ -44,7 +44,7 @@ export default function RegisterPage() {
       footer={
         <p className="mt-4">
           Already registered?{' '}
-          <Link to="/login" className="text-emerald-800 underline">
+          <Link to="/login" className="text-brand underline">
             Log in
           </Link>
         </p>

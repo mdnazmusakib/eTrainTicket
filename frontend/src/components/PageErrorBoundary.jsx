@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import Button from './Button';
 
 /**
  * Shows a message and a button when a page cannot be opened.
@@ -35,13 +36,9 @@ export default class PageErrorBoundary extends Component {
         <p className="mt-2">
           Maybe there is a new version of the website. Please reload the page.
         </p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-4 min-h-11 cursor-pointer rounded-md bg-emerald-800 px-4 py-2 font-medium text-white hover:bg-emerald-900"
-        >
+        <Button onClick={() => window.location.reload()} className="mt-4">
           Reload
-        </button>
+        </Button>
       </div>
     );
   }

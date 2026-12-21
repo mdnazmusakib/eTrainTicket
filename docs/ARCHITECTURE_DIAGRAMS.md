@@ -43,15 +43,15 @@ flowchart LR
 ```mermaid
 flowchart TB
   REQ["HTTP request"] --> ROUTE["Route<br/>URL + middleware list"]
-  ROUTE --> MW["Middleware chain<br/>auth → requireRole → rateLimit → validate(Zod) → idempotency"]
+  ROUTE --> MW["Middleware chain<br/>auth → requireRole → rateLimit → validate(Zod)"]
   MW --> CTRL["Controller<br/>reads req, calls ONE service, sends res"]
   CTRL --> SVC["Service<br/>business rules + prisma.$transaction"]
   SVC --> DOM["domain/ (pure)<br/>fare, segments, quota, refundPolicy,<br/>stateMachine, salesWindow, seatLayouts"]
   SVC --> REPO["Repository<br/>Prisma + $queryRaw FOR UPDATE"]
-  SVC --> ADP["Adapters<br/>payment, email, SMS, refund settlement"]
+  SVC --> ADP["Adapters<br/>payment, refund (simulated)"]
   SVC -->|"after commit"| BUS["Event bus"]
   BUS --> RT["Socket.IO rooms"]
-  BUS --> NOTE["Notification rows"]
+  BUS --> TIMER["Timers of the holds"]
   REPO --> DB[("PostgreSQL<br/>UNIQUE + CHECK + row locks")]
   CTRL -.->|"errors"| ERR["errorHandler<br/>{ error: { code, message } }"]
   JOB["node-cron job"] --> SVC

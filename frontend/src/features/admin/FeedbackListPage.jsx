@@ -1,5 +1,8 @@
 import { useSearchParams } from 'react-router';
 
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import FormCard from '../../components/FormCard';
 import PagedList from '../../components/PagedList';
 import PageHeading from '../../components/PageHeading';
 import StarIcon from '../../components/StarIcon';
@@ -13,7 +16,7 @@ function FeedbackRow({ feedback }) {
   const { stars, review, complaint, createdAt, train } = feedback;
 
   return (
-    <li className="mt-3 rounded-lg border border-slate-300 bg-white p-4">
+    <Card as="li" className="mt-3">
       <h2 className="font-bold">
         {train.nameEn} ({train.number})
       </h2>
@@ -36,8 +39,8 @@ function FeedbackRow({ feedback }) {
         </p>
       )}
       {complaint && (
-        <p className="mt-2 border-l-4 border-red-700 pl-3 wrap-anywhere whitespace-pre-line">
-          <span className="font-medium text-red-700">Complaint:</span>{' '}
+        <p className="mt-2 wrap-anywhere whitespace-pre-line">
+          <span className="font-medium text-danger">Complaint:</span>{' '}
           {complaint}
         </p>
       )}
@@ -46,7 +49,7 @@ function FeedbackRow({ feedback }) {
         <span className="font-mono">{feedback.pnr}</span>, sent on{' '}
         {toDay(createdAt)}
       </p>
-    </li>
+    </Card>
   );
 }
 
@@ -78,11 +81,7 @@ export default function FeedbackListPage() {
         The newest first. Other people see only the average stars of a train.
       </p>
       {/* key: after the back button, the fields show the filter of the URL. */}
-      <form
-        key={filter}
-        onSubmit={handleSubmit}
-        className="mt-4 rounded-lg border border-slate-300 bg-white p-4 pt-0"
-      >
+      <FormCard as="form" key={filter} onSubmit={handleSubmit} className="mt-4">
         <TextField
           label="Train number (not required)"
           name="train"
@@ -98,14 +97,14 @@ export default function FeedbackListPage() {
             name="complaints"
             value="true"
             defaultChecked={complaints}
-            className="size-5 accent-emerald-800"
+            className="size-5 accent-brand"
           />
           Only with a complaint
         </label>
-        <button className="mt-2 min-h-11 w-full cursor-pointer rounded-md bg-emerald-800 px-6 py-2 font-medium text-white hover:bg-emerald-900 sm:w-auto">
+        <Button type="submit" className="mt-4 w-full sm:w-auto">
           Show
-        </button>
-      </form>
+        </Button>
+      </FormCard>
       <PagedList
         key={`list ${filter}`}
         path="/admin/feedback"

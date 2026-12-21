@@ -95,6 +95,24 @@ async function verifyEmail(page, request, email) {
   ).toBeVisible();
 }
 
+/**
+ * Clicks a link or button of the header. On a phone, all of them are under "Menu".
+ * On a wide screen, some are under the name of the user.
+ */
+async function clickInHeader(page, name) {
+  const header = page.getByRole('banner');
+  const role = name === 'Log out' ? 'button' : 'link';
+  const item = header.getByRole(role, { name, exact: true });
+
+  if (!(await item.isVisible())) {
+    // A hidden button does not count here, so this is always only one of the two.
+    await header
+      .getByRole('button', { name: /^(Menu|Account of .+)$/ })
+      .click();
+  }
+  await item.click();
+}
+
 /** Opens the login page and logs in. */
 async function logIn(page, { phone, password = PASSWORD }) {
   await page.goto('/login');
@@ -102,7 +120,10 @@ async function logIn(page, { phone, password = PASSWORD }) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
 
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  // A wrong password would keep the login page.
+  await expect(
+    page.getByRole('heading', { name: 'Log in', exact: true }),
+  ).toHaveCount(0);
 }
 
 /** Opens the seats of train 741 (Turna) tomorrow. All free seats are on sale then. */
@@ -152,6 +173,7 @@ const getSeat = (page, label, state) =>
 module.exports = {
   ADMIN,
   PASSWORD,
+  clickInHeader,
   createPerson,
   expectFits,
   finishJourney,

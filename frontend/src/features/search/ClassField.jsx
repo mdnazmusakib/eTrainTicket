@@ -51,7 +51,7 @@ export default function ClassField({ coachClasses, value, onChange, ...load }) {
         aria-describedby={`${id}-note`}
         value={chosen ? value : ''}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-md border border-slate-500 bg-white px-3 py-2 disabled:bg-slate-200 disabled:text-slate-600"
+        className="mt-1 min-h-11 w-full rounded-md border border-slate-500 bg-white px-3 py-2 disabled:bg-slate-200 disabled:text-slate-600"
       >
         <option value="">Choose a class</option>
         {options.map(({ code, displayName }) => (

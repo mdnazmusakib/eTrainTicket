@@ -71,6 +71,7 @@ const RATE_PER_KM = {
 - **Decision:** use **Graphify**. Do not substitute Mermaid or any other tool for this requirement.
 - **What was found (2026-12-11):** nothing in the project folder mentions Graphify. A web search shows several projects called "graphify". The most visible one is `github.com/safishamsi/graphify`, a Python tool (PyPI package `graphifyy`) that turns a code folder into a knowledge graph. Other repositories with the same name also exist.
 - **Confirmed source (U5, 2026-12-11):** `github.com/safishamsi/graphify` (PyPI package `graphifyy`).
+- **The project moved (seen on 2026-12-17):** this address now leads to `github.com/Graphify-Labs/graphify`. The PyPI package is the same. Sakib approved version 0.9.130 in `D:\tools\graphify`, only for code and without AI.
 - **Rule:** Graphify is Python, outside the JavaScript-only app stack, so it is a developer tool only (never an app dependency). Installing it happens only inside its approved task (P9), with an explanation first (CLAUDE.md section 2).
 
 ### BR-42 🟦 Coach composition per train (R24)
@@ -761,6 +762,16 @@ Sakib: "u do not need to send user real email or sms". **This replaces** Brevo a
 | SSLCommerz does not answer online? | **Go live with shurjoPay.** R10.1 and R10.4 stay open. Alternative: wait with the website. | The sandbox of SSLCommerz was often down. |
 | Search engines? | **They do not show the website.** Alternative: they show it. | Nobody should think that it is the real railway. |
 | Address? | **`etrain-demo.vercel.app`**, with a number if it is taken. | The name says that it is a demo. |
+
+### Final review: BR-34, BR-49 (Sakib, 2026-12-17, P9 part 5)
+
+| Question | Choice | Reason |
+|---|---|---|
+| SSLCommerz (R10.1, R10.4)? | **One more try on the live website. Without an answer, it becomes a known limitation.** Alternatives: no more try; or wait until it works. | shurjoPay works, and the sandbox of SSLCommerz is not in our hands. |
+| What does Graphify read? | **Only the code, without AI.** Alternative: also the documents. | Nothing leaves the PC, and it costs nothing. |
+| Where is the graph? | **`docs/graph/` in the public project.** Alternative: only on the PC. | Everybody can see it. |
+| Demo accounts in the README (R29.4)? | **No shared password.** The README shows how to register with invented data, and how to get the staff roles on the own PC. Alternatives: one public passenger account; or public staff accounts. | Anybody could change the password of a shared account, and a stranger with a staff role could cancel trains. **This replaces** "demo credentials" in R29.4. |
+| Where does the last full test run? | **On GitHub, with the pull request.** Alternative: also on the PC. | It is a clean computer with a real Redis, and the PC is slow. |
 
 ## 5. Notes for other documents
 

@@ -43,5 +43,9 @@
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.2"
+  },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.13"
   }
 }

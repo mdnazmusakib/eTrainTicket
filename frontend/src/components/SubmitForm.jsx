@@ -1,9 +1,4 @@
-/** How the button looks. danger = nobody can undo it, quiet = the less important one. */
-const LOOKS = {
-  normal: 'bg-emerald-800 text-white hover:bg-emerald-900',
-  danger: 'bg-red-700 text-white hover:bg-red-800',
-  quiet: 'border border-slate-400 bg-white text-slate-900 hover:bg-slate-50',
-};
+import Button from './Button';
 
 /**
  * A form with its fields, a button and the result.
@@ -12,7 +7,7 @@ const LOOKS = {
  * @param {ReturnType<typeof import('../hooks/useSubmit').useSubmit>} props.form
  * @param {string} props.button
  * @param {string} [props.doneText] - Shown after success.
- * @param {keyof typeof LOOKS} [props.look]
+ * @param {'primary' | 'quiet' | 'danger'} [props.look] - see Button
  * @param {boolean} [props.isDisabled] - Something is missing before this form.
  * @param {import('react').ReactNode} [props.children] - The fields.
  */
@@ -20,7 +15,7 @@ export default function SubmitForm({
   form,
   button,
   doneText,
-  look = 'normal',
+  look = 'primary',
   isDisabled = false,
   children,
 }) {
@@ -29,21 +24,23 @@ export default function SubmitForm({
       {children}
       {form.message && (
         // role="alert": screen readers read it at once.
-        <p role="alert" className="mt-4 font-medium text-red-700">
+        <p role="alert" className="mt-4 font-medium text-danger">
           {form.message}
         </p>
       )}
       {form.isDone && doneText && (
-        <p role="status" className="mt-4 font-medium text-emerald-800">
+        <p role="status" className="mt-4 font-medium text-brand">
           {doneText}
         </p>
       )}
-      <button
+      <Button
+        type="submit"
+        look={look}
         disabled={form.isSending || isDisabled}
-        className={`mt-6 min-h-11 w-full cursor-pointer rounded-md px-4 py-2 font-medium disabled:cursor-default disabled:bg-slate-500 disabled:text-white ${LOOKS[look]}`}
+        className="mt-6 w-full"
       >
         {form.isSending ? 'Please wait...' : button}
-      </button>
+      </Button>
     </form>
   );
 }

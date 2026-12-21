@@ -1,23 +1,21 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 
 import { cancelBooking, requestCancelCode } from '../../api/booking.api';
 import { authorizedRequest } from '../../api/session';
 import AmountList from '../../components/AmountList';
 import BrokenLink from '../../components/BrokenLink';
+import Card from '../../components/Card';
 import LoadState from '../../components/LoadState';
 import PageHeading from '../../components/PageHeading';
 import SubmitForm from '../../components/SubmitForm';
+import TextLink from '../../components/TextLink';
 import { useApi } from '../../hooks/useApi';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatDay, formatMoment, toDhakaDay } from '../../lib/dates';
 import CodeField from '../auth/CodeField';
 import { useNames } from '../search/useNames';
 import { formatFare } from './bookingText';
-
-const CARD = 'mt-4 rounded-lg border border-slate-300 bg-white p-4';
-const LINK =
-  'inline-flex min-h-11 items-center font-medium text-emerald-800 underline';
 
 /** Why there is nothing to cancel. */
 const NO_CANCELLATION = {
@@ -53,13 +51,13 @@ function Amounts({ totalPaisa, cancellation }) {
   ];
 
   return (
-    <section className={CARD}>
+    <Card as="section" className="mt-4">
       <h2 className="font-bold">Your refund</h2>
       <AmountList
         rows={rows}
         total={['You get back', formatFare(refundPaisa)]}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -67,7 +65,7 @@ function Rules({ percent: current }) {
   return (
     <table className="mt-2 w-full text-left text-sm">
       <thead>
-        <tr className="border-b border-slate-300">
+        <tr className="border-b border-line">
           <th scope="col" className="py-2">
             Before the departure
           </th>
@@ -133,7 +131,7 @@ function CancelForm({ id, refundPaisa, onOutdated }) {
   );
 
   return (
-    <section className={CARD}>
+    <Card as="section" className="mt-4">
       <h2 className="font-bold">Cancel this ticket</h2>
       {isCodeSent && (
         <>
@@ -143,7 +141,7 @@ function CancelForm({ id, refundPaisa, onOutdated }) {
               href="/sms"
               target="_blank"
               rel="noreferrer"
-              className="text-emerald-800 underline"
+              className="text-brand underline"
             >
               read your SMS (new tab)
             </a>
@@ -163,12 +161,12 @@ function CancelForm({ id, refundPaisa, onOutdated }) {
       <SubmitForm
         form={requestForm}
         button={isCodeSent ? 'Send a new code' : 'Send code'}
-        look={isCodeSent ? 'quiet' : 'normal'}
+        look={isCodeSent ? 'quiet' : 'primary'}
       />
-      <Link to="/bookings" className={`mt-2 ${LINK}`}>
+      <TextLink to="/bookings" className="mt-2">
         Keep my ticket
-      </Link>
-    </section>
+      </TextLink>
+    </Card>
   );
 }
 
@@ -240,7 +238,7 @@ export default function CancelPage() {
         refundPaisa={cancellation.refundPaisa}
         onOutdated={reload}
       />
-      <section className={CARD}>
+      <Card as="section" className="mt-4">
         <h2 className="font-bold">Refund rules</h2>
         <Rules percent={cancellation.percent} />
         <p className="mt-2 text-sm text-slate-700">
@@ -256,7 +254,7 @@ export default function CancelPage() {
           The money goes back the way you paid. In real life, this takes up to 8
           working days. In this simulation, it takes about 10 minutes.
         </p>
-      </section>
+      </Card>
     </div>
   );
 }
